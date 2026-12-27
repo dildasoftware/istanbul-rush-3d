@@ -158,11 +158,11 @@ export function createWorld(renderer, scene, quality) {
     day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xfff1e0, sunI: 2.4, hemiSky: 0xbcd6ff, hemiG: 0x4a4636, hemiI: 0.25, fog: 0x9fb3c6, fogN: 300, fogF: 1900, exposure: 0.3, env: 0.3 },
     night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x4a5a8a, hemiG: 0x1a1612, hemiI: 0.5, fog: 0x141b2e, fogN: 120, fogF: 1100, exposure: 0.85, env: 0.35 },
   };
-  world.applyTime = (mode, weather = world.weather) => {
-    const P = PRESETS[mode];
+  let lastEnvElev = -999, lastEnvKey = '';
+  // P: ön ayar benzeri parametreler; night: gece mantığı (ay ışığı, yıldızlar); n: 0..1 gece ışıkları
+  const applyParams = (P, mode, night, n0, weather, forceEnv) => {
     world.timeMode = mode;
-    const night = mode === 'night';
-    world.nightAmt = night ? 1 : 0;
+    world.nightAmt = n0;
     const wet = weather === 'rain', snow = weather === 'snow', fogW = weather === 'fog';
     const turb = wet || snow ? 18 : fogW ? 12 : P.turb;
     skyU.rayleigh.value = wet || snow ? (night ? 0.3 : 0.9) : P.ray;
@@ -187,7 +187,10 @@ export function createWorld(renderer, scene, quality) {
     if (world.fogLayerMat) world.fogLayerMat.color.copy(fogC);
     renderer.toneMappingExposure = P.exposure * (snow ? 0.8 : wet ? 0.9 : 1);
     world.exposure = P.exposure;
-    // Ortam haritası (araç boyası, cam ve su yansımaları için)
+    // Ortam haritası (araç boyası, cam ve su yansımaları için): gün döngüsünde seyrek yenilenir
+    const envKey = mode + weather + (night ? 'n' : '');
+    if (forceEnv || Math.abs(P.elev - lastEnvElev) > 3 || envKey !== lastEnvKey) {
+    lastEnvElev = P.elev; lastEnvKey = envKey;
     skyScene.children.length = 0;
     const s2 = new Sky(); s2.scale.setScalar(1000);
     for (const k of ['rayleigh', 'mieCoefficient', 'mieDirectionalG', 'sunPosition', 'cloudCoverage', 'cloudDensity']) {
@@ -200,10 +203,12 @@ export function createWorld(renderer, scene, quality) {
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(skyScene, 0.02);
     scene.environment = envRT.texture;
+    }
     scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : fogW ? 0.75 : 1);
     sunSprite.visible = !night && !wet && !snow;
     sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x6a4838);
-    stars.material.opacity = night && !wet && !snow ? 0.9 : 0;
+    sunSprite.visible = sunSprite.visible && P.elev > -1.5;
+    stars.material.opacity = !wet && !snow ? 0.9 * clamp((n0 - 0.4) / 0.5, 0, 1) : 0;
     moon.visible = night && !wet && !snow;
     // Gece ışıkları
     const n = world.nightAmt;
@@ -218,6 +223,27 @@ export function createWorld(renderer, scene, quality) {
     if (world.farLights) world.farLights.material.opacity = n;
     if (mats.farCity) mats.farCity.emissiveIntensity = n * 0.9;
     world.setWeather(weather);
+  };
+  world.applyTime = (mode, weather = world.weather) => {
+    world.cycle = false;
+    applyParams(PRESETS[mode], mode, mode === 'night', mode === 'night' ? 1 : 0, weather, true);
+  };
+  // Gerçek zamanlı gün döngüsü: saat (0-24) → güneş konumu ve ön ayarların karışımı
+  const cA = new THREE.Color(), cB = new THREE.Color(), cC = new THREE.Color();
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  world.applyCycle = (hour, weather = world.weather, force = false) => {
+    world.cycle = true; world.hour = hour;
+    const elev = Math.max(-10, 44 * Math.sin(Math.PI * (hour - 6) / 13.5));
+    const azim = 95 + 170 * clamp((hour - 6) / 13.5, 0, 1);
+    const wd = sstep(8, 22, elev), ws = (1 - wd) * sstep(-7, 2, elev), wn = 1 - wd - ws;
+    const N = PRESETS.night, S = PRESETS.sunset, D = PRESETS.day;
+    const mix = (k) => N[k] * wn + S[k] * ws + D[k] * wd;
+    const col = (k) => { cA.set(N[k]).multiplyScalar(wn); cB.set(S[k]).multiplyScalar(ws); cC.set(D[k]).multiplyScalar(wd); return cA.add(cB).add(cC).getHex(); };
+    const P = { elev, azim };
+    for (const k of ['turb', 'ray', 'mie', 'mieG', 'sunI', 'hemiI', 'fogN', 'fogF', 'exposure', 'env']) P[k] = mix(k);
+    for (const k of ['sunCol', 'hemiSky', 'hemiG', 'fog']) P[k] = col(k);
+    const mode = wd > 0.5 ? 'day' : wn > 0.55 ? 'night' : 'sunset';
+    applyParams(P, mode, wn > 0.55, clamp(wn * 1.15, 0, 1), weather, force);
   };
 
   // ---------- ZEMİN ----------

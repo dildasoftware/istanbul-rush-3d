@@ -12,7 +12,7 @@ export const MODES = [
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
-const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece']];
+const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
 const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['fog', 'Sis'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
 

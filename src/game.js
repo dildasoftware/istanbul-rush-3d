@@ -9,9 +9,9 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 // Sinematik son işlem: hafif kontrast/doygunluk, vinyet, nitroda radyal hız bulanıklığı
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, vig: { value: 0.32 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, vig: { value: 0.32 }, tint: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1.07 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform float vig; uniform vec3 tint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform float vig; uniform vec3 tint; uniform float sat; uniform float con; varying vec2 vUv;
     void main(){
       vec2 d = vUv - 0.5;
       vec4 col = texture2D(tDiffuse, vUv);
@@ -23,8 +23,8 @@ const GradeShader = {
       }
       vec3 c = col.rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.1);
-      c = (c - 0.5) * 1.07 + 0.5;
+      c = mix(vec3(l), c, sat);
+      c = (c - 0.5) * con + 0.5;
       c *= tint;
       float v = smoothstep(0.9, 0.28, length(d * vec2(1.0, 0.9)));
       c *= mix(1.0 - vig, 1.0, v);
@@ -82,6 +82,8 @@ export async function startGame() {
 
   // ---------- ayarlar ----------
   const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {}, tune: {} }, store.get('settings', {}));
+  const tmode = () => (settings.time === 'cycle' ? world?.timeMode || 'sunset' : settings.time);
+  const G0 = { hour: 17.4 };
   if (!settings.tune) settings.tune = {};
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
@@ -137,7 +139,7 @@ export async function startGame() {
   let world = null;
   world = createWorld(renderer, scene, settings.quality);
   applyQuality();
-  world.applyTime(settings.time, settings.weather);
+  applyTimeSetting(true);
   setLoad(0.55, 'Trafik İstanbul usulü ayarlanıyor…');
   await nextFrame();
   const traffic = new Traffic(scene, settings.quality);
@@ -295,8 +297,8 @@ export async function startGame() {
   UI.buildMenu(CAR_DEFS, settings, {
     change: save,
     car: (d) => { settings.car = (settings.car + d + CAR_DEFS.length) % CAR_DEFS.length; showGarageCar(); save(); if (!$('workshop').classList.contains('hidden')) renderWorkshop(); },
-    time: (t) => world.applyTime(t, settings.weather),
-    weather: (w) => world.applyTime(settings.time, w),
+    time: () => applyTimeSetting(true),
+    weather: () => applyTimeSetting(true),
     quality: () => { perf.scale = 1; perf.bloomOff = perf.shadowOff = false; applyQuality(); },
     go: () => startRun(),
   });
@@ -368,6 +370,12 @@ export async function startGame() {
   $('pauseBtn').onclick = () => togglePause();
   $('camBtn').onclick = () => cycleCam();
   $('resumeBtn').onclick = () => togglePause(false);
+  $('photoBtn').onclick = () => enterPhoto();
+  $('photoExit').onclick = () => exitPhoto();
+  $('photoShot').onclick = () => savePhoto();
+  $('photoClose').onclick = () => $('photoOut').classList.add('hidden');
+  $('photoFilters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; photo.filter = FILTERS[+b.dataset.i]; [...$('photoFilters').children].forEach((c) => c.classList.toggle('on', c === b)); };
+  input.on('photo', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') enterPhoto(); });
   $('restartBtn').onclick = () => { togglePause(false); startRun(); };
   $('garageBtn').onclick = () => { togglePause(false); toGarage(); };
   $('againBtn').onclick = () => { $('results').classList.add('hidden'); startRun(); };
@@ -376,7 +384,7 @@ export async function startGame() {
   $('rotateOk').onclick = () => { document.body.classList.remove('playing'); };
   $('pauseKeys').innerHTML = touch ? 'Dokunmatik: ◀ ▶ direksiyon · GAZ · FREN · EL FRENİ · NİTRO' : 'W/S gaz-fren · A/D direksiyon · Boşluk el freni · Shift nitro · C kamera · R yola dön';
   input.on('camera', () => cycleCam());
-  input.on('pause', () => { if (state === 'play' || state === 'paused') togglePause(); });
+  input.on('pause', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') togglePause(); });
   input.on('reset', () => { if (state === 'play') respawn(); });
   input.on('mute', () => $('muteBtn').click());
   // Garajda sürükleyerek aracı döndür
@@ -498,6 +506,77 @@ export async function startGame() {
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
     else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
     G.hintT = 0; G.hinted = false;
+  }
+
+  // ---------- GÜN DÖNGÜSÜ ----------
+  function applyTimeSetting(force) {
+    if (settings.time === 'cycle') world.applyCycle(G0.hour, settings.weather, force);
+    else world.applyTime(settings.time, settings.weather);
+  }
+  let cycleAcc = 0;
+  function updateCycle(dt) {
+    if (settings.time !== 'cycle') return;
+    G0.hour = (G0.hour + dt * 24 / (12 * 60)) % 24; // 12 dakikada bir gün
+    cycleAcc += dt;
+    if (cycleAcc > 0.5) { cycleAcc = 0; world.applyCycle(G0.hour, settings.weather, false); }
+  }
+  const hourText = () => { const h = Math.floor(G0.hour), m = Math.floor((G0.hour - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
+
+  // ---------- FOTOĞRAF MODU ----------
+  const FILTERS = [
+    { id: 'normal', name: 'Doğal', tint: [1, 1, 1], sat: 1.1, con: 1.07, vig: 0.3 },
+    { id: 'sinema', name: 'Sinema', tint: [1.04, 0.99, 0.92], sat: 0.92, con: 1.18, vig: 0.55 },
+    { id: 'bw', name: 'Siyah beyaz', tint: [1, 1, 1], sat: 0, con: 1.22, vig: 0.5 },
+    { id: 'sicak', name: 'Sıcak', tint: [1.1, 1.0, 0.86], sat: 1.2, con: 1.05, vig: 0.35 },
+    { id: 'soguk', name: 'Soğuk', tint: [0.9, 0.98, 1.1], sat: 0.95, con: 1.1, vig: 0.4 },
+    { id: 'retro', name: 'Retro', tint: [1.08, 0.98, 0.82], sat: 0.7, con: 0.95, vig: 0.6 },
+  ];
+  const photo = { on: false, yaw: 0.6, pitch: 0.18, dist: 7.5, filter: FILTERS[0], prevState: 'paused' };
+  function enterPhoto() {
+    if (!player || (state !== 'paused' && state !== 'play')) return;
+    photo.prevState = state; photo.on = true; state = 'photo';
+    photo.yaw = player.veh.h + Math.PI + 0.7; photo.pitch = 0.16; photo.dist = 7.5;
+    $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('photo').classList.remove('hidden');
+    audio.stopAll();
+    $('photoFilters').innerHTML = FILTERS.map((f, i) => `<button data-i="${i}" class="${f === photo.filter ? 'on' : ''}">${f.name}</button>`).join('');
+  }
+  function exitPhoto() {
+    photo.on = false; $('photo').classList.add('hidden'); $('hud').classList.remove('hidden');
+    state = 'paused'; togglePause(false);
+  }
+  function savePhoto() {
+    render(scene, camera);
+    try {
+      const src = renderer.domElement;
+      const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+      const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+      const fs = Math.max(14, Math.round(c.height * 0.028));
+      g.font = `italic 900 ${fs}px Arial`; g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.85)'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 8;
+      g.fillText('İSTANBUL RUSH 3D', c.width - fs, c.height - fs);
+      const url = c.toDataURL('image/jpeg', 0.92);
+      $('photoImg').src = url; $('photoDl').href = url;
+      $('photoOut').classList.remove('hidden');
+      audio.init(); audio.tone && audio.tone('square', 2400, 1200, 0.06, 0.05);
+    } catch (e) { UI.toast('Fotoğraf kaydedilemedi: ' + e.message, 2400); }
+  }
+  {
+    const el = renderer.domElement;
+    let drag = null, pinch = 0;
+    el.addEventListener('pointerdown', (e) => { if (state === 'photo') drag = { x: e.clientX, y: e.clientY }; });
+    addEventListener('pointerup', () => { drag = null; });
+    addEventListener('pointermove', (e) => {
+      if (state !== 'photo' || !drag) return;
+      photo.yaw -= (e.clientX - drag.x) * 0.006; photo.pitch = clamp(photo.pitch + (e.clientY - drag.y) * 0.004, -0.05, 1.2);
+      drag = { x: e.clientX, y: e.clientY };
+    });
+    el.addEventListener('wheel', (e) => { if (state === 'photo') { photo.dist = clamp(photo.dist * (1 + Math.sign(e.deltaY) * 0.08), 3, 30); e.preventDefault(); } }, { passive: false });
+    el.addEventListener('touchmove', (e) => {
+      if (state !== 'photo' || e.touches.length !== 2) return;
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (pinch) photo.dist = clamp(photo.dist * pinch / d, 3, 30);
+      pinch = d; drag = null;
+    }, { passive: true });
+    el.addEventListener('touchend', () => { pinch = 0; });
   }
 
   // ---------- ŞEHİR KURALLARI: yakıt, benzin istasyonu, kırmızı ışık (EDS) ----------
@@ -784,6 +863,12 @@ export async function startGame() {
   // ---------- KAMERA ----------
   const tmpV = new THREE.Vector3();
   function updateCamera(dt) {
+    if (state === 'photo' && player) {
+      const v = player.veh;
+      camera.position.set(v.x + Math.sin(photo.yaw) * Math.cos(photo.pitch) * photo.dist, v.y + 0.4 + Math.sin(photo.pitch) * photo.dist, v.z + Math.cos(photo.yaw) * Math.cos(photo.pitch) * photo.dist);
+      camera.lookAt(v.x, v.y + 0.7, v.z); camera.fov = 45; camera.updateProjectionMatrix();
+      return;
+    }
     if (cam.override) { camera.position.copy(cam.override.pos); camera.lookAt(cam.override.look); camera.fov = cam.override.fov || 55; camera.updateProjectionMatrix(); return; }
     const v = player.veh;
     const fx = Math.sin(v.h), fz = Math.cos(v.h);
@@ -810,7 +895,7 @@ export async function startGame() {
       cockpit.ensure(player.def);
       camera.fov = damp(camera.fov, 66 + Math.min(12, sp * 0.16) + (v.nitroOn ? 5 : 0), 4, dt);
       camera.updateProjectionMatrix();
-      cockpit.update(dt, player.car, v, camera, { night: settings.time === 'night', day: settings.time === 'day', lightDir: world.lightDir, environment: scene.environment, clock: clockText() });
+      cockpit.update(dt, player.car, v, camera, { night: tmode() === 'night', day: tmode() === 'day', lightDir: world.lightDir, environment: scene.environment, clock: clockText() });
       cam.pos.copy(camera.position);
       if (cam.shake > 0) { const s2 = cam.shake * cam.shake * 0.06; camera.position.y += Math.sin(G.t * 53) * s2; cam.shake = Math.max(0, cam.shake - dt * 2.2); cockpit.cam.position.copy(camera.position); }
       return;
@@ -855,11 +940,11 @@ export async function startGame() {
       w.spin.rotation.x += spin * dt * w.side;
     }
     // ışıklar
-    const night = settings.time === 'night' || settings.weather !== 'clear';
+    const night = tmode() === 'night' || settings.weather !== 'clear';
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
-    player.spot.intensity = settings.time === 'night' ? 180 : settings.weather !== 'clear' ? 60 : 0;
-    player.beamMat.opacity = settings.time === 'night' ? (settings.weather === 'clear' ? 0.05 : 0.1) : settings.weather !== 'clear' ? 0.035 : 0;
+    player.spot.intensity = tmode() === 'night' ? 180 : settings.weather !== 'clear' ? 60 : 0;
+    player.beamMat.opacity = tmode() === 'night' ? (settings.weather === 'clear' ? 0.05 : 0.1) : settings.weather !== 'clear' ? 0.035 : 0;
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
   }
@@ -881,7 +966,7 @@ export async function startGame() {
       const [x, z] = w2w(lx, lz);
       skid.add(id, x, z, fx, fz, snow ? v.skid * 0.5 : wet ? v.skid * 0.3 : v.skid);
       if (v.skid > 0.35 && Math.random() < dt * (wet ? 30 : 20) * v.skid) {
-        const lum = settings.time === 'night' ? 0.32 : settings.time === 'day' ? 0.9 : 0.7;
+        const lum = tmode() === 'night' ? 0.32 : tmode() === 'day' ? 0.9 : 0.7;
         const col = (wet ? [0.75, 0.82, 0.9] : snow ? [0.95, 0.97, 1] : [0.85, 0.85, 0.85]).map((q) => q * lum);
         parts.emit(x, 0.3, z, -v.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.4 + Math.random() * 0.6, -v.vz * 0.12 + (Math.random() - 0.5) * 1.5, 1.0 + Math.random() * 0.8, 0.5, 1.5, col[0], col[1], col[2], wet ? 0.22 : 0.3);
       }
@@ -906,7 +991,7 @@ export async function startGame() {
     // Hasar dumanı: kaputtan gri, ağır hasarda siyah duman ve kıvılcım
     if (v.damage > 0.45 && Math.random() < dt * (8 + v.damage * 26)) {
       const [x, z] = w2w((Math.random() - 0.5) * 0.6, d.L * 0.32);
-      const heavy = v.damage > 0.75, lum = (heavy ? 0.16 : 0.5) * (settings.time === 'night' ? 0.6 : 1);
+      const heavy = v.damage > 0.75, lum = (heavy ? 0.16 : 0.5) * (tmode() === 'night' ? 0.6 : 1);
       parts.emit(x, 1.0, z, -v.vx * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random(), -v.vz * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 0.8, heavy ? 0.9 : 0.6, 1.6, lum, lum, lum, heavy ? 0.5 : 0.32);
     }
     parts.update(dt, renderer.domElement.height);
@@ -923,7 +1008,8 @@ export async function startGame() {
     if (zoneT <= 0) {
       zoneT = 0.5;
       const z = M.zoneAt(v.x, v.z);
-      if (z !== lastZone) { $('zoneName').textContent = z; if (lastZone && G.mode === 'free') UI.toast(z, 1400); lastZone = z; }
+      if (z !== lastZone) { if (lastZone && G.mode === 'free') UI.toast(z, 1400); lastZone = z; }
+      $('zoneName').textContent = settings.time === 'cycle' ? `${z} · ${hourText()}` : z;
     }
     const markers = [];
     for (const c of traffic.cars) markers.push({ x: c.x, z: c.z, color: 'rgba(255,255,255,0.5)', r: 1.6 });
@@ -1051,6 +1137,7 @@ export async function startGame() {
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       city.update(dt);
       cityRules(dt, inp);
+      updateCycle(dt);
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
         if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8 || player.veh.y > 1.3) continue;
@@ -1139,27 +1226,29 @@ export async function startGame() {
     return {
       change: save,
       car: (d) => { settings.car = (settings.car + d + CAR_DEFS.length) % CAR_DEFS.length; showGarageCar(); save(); },
-      time: (t) => world.applyTime(t, settings.weather),
-      weather: (w) => world.applyTime(settings.time, w),
+      time: () => applyTimeSetting(true),
+      weather: () => applyTimeSetting(true),
       quality: () => applyQuality(),
       go: () => startRun(),
     };
   }
   function render(sc, cm) {
     renderer.toneMappingExposure = sc === garage ? 0.95 : (world.exposure || 0.6);
-    const useCockpit = sc === scene && cam.mode === 2 && player && state !== 'menu' && state !== 'loading';
+    const useCockpit = sc === scene && cam.mode === 2 && player && state !== 'menu' && state !== 'loading' && state !== 'photo';
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;
       if (cockpitPass) cockpitPass.enabled = useCockpit;
-      bloom.strength = sc === garage ? 0.06 : settings.time === 'night' ? 0.55 : settings.time === 'day' ? 0.0 : 0.2;
-      bloom.threshold = sc === garage ? 1.6 : settings.time === 'night' ? 0.85 : 1.25;
+      bloom.strength = sc === garage ? 0.06 : tmode() === 'night' ? 0.55 : tmode() === 'day' ? 0.0 : 0.2;
+      bloom.threshold = sc === garage ? 1.6 : tmode() === 'night' ? 0.85 : 1.25;
       if (grade) {
         const v = player && sc !== garage ? player.veh : null;
         const sp = v ? Math.min(1, Math.max(0, (v.kmh - 150) / 110)) * 0.55 + (v.nitroOn ? 0.55 : 0) : 0;
         grade.uniforms.speed.value = damp(grade.uniforms.speed.value, sp, 5, 1 / 60);
         grade.uniforms.vig.value = sc === garage ? 0.45 : 0.3;
-        const tn = settings.time === 'sunset' ? [1.03, 1.0, 0.97] : settings.time === 'night' ? [0.96, 0.99, 1.05] : [1, 1, 1];
+        const tn = photo.on ? photo.filter.tint : tmode() === 'sunset' ? [1.03, 1.0, 0.97] : tmode() === 'night' ? [0.96, 0.99, 1.05] : [1, 1, 1];
         grade.uniforms.tint.value.set(...tn);
+        grade.uniforms.sat.value = photo.on ? photo.filter.sat : 1.1; grade.uniforms.con.value = photo.on ? photo.filter.con : 1.07;
+        if (photo.on) grade.uniforms.vig.value = photo.filter.vig;
       }
       composer.render();
     } else {
@@ -1188,5 +1277,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, get traffic() { return traffic; }, city, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }

@@ -128,6 +128,15 @@ body.touch #speedo{right:auto;left:calc(28px + env(safe-area-inset-left));bottom
 #tHand{right:calc(112px + env(safe-area-inset-right));bottom:calc(124px + env(safe-area-inset-bottom));width:84px;height:50px;font-size:11px!important}
 #tNitro{right:calc(18px + env(safe-area-inset-right));bottom:calc(162px + env(safe-area-inset-bottom));width:84px;height:50px;background:rgba(59,130,246,.3)!important;font-size:12px!important}
 /* örtüler */
+.ptop{position:fixed;top:calc(12px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;z-index:25;pointer-events:none}
+.pfilters{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:auto;padding:6px;border-radius:14px;background:rgba(0,0,0,.45)}
+.pfilters button{border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:13px}
+.pfilters button.on{background:var(--gold);color:#111}
+.pbot{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;z-index:25}
+.phint{font-size:12px;color:#cbd5e1;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px}
+.pout img{max-width:min(86vw,900px);max-height:60vh;border-radius:12px;display:block;margin:0 auto 12px}
+.prow{display:flex;gap:10px;justify-content:center}
+a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
 .overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(5,6,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .overlay .panel{padding:22px;min-width:min(360px,86vw);display:flex;flex-direction:column;gap:10px;text-align:center}
 .overlay h2{margin:0 0 6px;font-size:30px}
@@ -212,10 +221,16 @@ body.touch #speedo{right:auto;left:calc(28px + env(safe-area-inset-left));bottom
   </div>
 </div>
 
+<div id="photo" class="hidden">
+  <div class="ptop"><div id="photoFilters" class="pfilters"></div></div>
+  <div class="pbot"><span class="phint">Sürükle: döndür · Tekerlek / iki parmak: yakınlaş</span><button class="obtn pri" id="photoShot">📸 Kaydet</button><button class="obtn" id="photoExit">✕ Çık</button></div>
+</div>
+<div id="photoOut" class="overlay hidden"><div class="panel pout"><img id="photoImg" alt="Fotoğraf"><div class="prow"><a id="photoDl" class="obtn pri" download="istanbul-rush.jpg">İndir</a><button class="obtn" id="photoClose">Kapat</button></div><div class="keys">Telefonda görsele basılı tutup kaydedebilirsin</div></div></div>
 <div id="pause" class="overlay hidden"><div class="panel">
   <h2 class="title">Mola</h2>
   <button class="obtn pri" id="resumeBtn">Devam et</button>
   <button class="obtn" id="restartBtn">Yeniden başla</button>
+  <button class="obtn" id="photoBtn">📷 Fotoğraf modu</button>
   <button class="obtn" id="muteBtn">Ses: Açık</button>
   <button class="obtn" id="garageBtn">Garaja dön</button>
   <div class="keys" id="pauseKeys"></div>
