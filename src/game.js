@@ -44,6 +44,8 @@ import { Skidmarks, Particles, makeFlame } from './effects.js';
 import { GameAudio } from './audio.js';
 import { Input } from './input.js';
 import * as UI from './ui.js';
+import { GhostSystem } from './ghost.js';
+import { createCockpit } from './cockpit.js';
 import * as T from './textures.js';
 import { store, clamp, damp, dampAngle, lerp, isTouchDevice, wrapAngle } from './util.js';
 
@@ -94,7 +96,8 @@ export async function startGame() {
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 9000);
   const scene = new THREE.Scene();
 
-  let composer = null, bloom = null, renderPass = null, fxaa = null, grade = null;
+  let composer = null, bloom = null, renderPass = null, fxaa = null, grade = null, cockpitPass = null;
+  const cockpit = createCockpit();
   const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, bloomOff: false, shadowOff: false };
   function applyQuality() {
     const q = settings.quality;
@@ -112,7 +115,8 @@ export async function startGame() {
         composer = new EffectComposer(renderer, rt);
         renderPass = new RenderPass(scene, camera);
         bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.5, 0.85);
-        composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass());
+        cockpitPass = new RenderPass(cockpit.scene, cockpit.cam); cockpitPass.clear = false; cockpitPass.clearDepth = true; cockpitPass.enabled = false;
+        composer.addPass(renderPass); composer.addPass(cockpitPass); composer.addPass(bloom); composer.addPass(new OutputPass());
         fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
         grade = new ShaderPass(GradeShader); composer.addPass(grade);
       }
@@ -120,7 +124,7 @@ export async function startGame() {
       composer.setSize(innerWidth, innerHeight);
       fxaa.material.uniforms.resolution.value.set(1 / (innerWidth * dpr), 1 / (innerHeight * dpr));
       fxaa.enabled = !(composer.renderTarget1.samples > 0);
-    } else if (composer) { composer.dispose(); composer = null; fxaa = grade = null; }
+    } else if (composer) { composer.dispose(); composer = null; fxaa = grade = cockpitPass = null; }
   }
 
   // ---------- yükleme ----------
@@ -224,7 +228,7 @@ export async function startGame() {
   let racers = [];
   let state = 'loading';
   const G = {};
-  const cam = { mode: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, shake: 0, orbit: 0 };
+  const cam = { mode: Math.max(0, Math.min(4, settings.cam | 0)), pos: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, shake: 0, orbit: 0 };
 
   // Kontrol noktası kapısı
   const gateMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.4, 2.8), toneMapped: false, transparent: true, opacity: 0.9 });
@@ -242,6 +246,7 @@ export async function startGame() {
     return g;
   }
   const gates = [];
+  const ghost = new GhostSystem(scene);
   const raceCPs = [];
   {
     const P = M.paths.race;
@@ -377,7 +382,8 @@ export async function startGame() {
   addEventListener('pointermove', (e) => { if (state === 'menu' && dragX != null) { garageRot += (e.clientX - dragX) * 0.01; dragX = e.clientX; } });
   addEventListener('pointerup', () => { dragX = null; });
 
-  function cycleCam() { cam.mode = (cam.mode + 1) % 4; UI.toast(['Takip kamerası', 'Uzak kamera', 'Kaput kamerası', 'Sinematik kamera'][cam.mode], 900); }
+  const CAM_NAMES = ['Takip kamerası', 'Uzak kamera', 'Kokpit kamerası', 'Kaput kamerası', 'Sinematik kamera'];
+  function cycleCam() { cam.mode = (cam.mode + 1) % CAM_NAMES.length; settings.cam = cam.mode; save(); UI.toast(CAM_NAMES[cam.mode], 900); }
   function togglePause(force) {
     const p = force !== undefined ? force : state === 'play';
     if (p && state === 'play') {
@@ -403,6 +409,7 @@ export async function startGame() {
     $('board').classList.add('hidden');
     police.stop();
     acts.setVisible(false);
+    ghost.hide(); ghost.rec = null;
   }
 
   // ---------- oyunu başlat ----------
@@ -461,6 +468,7 @@ export async function startGame() {
         }
         $('board').classList.remove('hidden');
       }
+      if (mode === 'time') { ghost.startRecording(def, def.paints[pi]); ghost.show(); }
       G.countdown = 3.6;
       input.enabled = false;
     } else {
@@ -591,6 +599,12 @@ export async function startGame() {
   }
 
   // ---------- YARIŞ ----------
+  function showDelta(d) {
+    const el = $('delta');
+    el.textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2) + ' sn';
+    el.className = d <= 0 ? 'good' : 'bad';
+    clearTimeout(showDelta.t); showDelta.t = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
   function raceUpdate(dt) {
     const v = player.veh, P = M.paths.race;
     const pr = M.projectOnPath(P, v.x, v.z, G.sHint, 30);
@@ -599,7 +613,16 @@ export async function startGame() {
     const NCP = raceCPs.length;
     if (G.cpNext > 0 && G.cpNext < NCP) {
       const cp = raceCPs[G.cpNext];
-      if (pr.s >= cp.s && pr.s < cp.s + 70 && pr.dist < 20) { G.cpNext++; audio.chime(); UI.toast(`Kontrol noktası ${G.cpNext - 1}/${NCP - 1}`, 900); }
+      if (pr.s >= cp.s && pr.s < cp.s + 70 && pr.dist < 20) {
+        G.cpNext++; audio.chime();
+        const idx = G.lap * NCP + G.cpNext - 1;
+        if (G.mode === 'time') {
+          const b = ghost.bestSplit(idx);
+          ghost.split(idx, G.t);
+          if (b != null) showDelta(G.t - b);
+          else UI.toast(`Kontrol noktası ${G.cpNext - 1}/${NCP - 1}`, 900);
+        } else UI.toast(`Kontrol noktası ${G.cpNext - 1}/${NCP - 1}`, 900);
+      }
     }
     // tur
     if (G.prevS > P.len * 0.8 && pr.s < P.len * 0.2) {
@@ -650,12 +673,15 @@ export async function startGame() {
       title = pos === 1 ? 'Birincisin! 🏆' : `${pos}. oldun`;
       body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.race)}<br>Ödül: <b>₺${prize}</b>`;
     } else {
+      const prevBest = records.time;
       const best = records.time == null || t < records.time;
       if (best) records.time = t;
+      const newGhost = ghost.finish(t);
       const prize = best ? 200 : 60;
       records.money += prize;
       title = best ? 'Yeni rekor! ⚡' : 'Tur tamam';
-      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.time)}<br>Ödül: <b>₺${prize}</b>`;
+      const diff = prevBest != null ? `<br>Fark: <b style="color:${t <= prevBest ? '#4ade80' : '#f87171'}">${t <= prevBest ? '−' : '+'}${Math.abs(t - prevBest).toFixed(2)} sn</b>` : '';
+      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.time)}${diff}<br>Ödül: <b>₺${prize}</b>${newGhost ? '<br>👻 Hayalet kaydedildi: bir dahaki sefere kendinle yarış' : ''}`;
     }
     save();
     audio.chime();
@@ -697,6 +723,7 @@ export async function startGame() {
     }, 900);
   }
 
+  function clockText() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   // ---------- KAMERA ----------
   const tmpV = new THREE.Vector3();
   function updateCamera(dt) {
@@ -721,6 +748,15 @@ export async function startGame() {
       cam.pos.x = damp(cam.pos.x, tmpV.x, 12, dt); cam.pos.z = damp(cam.pos.z, tmpV.z, 12, dt); cam.pos.y = damp(cam.pos.y, tmpV.y, 6, dt);
       cam.look.set(v.x + fx * 3, 1.1, v.z + fz * 3);
     } else if (cam.mode === 2) {
+      // Kokpit
+      cockpit.ensure(player.def);
+      camera.fov = damp(camera.fov, 66 + Math.min(12, sp * 0.16) + (v.nitroOn ? 5 : 0), 4, dt);
+      camera.updateProjectionMatrix();
+      cockpit.update(dt, player.car, v, camera, { night: settings.time === 'night', day: settings.time === 'day', lightDir: world.lightDir, environment: scene.environment, clock: clockText() });
+      cam.pos.copy(camera.position);
+      if (cam.shake > 0) { const s2 = cam.shake * cam.shake * 0.06; camera.position.y += Math.sin(G.t * 53) * s2; cam.shake = Math.max(0, cam.shake - dt * 2.2); cockpit.cam.position.copy(camera.position); }
+      return;
+    } else if (cam.mode === 3) {
       cam.pos.set(v.x + fx * 0.3, 1.32 + (player.def.id === 'suv' ? 0.3 : 0), v.z + fz * 0.3);
       cam.look.set(v.x + fx * 20, 1.0, v.z + fz * 20);
       fov += 6;
@@ -946,6 +982,7 @@ export async function startGame() {
       }
       if (steps === 30) acc = 0;
       if (!wasNitro && player.veh.nitroOn) audio.nitroStart();
+      if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
         if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8) continue;
@@ -1034,8 +1071,10 @@ export async function startGame() {
   }
   function render(sc, cm) {
     renderer.toneMappingExposure = sc === garage ? 0.95 : (world.exposure || 0.6);
+    const useCockpit = sc === scene && cam.mode === 2 && player && state !== 'menu' && state !== 'loading';
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;
+      if (cockpitPass) cockpitPass.enabled = useCockpit;
       bloom.strength = sc === garage ? 0.06 : settings.time === 'night' ? 0.55 : settings.time === 'day' ? 0.0 : 0.2;
       bloom.threshold = sc === garage ? 1.6 : settings.time === 'night' ? 0.85 : 1.25;
       if (grade) {
@@ -1047,7 +1086,10 @@ export async function startGame() {
         grade.uniforms.tint.value.set(...tn);
       }
       composer.render();
-    } else renderer.render(sc, cm);
+    } else {
+      renderer.render(sc, cm);
+      if (useCockpit) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(cockpit.scene, cockpit.cam); renderer.autoClear = true; }
+    }
   }
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1070,5 +1112,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d) };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost };
 }

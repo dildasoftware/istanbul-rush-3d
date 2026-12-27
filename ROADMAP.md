@@ -13,9 +13,15 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Hasar sistemi: çarpışmada hasar yüzdesi, yüksek hasarda kaputtan duman ve performans düşüşü. Benzinlik ya da garajda tamir. Ölüm yok, polis modunda %100 hasar = yakalanma.
 - [x] Otomatik oyun testi (autopilot): yarış rotasını yapay zekâyla sürüp takılma noktalarını ve hataları bul.
 
+## Faz 1.5: İstanbul hissi (Dilara'nın 01:24 isteği, öncelikli)
+- [ ] Sahil hayatı: simitçi tezgâhları, çay bahçeleri, banklar, sokak kedileri, martı sürüleri, balıkçılar
+- [ ] Trafikte İETT otobüsleri ve dolmuşlar, sarı taksiler daha sık
+- [ ] Boğaz: yalılar (ahşap, cumbalı, su kenarında), iskeleler, vapur düdüğü, ezan yok (saygı), martı sesleri
+- [ ] Atmosfer: Boğaz sisi, lodos rüzgârı ve dalgası, sokak tabelaları (Türkçe dükkân adları)
+
 ## Faz 1: Onaylanan 7 özellik
-- [ ] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
-- [ ] 2. Kokpit kamerası: gösterge paneli, dönen direksiyon, devir ve hız göstergesi, A direkleri.
+- [x] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
+- [x] 2. Kokpit kamerası: gösterge paneli, dönen direksiyon, devir ve hız göstergesi, A direkleri.
 - [ ] 3. Rampalar ve tehlike işaretleri: dikey fizik (havada kalma), atlama mesafesi yıldızları ve ödül.
 - [ ] 4. Yakıt ve benzinlikler. Trafik ışıkları (trafik onlara uyar), kırmızı ışık cezası, polis aranma seviyesine bağlantı.
 - [ ] 5. Gerçek zamanlı gün döngüsü (seçenek) ve fotoğraf modu (serbest kamera, filtreler, kaydet).
@@ -49,3 +55,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-27: İlk sürüm. Harita, 5 araç, 4 mod, garaj, şehir dokusu, efektler, atölye, görevler, polis modu.
 - 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
 - 2026-12-28 01:45: Faz 0 bitti. `tools/autopilot.mjs` yazıldı; rakip yapay zekâsının yol üstünde ±6 m salındığı ve tabela direklerine çarptığı bulundu. Yarış pisti çakışmayan bir döngüye çevrildi, yapay zekâ fren mesafesine göre hız seçen geometrik takibe geçti, tabela direkleri banket dışına alındı. Sonuç: 5 aracın hepsi 2 turu hiç çarpmadan bitiriyor. Hasar sistemi eklendi: duvara 160 km/s çarpma yaklaşık %47; %100'de "ARAÇ PERT", çekici, ₺120 tamir. Polis modunda pert = yakalanma, yarışta en fazla %90.
+- 2026-12-28 02:20: Hayalet araba (zamana karşı, 10 Hz kayıt, kontrol noktalarında ±sn farkı) ve kokpit kamerası (araca göre ölçülen panel, dönen direksiyon, canlı göstergeler, radyo ekranı, dikiz aynası) eklendi. Kokpit ayrı sahnede, derinlik temizlenerek dünyanın üstüne çiziliyor. Dilara'nın isteğiyle "İstanbul hissi" maddeleri öne alındı.
