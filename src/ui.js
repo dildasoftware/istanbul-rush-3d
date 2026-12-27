@@ -1,0 +1,208 @@
+// Arayüz: menü, HUD, hız göstergesi, mini harita
+import * as M from './map.js';
+import { clamp } from './util.js';
+
+const $ = (id) => document.getElementById(id);
+export { $ };
+
+export const MODES = [
+  { id: 'free', name: 'Serbest Sürüş', desc: 'Boğaz\'ın iki yakasını keşfet' },
+  { id: 'race', name: 'Yarış: Boğaz Turu', desc: '3 rakip · 2 tur · iki köprü' },
+  { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır' },
+  { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
+];
+const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece']];
+const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['snow', 'Kar']];
+const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
+
+export function fmtTime(t) {
+  if (t == null || !isFinite(t)) return '--:--.--';
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+}
+
+export function buildMenu(defs, settings, cb) {
+  const modes = $('modes');
+  modes.innerHTML = '';
+  for (const m of MODES) {
+    const b = document.createElement('button');
+    b.className = 'mode' + (settings.mode === m.id ? ' sel' : '');
+    b.innerHTML = `<b>${m.name}</b><span>${m.desc}</span>`;
+    b.onclick = () => { settings.mode = m.id; [...modes.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); cb.change(); };
+    modes.appendChild(b);
+  }
+  const seg = (el, list, key, onChange) => {
+    el.innerHTML = '';
+    for (const [id, label] of list) {
+      const b = document.createElement('button');
+      b.textContent = label; if (settings[key] === id) b.className = 'sel';
+      b.onclick = () => { settings[key] = id; [...el.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); onChange && onChange(id); cb.change(); };
+      el.appendChild(b);
+    }
+  };
+  seg($('segTime'), TIMES, 'time', cb.time);
+  seg($('segWeather'), WEATHERS, 'weather', cb.weather);
+  seg($('segQuality'), QUALITIES, 'quality', cb.quality);
+  $('prevCar').onclick = () => cb.car(-1);
+  $('nextCar').onclick = () => cb.car(1);
+  $('goBtn').onclick = () => cb.go();
+}
+
+export function showCar(def, paintIdx, onPaint) {
+  $('carTag').textContent = def.tag;
+  $('carName').textContent = def.name;
+  $('carDesc').textContent = def.desc;
+  const st = def.stats;
+  const bars = [
+    ['Hız', st.maxSpeed / 80], ['İvme', st.accel / 16], ['Yol tutuş', st.grip / 10], ['Drift', st.drift],
+  ];
+  $('stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><small>${n}</small><div class="b"><i style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></i></div></div>`).join('');
+  const p = $('paints'); p.innerHTML = '';
+  def.paints.forEach((hex, i) => {
+    const b = document.createElement('button');
+    b.style.background = hex; if (i === paintIdx) b.className = 'sel';
+    b.onclick = () => { [...p.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); onPaint(i); };
+    p.appendChild(b);
+  });
+}
+
+export function showRecords(rec) {
+  $('records').innerHTML = `
+    <h4 style="margin:0;font-size:10px;letter-spacing:.24em;color:#a6abb8">REKORLAR</h4>
+    <div class="row">Yarış en iyi <b>${fmtTime(rec.race)}</b></div>
+    <div class="row">Zamana karşı <b>${fmtTime(rec.time)}</b></div>
+    <div class="row">Taksi kazancı <b>₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
+    <div class="row">Yolcu <b>${rec.rides || 0}</b></div>
+    <div class="keys" style="margin-top:6px">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / oklar sür · <kbd>Boşluk</kbd> el freni<br>
+      <kbd>Shift</kbd> nitro · <kbd>C</kbd> kamera · <kbd>H</kbd> korna<br>
+      <kbd>R</kbd> yola dön · <kbd>P</kbd> mola · <kbd>M</kbd> ses
+    </div>`;
+}
+
+// ---------------- HIZ GÖSTERGESİ ----------------
+export class Speedo {
+  constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.last = ''; }
+  draw(kmh, rpm, gear, nitro, nitroOn, maxKmh) {
+    const key = `${Math.round(kmh)}|${Math.round(rpm / 50)}|${gear}|${Math.round(nitro * 50)}|${nitroOn}`;
+    if (key === this.last) return; this.last = key;
+    const g = this.g, W = this.c.width, H = this.c.height, cx = W / 2, cy = H / 2, R = W * 0.42;
+    g.clearRect(0, 0, W, H);
+    // arka plan
+    g.fillStyle = 'rgba(10,12,18,0.55)'; g.beginPath(); g.arc(cx, cy, R + 14, 0, Math.PI * 2); g.fill();
+    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+    // devir yayı
+    g.lineWidth = 16; g.lineCap = 'butt';
+    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.arc(cx, cy, R, a0, a1); g.stroke();
+    const r = clamp(rpm / 8000, 0, 1);
+    const grd = g.createLinearGradient(0, H, W, 0);
+    grd.addColorStop(0, '#22d3ee'); grd.addColorStop(0.7, '#ffffff'); grd.addColorStop(1, '#ff2b38');
+    g.strokeStyle = grd; g.beginPath(); g.arc(cx, cy, R, a0, a0 + (a1 - a0) * r); g.stroke();
+    // kırmızı bölge
+    g.strokeStyle = 'rgba(255,43,56,0.6)'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, R + 12, a0 + (a1 - a0) * 0.85, a1); g.stroke();
+    // çentikler
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 + (a1 - a0) * (i / 8);
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 14), cy + Math.sin(a) * (R - 14)); g.lineTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.55)'; g.font = `600 ${W * 0.045}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(i), cx + Math.cos(a) * (R - 44), cy + Math.sin(a) * (R - 44));
+    }
+    // hız
+    g.fillStyle = '#fff'; g.font = `italic 900 ${W * 0.24}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(Math.round(kmh)), cx, cy - W * 0.02);
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `700 ${W * 0.05}px system-ui`;
+    g.fillText('KM/S', cx, cy + W * 0.12);
+    // vites
+    g.fillStyle = gear === -1 ? '#ff2b38' : '#ffc531'; g.font = `italic 900 ${W * 0.1}px system-ui`;
+    g.fillText(gear === -1 ? 'R' : kmh < 1 ? 'N' : String(gear), cx, cy + W * 0.25);
+    // nitro
+    const nw = W * 0.44, nx = cx - nw / 2, ny = cy + W * 0.34;
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(nx, ny, nw, W * 0.03);
+    g.fillStyle = nitroOn ? '#9fd8ff' : '#3b82f6'; g.fillRect(nx, ny, nw * nitro, W * 0.03);
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.font = `700 ${W * 0.035}px system-ui`; g.fillText('NİTRO', cx, ny + W * 0.065);
+    void maxKmh;
+  }
+}
+
+// ---------------- MİNİ HARİTA ----------------
+export class Minimap {
+  constructor(canvas) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    const S = 1040, k = 1; // 1 px = 1 m
+    const off = document.createElement('canvas'); off.width = off.height = S * k;
+    const g = off.getContext('2d');
+    g.fillStyle = '#1b2a35'; g.fillRect(0, 0, S, S);
+    // kara
+    g.fillStyle = '#2b2f36';
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      const f = side < 0 ? M.shoreW : M.shoreE;
+      g.moveTo(side < 0 ? 0 : S, 0);
+      for (let z = -M.W; z <= M.W; z += 4) g.lineTo(f(z) + M.W, z + M.W);
+      g.lineTo(side < 0 ? 0 : S, S); g.closePath(); g.fill();
+    }
+    // binalar
+    g.fillStyle = '#3a3f48';
+    for (const b of M.buildings) {
+      g.save(); g.translate(b.x + M.W, b.z + M.W); g.rotate(-b.ang); g.fillRect(-b.w / 2, -b.d / 2, b.w, b.d); g.restore();
+    }
+    // yollar
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const r of M.roads) {
+      g.strokeStyle = r.kind === 'sahil' || r.kind === 'bridge' || r.kind === 'avenue' ? '#d9d4c7' : '#9aa0a8';
+      g.lineWidth = r.w * 0.9;
+      g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(p[0] + M.W, p[1] + M.W) : g.moveTo(p[0] + M.W, p[1] + M.W))); g.stroke();
+    }
+    // simge yapılar
+    const L = M.landmarks;
+    g.fillStyle = '#ffc531';
+    for (const k2 of ['mosqueEU', 'mosqueAS', 'tower', 'kizKulesi', 'ortakoy']) if (L[k2]) { g.beginPath(); g.arc(L[k2].x + M.W, L[k2].z + M.W, 9, 0, Math.PI * 2); g.fill(); }
+    this.off = off;
+  }
+  draw(px, pz, h, markers, zoom = 0.85) {
+    const g = this.g, W = this.c.width, cx = W / 2;
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(cx, cx, cx - 2, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#1b2a35'; g.fillRect(0, 0, W, W);
+    g.translate(cx, cx);
+    g.rotate(h + Math.PI);
+    const z = zoom * (W / 190);
+    g.scale(z, z);
+    g.drawImage(this.off, -(px + M.W), -(pz + M.W));
+    for (const m of markers) {
+      g.fillStyle = m.color;
+      g.beginPath(); g.arc(m.x - px, m.z - pz, (m.r || 4) / z * 2.2, 0, Math.PI * 2); g.fill();
+      if (m.ring) { g.strokeStyle = m.color; g.lineWidth = 2 / z * 2; g.beginPath(); g.arc(m.x - px, m.z - pz, (m.r || 4) / z * 4, 0, Math.PI * 2); g.stroke(); }
+    }
+    g.restore();
+    // oyuncu oku
+    g.fillStyle = '#fff'; g.strokeStyle = '#e30a17'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(cx, cx - 13); g.lineTo(cx + 9, cx + 10); g.lineTo(cx, cx + 5); g.lineTo(cx - 9, cx + 10); g.closePath(); g.fill(); g.stroke();
+    // kenar ve yön harfi
+    g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cx, cx - 2, 0, Math.PI * 2); g.stroke();
+    // kenar dışı hedef oku
+    for (const m of markers) {
+      if (!m.edge) continue;
+      const dx = m.x - px, dz = m.z - pz;
+      const d = Math.hypot(dx, dz) * z * 1;
+      if (d < cx - 16) continue;
+      const a = Math.atan2(dz, dx) + h + Math.PI;
+      const ex = cx + Math.cos(a) * (cx - 14), ey = cx + Math.sin(a) * (cx - 14);
+      g.fillStyle = m.color; g.beginPath(); g.arc(ex, ey, 8, 0, Math.PI * 2); g.fill();
+    }
+  }
+}
+
+export function flash(text, sub = '', ms = 1200) {
+  const m = $('msg'), s = $('sub');
+  m.textContent = text; s.textContent = sub;
+  m.classList.add('show');
+  clearTimeout(flash.t);
+  if (ms > 0) flash.t = setTimeout(() => { m.classList.remove('show'); s.textContent = ''; }, ms);
+}
+export function toast(text, ms = 1600) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}

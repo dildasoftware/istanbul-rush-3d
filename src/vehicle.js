@@ -1,0 +1,191 @@
+// Arcade-simülasyon araç fiziği (bisiklet modeli + yanal tutuş + drift durumu)
+// Konvansiyon: ileri = (sin h, cos h), sağ = (-cos h, sin h). Sağa dönüş h'yi azaltır.
+import { clamp, damp, lerp } from './util.js';
+import { sdfAt, sdfGrad } from './map.js';
+
+const GEARS = [0, 0.16, 0.3, 0.45, 0.6, 0.78, 1.02];
+
+export class Vehicle {
+  constructor(def) {
+    this.def = def;
+    this.s = def.stats;
+    this.L = def.L; this.W = def.Wd;
+    this.radius = def.Wd / 2 + 0.05;
+    this.reset(0, 0, 0);
+  }
+  reset(x, z, h) {
+    this.x = x; this.z = z; this.h = h;
+    this.vx = 0; this.vz = 0; this.yaw = 0;
+    this.steerA = 0; this.vf = 0; this.vs = 0;
+    this.gear = 1; this.rpm = 900; this.nitro = 1;
+    this.drift = 0; this.skid = 0; this.impact = 0; this.impactN = [0, 0];
+    this.pitch = 0; this.roll = 0; this.accLong = 0; this.accLat = 0;
+    this.nitroOn = false; this.reversing = false; this.braking = false;
+    this.wheelSpin = 0; this.rearSpin = 0; this.gripMul = 1;
+    this.airShift = 0;
+  }
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  get kmh() { return Math.abs(this.vf) * 3.6; }
+
+  step(dt, inp) {
+    const s = this.s;
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const rx = -fz, rz = fx;
+    let vf = this.vx * fx + this.vz * fz;
+    let vs = this.vx * rx + this.vz * rz;
+    const thr = clamp(inp.throttle, 0, 1), brk = clamp(inp.brake, 0, 1);
+    this.nitroOn = !!inp.nitro && this.nitro > 0.02 && thr > 0.1 && vf > -1;
+    const vmax = s.maxSpeed * (this.nitroOn ? 1.18 : 1);
+    let acc = 0;
+    this.braking = false; this.reversing = false;
+    if (thr > 0) {
+      if (vf >= -0.5) {
+        const r = Math.max(0, vf) / vmax;
+        acc += thr * s.accel * (this.nitroOn ? 1.55 : 1) * Math.max(0, 1 - Math.pow(r, 2.4)) * (vf < 6 ? 0.85 + vf / 40 : 1);
+      } else { acc += thr * s.brake; this.braking = true; }
+    }
+    if (brk > 0) {
+      if (vf > 0.6) { acc -= brk * s.brake; this.braking = true; }
+      else if (vf > -s.maxSpeed * 0.22) { acc -= brk * s.accel * 0.55; this.reversing = true; }
+    }
+    if (thr === 0 && brk === 0) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 0.9);
+    acc -= 0.00055 * vf * Math.abs(vf);
+    if (inp.handbrake) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 5.5);
+    const prevVf = vf;
+    vf += acc * dt;
+    if (this.braking && Math.sign(vf) !== Math.sign(prevVf) && brk > 0 && prevVf > 0) vf = 0;
+    if (inp.handbrake && Math.sign(vf) !== Math.sign(prevVf)) vf = 0;
+
+    // Drift durumu
+    const sp = Math.abs(vf);
+    const slipAng = Math.atan2(Math.abs(vs), Math.max(2, sp));
+    let target = 0;
+    if (sp > 9) {
+      if (inp.handbrake) target = 1;
+      else if (slipAng > 0.16 && thr > 0.3) target = 1;
+      else if (slipAng > 0.3) target = 0.7;
+    }
+    this.drift = damp(this.drift, target * s.drift, target > this.drift ? 6 : 2.2, dt);
+    // Yanal tutuş
+    let grip = s.grip * this.gripMul;
+    grip *= lerp(1, 0.32, this.drift);
+    if (inp.handbrake) grip *= 0.55;
+    vs *= Math.exp(-grip * dt);
+
+    // Direksiyon
+    const speedK = 1 / (1 + sp / 20);
+    const maxSteer = s.steer * (0.3 + 0.7 * speedK);
+    this.steerA = damp(this.steerA, inp.steer * maxSteer, 9, dt);
+    let yawT = -(vf / s.wb) * Math.tan(this.steerA);
+    if (this.drift > 0.05) {
+      // Drift: gaz ve direksiyonla açıyı yönet
+      yawT *= 1 + 0.55 * this.drift;
+      yawT += -inp.steer * 0.9 * this.drift * Math.sign(vf) * Math.min(1, sp / 15);
+    }
+    if (inp.handbrake && sp > 6) yawT *= 1.35;
+    const resp = lerp(10, 3.2, this.drift) * this.gripMul;
+    this.yaw = damp(this.yaw, yawT, resp, dt);
+    this.h += this.yaw * dt;
+
+    this.vx = fx * vf + rx * vs;
+    this.vz = fz * vf + rz * vs;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    this.vf = vf; this.vs = vs;
+
+    // Nitro
+    if (this.nitroOn) this.nitro = Math.max(0, this.nitro - dt * 0.28);
+    else this.nitro = Math.min(1, this.nitro + dt * (0.035 + this.drift * 0.16));
+
+    // İvmeler (görsel yalpalama için)
+    this.accLong = damp(this.accLong, acc, 6, dt);
+    this.accLat = damp(this.accLat, vf * this.yaw, 6, dt);
+    // Kayma/iz miktarı
+    const hardBrake = this.braking && brk > 0.8 && sp > 14 ? 0.6 : 0;
+    const burnout = thr > 0.9 && sp < 4.5 && s.accel > 10 ? 0.5 : 0;
+    this.skid = clamp(Math.max((Math.abs(vs) - 1.8) / 4, this.drift, hardBrake, burnout, inp.handbrake && sp > 4 ? 0.8 : 0), 0, 1);
+    this.rearSpin = burnout ? 1 : 0;
+
+    // Vites ve devir
+    const r = Math.abs(vf) / s.maxSpeed;
+    if (this.reversing && vf < 0) this.gear = -1;
+    else {
+      if (this.gear < 1) this.gear = 1;
+      while (this.gear < 6 && r > GEARS[this.gear]) this.gear++;
+      while (this.gear > 1 && r < GEARS[this.gear - 1] * 0.85) this.gear--;
+    }
+    let rpmT;
+    if (this.gear === -1) rpmT = 900 + (Math.abs(vf) / (s.maxSpeed * 0.22)) * 4000;
+    else {
+      const lo = GEARS[this.gear - 1], hi = GEARS[this.gear];
+      const k = clamp((r - lo) / (hi - lo), 0, 1);
+      rpmT = this.gear === 1 ? 900 + k * 6300 : 2600 + k * 4600;
+      if (sp < 1.5) rpmT = 900 + thr * 3800;
+      if (this.drift > 0.3 && thr > 0.5) rpmT = Math.max(rpmT, 5200 + this.drift * 1500);
+    }
+    if (burnout) rpmT = 6800;
+    this.rpm = damp(this.rpm, rpmT, 12, dt);
+  }
+
+  // Çevre ile çarpışma (SDF): 3 daire
+  collide() {
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const r = this.radius;
+    let impact = 0;
+    for (const off of [this.L * 0.3, 0, -this.L * 0.3]) {
+      for (let it = 0; it < 2; it++) {
+        const cx = this.x + fx * off, cz = this.z + fz * off;
+        const d = sdfAt(cx, cz);
+        if (d >= r) break;
+        const [nx, nz] = sdfGrad(cx, cz);
+        const pen = r - d;
+        this.x += nx * pen; this.z += nz * pen;
+        const vn = this.vx * nx + this.vz * nz;
+        if (vn < 0) {
+          this.vx -= 1.25 * vn * nx; this.vz -= 1.25 * vn * nz;
+          // teğetsel sürtünme
+          const tx = -nz, tz = nx, vt = this.vx * tx + this.vz * tz;
+          this.vx -= tx * vt * 0.08; this.vz -= tz * vt * 0.08;
+          // kafa vuruşunda dönme
+          const cross = fx * off * nz - fz * off * nx;
+          this.yaw += cross * -vn * 0.05;
+          if (-vn > impact) { impact = -vn; this.impactN = [nx, nz]; }
+        }
+      }
+    }
+    this.impact = impact;
+    return impact;
+  }
+
+  // Başka bir araçla daire-daire çarpışma (karşı aracı itme isteğe bağlı)
+  collideWith(o, oMass = 1300, pushOther = null) {
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const ofx = Math.sin(o.h), ofz = Math.cos(o.h);
+    const r = this.radius, ro = o.radius || 1.0;
+    let hit = 0;
+    for (const a of [this.L * 0.3, 0, -this.L * 0.3]) {
+      for (const b of [o.L * 0.3, 0, -o.L * 0.3]) {
+        const ax = this.x + fx * a, az = this.z + fz * a;
+        const bx = o.x + ofx * b, bz = o.z + ofz * b;
+        const dx = ax - bx, dz = az - bz;
+        const d = Math.hypot(dx, dz);
+        const minD = r + ro;
+        if (d >= minD || d < 1e-4) continue;
+        const nx = dx / d, nz = dz / d, pen = minD - d;
+        const myMass = this.s.mass, k = oMass / (myMass + oMass);
+        this.x += nx * pen * k; this.z += nz * pen * k;
+        if (pushOther) pushOther(-nx * pen * (1 - k), -nz * pen * (1 - k));
+        const ovx = o.vx || 0, ovz = o.vz || 0;
+        const rel = (this.vx - ovx) * nx + (this.vz - ovz) * nz;
+        if (rel < 0) {
+          const j = -1.3 * rel * k;
+          this.vx += j * nx; this.vz += j * nz;
+          hit = Math.max(hit, -rel);
+          this.yaw += (fx * a * nz - fz * a * nx) * -rel * 0.03;
+        }
+      }
+    }
+    if (hit > this.impact) this.impact = hit;
+    return hit;
+  }
+}

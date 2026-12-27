@@ -1,0 +1,61 @@
+# İstanbul Rush 3D
+
+İstanbul'da geçen, tarayıcıda çalışan 3D araba oyunu. Telefonda ve bilgisayarda kurulum gerekmeden oynanır.
+
+**Oyna:** `docs/index.html` dosyasını tarayıcıda aç ya da GitHub Pages linkini kullan.
+
+## Neler var?
+
+- **Harita:** Boğaz'ın iki yakası (Avrupa ve Anadolu), iki asma köprü (15 Temmuz Şehitler ve Fatih Sultan Mehmet), sahil yolları, sokak ızgarası ve yaklaşık 950 bina. Levent'te cam gökdelenler, sahilde kiremit çatılı renkli evler var.
+- **Simge yapılar:** Sultanahmet ve Çamlıca camileri (kubbe, yarım kubbe, minare ve şerefeler), Galata Kulesi, Kız Kulesi, su üstündeki Ortaköy Camii, vapur iskeleleri ve dev Türk bayrağı. Suda vapurlar, gökyüzünde martılar dolaşıyor.
+- **5 araç:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74 ve Turbo Hatch. Her birinde 6 boya seçeneği var. Kemerli çamurluklar, ışın izlemeyle gövdeye oturtulan farlar, stoplar ve 34 plakalar, jantlar, fren diskleri, kaliperler ve egzozlar modellendi.
+- **4 mod:**
+  - Serbest Sürüş (drift puanı)
+  - Yarış: Boğaz Turu (3 rakip, 2 tur, iki köprü)
+  - Zamana Karşı
+  - Taksi Görevi (yolcu al, zamanında bırak, ₺ kazan)
+- **Fizik:** Bisiklet modeli, yanal tutuş, el freniyle drift, nitro, 6 vites, gövde yalpalaması, yağmurda ve karda azalan tutuş. Binalara, ağaçlara ve araçlara çarpma var.
+- **Atmosfer:** Gün batımı, gündüz ve gece seçenekleri. Gece pencereler yanar, köprü LED'leri renk değiştirir, sokak lambaları yola ışık düşürür. Hava açık, yağmurlu (ıslak asfalt) ya da karlı olabilir.
+- **Görüntü:** ACES tone mapping, yumuşak gölgeler, emissive bloom, normal ve roughness haritaları, sahte ambient occlusion ve sisli hava perspektifi.
+- **Diğer:** Prosedürel motor sesi, lastik sesi, rüzgar, yağmur, çarpma ve korna sesleri. Lastik izi, duman, su sıçraması ve kıvılcım efektleri. Trafik, mini harita ve yön oku.
+
+Dış model veya doku dosyası yok. Her şey kodla üretiliyor: Three.js geometrisi ve canvas dokuları.
+
+## Kontroller
+
+| | Klavye | Telefon |
+|---|---|---|
+| Gaz / fren-geri | W / S (oklar) | GAZ / FREN |
+| Direksiyon | A / D | ◀ ▶ |
+| El freni (drift) | Boşluk | EL FRENİ |
+| Nitro | Shift | NİTRO |
+| Kamera | C | 🎥 |
+| Korna | H | |
+| Yola dön | R | |
+| Mola | P / Esc | ❚❚ |
+
+Oyun kumandası da çalışır: RT gaz, LT fren, sol çubuk direksiyon, A el freni, B nitro, Y kamera.
+
+## Geliştirme
+
+```bash
+npm install
+npm run build   # docs/index.html üretir (tek dosya, tüm oyun içinde)
+```
+
+Kaynak kod `src/` altında:
+
+| Dosya | İçerik |
+|---|---|
+| `map.js` | Harita verisi, çarpışma için işaretli mesafe alanı (SDF), rotalar |
+| `world.js` | 3D dünya |
+| `carmodel.js` | Araç modelleri |
+| `vehicle.js` | Fizik |
+| `traffic.js` | Trafik ve rakip yapay zekâsı |
+| `game.js` | Oyun döngüsü ve modlar |
+| `ui.js` | Arayüz |
+| `audio.js` | Ses |
+
+## GitHub Pages
+
+Repo ayarlarında **Settings → Pages → Branch: `main`, klasör: `/docs`** seçilirse oyun `https://dildasoftware.github.io/istanbul-rush-3d/` adresinde yayınlanır.

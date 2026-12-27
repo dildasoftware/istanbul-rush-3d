@@ -1,0 +1,430 @@
+// Prosedürel dokular: dış dosya indirmeden, canvas ile üretilir.
+// Renk dokuları sRGB, normal/roughness haritaları doğrusal (linear) kalır.
+import * as THREE from 'three';
+import { mulberry32, valueNoise } from './util.js';
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, c.getContext('2d')];
+}
+
+function tex(canvas, { srgb = true, repeat = true } = {}) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+// Yükseklik dizisinden (0..1) normal haritası üret (kenarlar sarmalı)
+function heightToNormal(h, w, hgt, strength) {
+  const [c, g] = makeCanvas(w, hgt);
+  const img = g.createImageData(w, hgt);
+  for (let y = 0; y < hgt; y++) {
+    for (let x = 0; x < w; x++) {
+      const l = h[y * w + ((x - 1 + w) % w)], r = h[y * w + ((x + 1) % w)];
+      const u = h[((y - 1 + hgt) % hgt) * w + x], d = h[((y + 1) % hgt) * w + x];
+      let nx = (l - r) * strength, ny = (u - d) * strength, nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      nx /= len; ny /= len; nz /= len;
+      const i = (y * w + x) * 4;
+      img.data[i] = (nx * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (nz * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return tex(c, { srgb: false });
+}
+
+// Döşemeli (tileable) gürültü: kenarlarda tekrar eden fbm
+function tileNoise(x, y, period, oct = 4) {
+  let s = 0, a = 0.5, f = 1;
+  for (let o = 0; o < oct; o++) {
+    const p = period * f;
+    // 4 köşeden karıştırarak döşemeli yap
+    const fx = x * f, fy = y * f;
+    const v00 = valueNoise(fx, fy), v10 = valueNoise(fx - p, fy), v01 = valueNoise(fx, fy - p), v11 = valueNoise(fx - p, fy - p);
+    const tx = fx / p, ty = fy / p;
+    s += a * ((v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty);
+    a *= 0.5; f *= 2;
+  }
+  return s;
+}
+
+// ---------------- ASFALT ----------------
+export function makeAsphalt() {
+  const S = 256;
+  const rnd = mulberry32(11);
+  const [c, g] = makeCanvas(S, S);
+  const img = g.createImageData(S, S);
+  const height = new Float32Array(S * S);
+  const [rc, rg] = makeCanvas(S, S);
+  const rimg = rg.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const n = tileNoise(x / 32, y / 32, S / 32, 4);
+    const big = tileNoise(x / 128, y / 128, S / 128, 2);
+    const speck = rnd();
+    let v = 50 + n * 16 + (speck > 0.95 ? 16 : speck < 0.04 ? -10 : 0) - big * 9;
+    const i = (y * S + x) * 4;
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 3; img.data[i + 3] = 255;
+    height[y * S + x] = n * 0.6 + speck * 0.4;
+    // Pürüzlülük: büyük lekeler daha parlak (eskimiş/ıslak asfalt)
+    const r = 200 + n * 40 - (big > 0.62 ? 70 : 0);
+    rimg.data[i] = r; rimg.data[i + 1] = r; rimg.data[i + 2] = r; rimg.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  rg.putImageData(rimg, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(height, S, S, 1.2), roughnessMap: tex(rc, { srgb: false }) };
+}
+
+// ---------------- PARKE TAŞI (kaldırım / meydan) ----------------
+export function makePavement() {
+  const S = 256;
+  const rnd = mulberry32(21);
+  const [c, g] = makeCanvas(S, S);
+  g.fillStyle = '#6f6a62'; g.fillRect(0, 0, S, S);
+  const height = new Float32Array(S * S);
+  const cell = 16;
+  for (let row = 0; row < S / cell; row++) {
+    const off = (row % 2) * cell * 0.5;
+    for (let col = -1; col < S / cell + 1; col++) {
+      const x0 = col * cell + off, y0 = row * cell;
+      const shade = 120 + rnd() * 50;
+      const warm = rnd() * 14;
+      g.fillStyle = `rgb(${shade + warm},${shade + warm * 0.6},${shade - 6})`;
+      const r = 3;
+      g.beginPath();
+      g.roundRect(x0 + 1.2, y0 + 1.2, cell - 2.4, cell - 2.4, r);
+      g.fill();
+      for (let yy = 1; yy < cell - 1; yy++) for (let xx = 1; xx < cell - 1; xx++) {
+        const px = ((Math.floor(x0 + xx) % S) + S) % S, py = y0 + yy;
+        const edge = Math.min(xx, yy, cell - 1 - xx, cell - 1 - yy);
+        height[py * S + px] = Math.min(1, edge / 3) * 0.8 + rnd() * 0.2;
+      }
+    }
+  }
+  // Hafif kir
+  const img = g.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) {
+    const n = tileNoise((i % S) / 40, Math.floor(i / S) / 40, S / 40, 3);
+    const k = 0.82 + n * 0.3;
+    img.data[i * 4] *= k; img.data[i * 4 + 1] *= k; img.data[i * 4 + 2] *= k;
+  }
+  g.putImageData(img, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(height, S, S, 1.6) };
+}
+
+// ---------------- ÇİMEN ----------------
+export function makeGrass() {
+  const S = 256;
+  const rnd = mulberry32(31);
+  const [c, g] = makeCanvas(S, S);
+  const img = g.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const x = i % S, y = Math.floor(i / S);
+    const n = tileNoise(x / 24, y / 24, S / 24, 4);
+    const r = rnd();
+    img.data[i * 4] = 52 + n * 40 + r * 14;
+    img.data[i * 4 + 1] = 88 + n * 50 + r * 20;
+    img.data[i * 4 + 2] = 38 + n * 20;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return { map: tex(c) };
+}
+
+// ---------------- CEPHE (apartman) ----------------
+// 8 pencere aralığı x 16 kat. Alt sıra dükkan vitrinleri.
+// map: duvar + cam, emissive: gece yanan pencereler, roughness: cam parlak
+export function makeFacade(seed, style = 'apt') {
+  const Wd = 512, H = 1024;
+  const bays = 8, floors = 16;
+  const bw = Wd / bays, fh = H / floors;
+  const rnd = mulberry32(seed);
+  const [c, g] = makeCanvas(Wd, H);
+  const [ec, eg] = makeCanvas(Wd, H);
+  const [rc, rg] = makeCanvas(Wd, H);
+  // Duvar: hafif gürültülü açık renk (araç tarafında vertex rengiyle tonlanacak)
+  g.fillStyle = '#e8e2d8'; g.fillRect(0, 0, Wd, H);
+  const im = g.getImageData(0, 0, Wd, H);
+  for (let i = 0; i < Wd * H; i++) {
+    const x = i % Wd, y = Math.floor(i / Wd);
+    const n = valueNoise(x / 18, y / 18) * 0.6 + valueNoise(x / 4, y / 4) * 0.4;
+    const k = 0.9 + n * 0.12;
+    im.data[i * 4] *= k; im.data[i * 4 + 1] *= k; im.data[i * 4 + 2] *= k;
+  }
+  g.putImageData(im, 0, 0);
+  eg.fillStyle = '#000'; eg.fillRect(0, 0, Wd, H);
+  rg.fillStyle = '#e6e6e6'; rg.fillRect(0, 0, Wd, H);
+
+  for (let f = 0; f < floors; f++) {
+    const y0 = H - (f + 1) * fh; // f=0 zemin kat (dokunun altı)
+    // Kat ayırıcı bant
+    g.fillStyle = 'rgba(0,0,0,0.10)';
+    g.fillRect(0, y0 + fh - 4, Wd, 4);
+    for (let b = 0; b < bays; b++) {
+      const x0 = b * bw;
+      if (f === 0) {
+        // Dükkan vitrini + tente
+        const awn = ['#b3261e', '#1f6f50', '#2a4d8f', '#c77d12', '#6b2f7a'][Math.floor(rnd() * 5)];
+        g.fillStyle = '#2a2f36'; g.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        g.fillStyle = 'rgba(120,150,170,0.35)'; g.fillRect(x0 + 6, y0 + 18, bw - 12, (fh - 24) * 0.5);
+        g.fillStyle = awn; g.fillRect(x0 + 2, y0 + 8, bw - 4, 10);
+        g.fillStyle = 'rgba(255,255,255,0.5)';
+        for (let s = 0; s < bw - 4; s += 8) g.fillRect(x0 + 2 + s, y0 + 8, 4, 10);
+        const lit = rnd() < 0.8;
+        if (lit) {
+          eg.fillStyle = `rgb(255,${200 + rnd() * 40},${140 + rnd() * 60})`;
+          eg.fillRect(x0 + 6, y0 + 18, bw - 12, fh - 24);
+        }
+        rg.fillStyle = '#202020'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        continue;
+      }
+      let wx, wy, ww, wh;
+      if (style === 'old') { ww = bw * 0.42; wh = fh * 0.66; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.14; }
+      else { ww = bw * 0.56; wh = fh * 0.56; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.18; }
+      // Pencere çerçevesi
+      g.fillStyle = style === 'old' ? '#f4efe6' : '#cfc9bf';
+      g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      // Cam (gökyüzü yansıması gibi gradyan)
+      const grd = g.createLinearGradient(0, wy, 0, wy + wh);
+      grd.addColorStop(0, '#5d7286'); grd.addColorStop(1, '#1d2731');
+      g.fillStyle = grd; g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(wx, wy, ww * 0.45, wh);
+      // Kayıt: kayıt kayıt pencere bölmesi
+      g.fillStyle = style === 'old' ? '#f4efe6' : '#bdb7ad';
+      g.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+      if (style === 'old') {
+        // Ahşap panjur
+        const sh = ['#3e6b4a', '#7a3b2e', '#2f4f6f', '#6d5a3a'][Math.floor(rnd() * 4)];
+        g.fillStyle = sh; g.fillRect(wx - 12, wy - 2, 9, wh + 4); g.fillRect(wx + ww + 3, wy - 2, 9, wh + 4);
+      } else if (rnd() < 0.35) {
+        // Balkon korkuluğu
+        g.fillStyle = 'rgba(40,40,40,0.75)';
+        g.fillRect(x0 + 6, wy + wh - 14, bw - 12, 3);
+        for (let s = x0 + 8; s < x0 + bw - 8; s += 5) g.fillRect(s, wy + wh - 14, 1.5, 16);
+      }
+      // Pervaz gölgesi (sahte ambient occlusion)
+      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(wx - 3, wy + wh + 3, ww + 6, 3);
+      rg.fillStyle = '#141414'; rg.fillRect(wx, wy, ww, wh);
+      const r = rnd();
+      if (r < 0.42) {
+        const warm = rnd();
+        eg.fillStyle = warm < 0.75 ? `rgb(255,${190 + rnd() * 40},${110 + rnd() * 60})` : `rgb(${170 + rnd() * 40},${200 + rnd() * 30},255)`;
+        eg.fillRect(wx, wy, ww, wh);
+        if (rnd() < 0.5) { eg.fillStyle = 'rgba(0,0,0,0.55)'; eg.fillRect(wx, wy, ww * (0.3 + rnd() * 0.4), wh); }
+      }
+    }
+  }
+  return { map: tex(c), emissiveMap: tex(ec), roughnessMap: tex(rc, { srgb: false }) };
+}
+
+// ---------------- CAM GÖKDELEN ----------------
+export function makeGlassTower(seed) {
+  const Wd = 256, H = 512;
+  const rnd = mulberry32(seed);
+  const [c, g] = makeCanvas(Wd, H);
+  const [ec, eg] = makeCanvas(Wd, H);
+  const grd = g.createLinearGradient(0, 0, Wd, H);
+  grd.addColorStop(0, '#6f8fa8'); grd.addColorStop(0.5, '#3b5670'); grd.addColorStop(1, '#22364a');
+  g.fillStyle = grd; g.fillRect(0, 0, Wd, H);
+  eg.fillStyle = '#000'; eg.fillRect(0, 0, Wd, H);
+  const cols = 8, rows = 16;
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const x = k * Wd / cols, y = r * H / rows;
+    g.fillStyle = `rgba(${150 + rnd() * 60},${180 + rnd() * 50},${200 + rnd() * 40},${0.05 + rnd() * 0.12})`;
+    g.fillRect(x + 2, y + 2, Wd / cols - 4, H / rows - 4);
+    if (rnd() < 0.45) { eg.fillStyle = `rgb(${200 + rnd() * 55},${210 + rnd() * 40},${220 + rnd() * 35})`; eg.fillRect(x + 3, y + 4, Wd / cols - 6, H / rows - 8); }
+  }
+  g.fillStyle = '#9aa6b0';
+  for (let k = 0; k <= cols; k++) g.fillRect(k * Wd / cols - 1, 0, 2, H);
+  g.fillStyle = '#cfd6dc';
+  for (let r = 0; r <= rows; r++) g.fillRect(0, r * H / rows - 2, Wd, 4);
+  return { map: tex(c), emissiveMap: tex(ec) };
+}
+
+// ---------------- KİREMİT ÇATI ----------------
+export function makeRoofTiles() {
+  const S = 256;
+  const rnd = mulberry32(41);
+  const [c, g] = makeCanvas(S, S);
+  const height = new Float32Array(S * S);
+  g.fillStyle = '#8a3b22'; g.fillRect(0, 0, S, S);
+  const tw = 16, th = 12;
+  for (let row = 0; row < S / th; row++) for (let col = 0; col < S / tw; col++) {
+    const x = col * tw + (row % 2) * tw / 2, y = row * th;
+    const r = 150 + rnd() * 50, gg = 60 + rnd() * 25, b = 35 + rnd() * 15;
+    for (let yy = 0; yy < th; yy++) for (let xx = 0; xx < tw; xx++) {
+      const px = Math.floor(x + xx) % S, py = y + yy;
+      const u = (xx / tw) * 2 - 1;
+      const bump = Math.sqrt(Math.max(0, 1 - u * u)) * (0.4 + 0.6 * yy / th);
+      height[py * S + px] = bump;
+      const k = 0.65 + bump * 0.45;
+      g.fillStyle = `rgb(${r * k},${gg * k},${b * k})`;
+      g.fillRect(px, py, 1, 1);
+    }
+  }
+  return { map: tex(c), normalMap: heightToNormal(height, S, S, 3) };
+}
+
+// ---------------- TAŞ DUVAR ----------------
+export function makeStone(base = [176, 164, 140]) {
+  const S = 256;
+  const rnd = mulberry32(51);
+  const [c, g] = makeCanvas(S, S);
+  const height = new Float32Array(S * S);
+  g.fillStyle = `rgb(${base[0] * 0.6},${base[1] * 0.6},${base[2] * 0.6})`; g.fillRect(0, 0, S, S);
+  const bh = 24;
+  for (let row = 0; row < S / bh; row++) {
+    let x = (row % 2) * 20 - 20;
+    while (x < S) {
+      const bw = 30 + rnd() * 30;
+      const k = 0.8 + rnd() * 0.3;
+      g.fillStyle = `rgb(${base[0] * k},${base[1] * k},${base[2] * k})`;
+      g.fillRect(x + 1.5, row * bh + 1.5, bw - 3, bh - 3);
+      for (let yy = 2; yy < bh - 2; yy++) for (let xx = 2; xx < bw - 2; xx++) {
+        const px = ((Math.floor(x + xx) % S) + S) % S;
+        const e = Math.min(xx, yy, bw - xx, bh - yy);
+        height[(row * bh + yy) * S + px] = Math.min(1, e / 4) * (0.8 + rnd() * 0.2);
+      }
+      x += bw;
+    }
+  }
+  const im = g.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) {
+    const n = tileNoise((i % S) / 20, Math.floor(i / S) / 20, S / 20, 3);
+    const k = 0.85 + n * 0.25;
+    im.data[i * 4] *= k; im.data[i * 4 + 1] *= k; im.data[i * 4 + 2] *= k;
+  }
+  g.putImageData(im, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(height, S, S, 2.5) };
+}
+
+// ---------------- SU NORMALİ (döşemeli dalgalar) ----------------
+export function makeWaterNormal() {
+  const S = 256;
+  const h = new Float32Array(S * S);
+  const rnd = mulberry32(61);
+  const waves = [];
+  for (let i = 0; i < 14; i++) {
+    waves.push({ kx: Math.round((rnd() * 2 - 1) * (2 + i)), ky: Math.round((rnd() * 2 - 1) * (2 + i)), a: 1 / (1 + i * 0.5), p: rnd() * 6.28 });
+  }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let v = 0;
+    for (const w of waves) v += w.a * Math.sin(((w.kx * x + w.ky * y) / S) * Math.PI * 2 + w.p);
+    h[y * S + x] = v * 0.08;
+  }
+  return heightToNormal(h, S, S, 6);
+}
+
+// ---------------- KÜÇÜK DOKULAR ----------------
+export function makePlate(text) {
+  const [c, g] = makeCanvas(256, 56);
+  g.fillStyle = '#f5f5f2'; g.fillRect(0, 0, 256, 56);
+  g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(2, 2, 252, 52);
+  g.fillStyle = '#1d4fb8'; g.fillRect(3, 3, 30, 50);
+  g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.textAlign = 'center'; g.fillText('TR', 18, 46);
+  g.fillStyle = '#111'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 145, 30);
+  return tex(c, { repeat: false });
+}
+
+export function makeTaxiSign() {
+  const [c, g] = makeCanvas(256, 64);
+  g.fillStyle = '#ffd21a'; g.fillRect(0, 0, 256, 64);
+  g.fillStyle = '#111'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('TAKSİ', 128, 34);
+  return tex(c, { repeat: false });
+}
+
+export function makeChecker() {
+  const [c, g] = makeCanvas(256, 32);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 16; x++) {
+    g.fillStyle = (x + y) % 2 ? '#111' : '#f2f2f2';
+    g.fillRect(x * 16, y * 16, 16, 16);
+  }
+  return tex(c);
+}
+
+// Türk bayrağı (oranlar: hilal ve yıldız standarda yakın)
+export function makeFlag() {
+  const Hh = 200, Wd = 300, G = Hh;
+  const [c, g] = makeCanvas(Wd, Hh);
+  g.fillStyle = '#e30a17'; g.fillRect(0, 0, Wd, Hh);
+  g.fillStyle = '#fff';
+  g.beginPath(); g.arc(0.5 * G, Hh / 2, 0.25 * G, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#e30a17';
+  g.beginPath(); g.arc(0.5625 * G, Hh / 2, 0.2 * G, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff';
+  const cx = 0.9208 * G, cy = Hh / 2, R = 0.125 * G, r = R * 0.382;
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI + (i * Math.PI) / 5; // bir köşe direğe bakar
+    const rr = i % 2 === 0 ? R : r;
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.closePath(); g.fill();
+  return tex(c, { repeat: false });
+}
+
+export function makeRadial(inner = 'rgba(0,0,0,0.75)', outer = 'rgba(0,0,0,0)') {
+  const [c, g] = makeCanvas(128, 128);
+  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grd.addColorStop(0, inner); grd.addColorStop(1, outer);
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  return tex(c, { repeat: false });
+}
+
+export function makeSmoke() {
+  const [c, g] = makeCanvas(128, 128);
+  const rnd = mulberry32(71);
+  for (let i = 0; i < 26; i++) {
+    const x = 64 + (rnd() - 0.5) * 50, y = 64 + (rnd() - 0.5) * 50, r = 18 + rnd() * 26;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(255,255,255,0.22)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  }
+  return tex(c, { repeat: false });
+}
+
+// Yeşil otoyol tabelası
+export function makeSign(lines) {
+  const [c, g] = makeCanvas(512, 200);
+  g.fillStyle = '#0f6b3a'; g.fillRect(0, 0, 512, 200);
+  g.strokeStyle = '#f2f2f2'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 180);
+  g.fillStyle = '#fff'; g.font = 'bold 54px Arial'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => {
+    g.textAlign = 'left';
+    g.fillText(l.text, 40, 62 + i * 78);
+    if (l.arrow) {
+      g.save(); g.translate(452, 62 + i * 78); g.rotate(l.arrow);
+      g.beginPath(); g.moveTo(0, -26); g.lineTo(20, 0); g.lineTo(8, 0); g.lineTo(8, 24); g.lineTo(-8, 24); g.lineTo(-8, 0); g.lineTo(-20, 0); g.closePath();
+      g.fill(); g.restore();
+    }
+  });
+  return tex(c, { repeat: false });
+}
+
+// Kar tanesi / yağmur damlası noktası
+export function makeDot(soft = true) {
+  const [c, g] = makeCanvas(32, 32);
+  const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(soft ? 0.4 : 0.8, 'rgba(255,255,255,0.8)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+  return tex(c, { repeat: false });
+}
+
+// Garaj zemini için neon halka dokusu
+export function makeGarageFloor() {
+  const S = 512;
+  const [c, g] = makeCanvas(S, S);
+  g.fillStyle = '#0b0d12'; g.fillRect(0, 0, S, S);
+  g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 2;
+  for (let i = 0; i <= S; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke(); }
+  return tex(c);
+}

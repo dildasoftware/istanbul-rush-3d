@@ -1,0 +1,661 @@
+// İstanbul haritası (veri katmanı): Boğaz, sahil yolları, köprüler, sokak ızgarası,
+// bina/ağaç/lamba yerleşimi, çarpışma ızgarası (SDF), bölgeler, yarış rotası, trafik yolları.
+// Burada THREE yok; sadece sayılar. 1 hücre = 1 metre.
+import { mulberry32, valueNoise, clamp } from './util.js';
+
+export const W = 520;           // dünya yarı boyutu (m)
+export const N = 1040;          // ızgara hücre sayısı (her eksende)
+export const WATER_Y = -7;      // su yüzeyi yüksekliği
+export const DECK_HALF = 8;     // köprü tabliyesi yarı genişliği
+
+// ---- Boğaz geometrisi ----
+export function xc(z) { return 28 * Math.sin(z / 150) + 9 * Math.sin(z / 57 + 0.7); }
+function softplus(z) { const a = (z - 200) / 40; return a > 20 ? 40 * a : 40 * Math.log1p(Math.exp(a)); }
+// Güneye (Marmara) doğru genişleyen boğaz
+export function hw(z) { const d = softplus(z); return 90 + 6 * Math.sin(z / 47 + 1.3) + 0.6 * d + 0.0015 * d * d; }
+export const shoreW = (z) => xc(z) - hw(z);
+export const shoreE = (z) => xc(z) + hw(z);
+export const SAHIL_OFF = 15;
+export const sahilW = (z) => shoreW(z) - SAHIL_OFF;
+export const sahilE = (z) => shoreE(z) + SAHIL_OFF;
+export const isWaterXZ = (x, z) => x > shoreW(z) && x < shoreE(z);
+
+export const BRIDGES = [
+  { z: -300, name: 'Fatih Sultan Mehmet Köprüsü' },
+  { z: -40, name: '15 Temmuz Şehitler Köprüsü' },
+];
+export function onDeck(x, z) {
+  for (const b of BRIDGES) {
+    if (Math.abs(z - b.z) <= DECK_HALF && x > shoreW(b.z) - 25 && x < shoreE(b.z) + 25) return b;
+  }
+  return null;
+}
+
+const HZ = [-500, -415, -300, -210, -125, -40, 45, 130, 215, 300, 390, 505];
+const VXW = [-505, -420, -340, -260, -185];
+const VXE = [185, 260, 340, 420, 505];
+const STREET_NAMES_W = ['Kuzey Çevre Yolu', 'Maslak Caddesi', 'Büyükdere Caddesi', 'Levent Caddesi', 'Nispetiye Caddesi', 'Barbaros Bulvarı', 'Çırağan Caddesi', 'Yıldız Caddesi', 'İstiklal Caddesi', 'Kemeraltı Caddesi', 'Divanyolu Caddesi', 'Kennedy Caddesi'];
+const STREET_NAMES_E = ['Beykoz Yolu', 'Kavacık Caddesi', 'Ümraniye Caddesi', 'Kandilli Yolu', 'Çengelköy Caddesi', 'Beylerbeyi Caddesi', 'Üsküdar Caddesi', 'Selimiye Caddesi', 'Harem Caddesi', 'Bağdat Caddesi', 'Moda Caddesi', 'Fenerbahçe Caddesi'];
+
+// ---------------- IZGARA ----------------
+export const grid = {
+  solid: new Uint8Array(N * N),
+  road: new Uint8Array(N * N),
+  cover: new Uint8Array(N * N),
+  occ: new Uint8Array(N * N),
+  roadDist: null,
+  sdf: null,
+};
+export const toCell = (v) => Math.floor(v + W);
+export const inGrid = (ix, iz) => ix >= 0 && iz >= 0 && ix < N && iz < N;
+const cellCenter = (i) => i - W + 0.5;
+
+// Chamfer mesafe dönüşümü (özellik hücreleri 0)
+function distanceTransform(feature) {
+  const d = new Float32Array(N * N);
+  const INF = 1e9, D2 = Math.SQRT2;
+  for (let i = 0; i < N * N; i++) d[i] = feature[i] ? 0 : INF;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const i = z * N + x; let v = d[i];
+    if (v === 0) continue;
+    if (x > 0) v = Math.min(v, d[i - 1] + 1);
+    if (z > 0) {
+      v = Math.min(v, d[i - N] + 1);
+      if (x > 0) v = Math.min(v, d[i - N - 1] + D2);
+      if (x < N - 1) v = Math.min(v, d[i - N + 1] + D2);
+    }
+    d[i] = v;
+  }
+  for (let z = N - 1; z >= 0; z--) for (let x = N - 1; x >= 0; x--) {
+    const i = z * N + x; let v = d[i];
+    if (v === 0) continue;
+    if (x < N - 1) v = Math.min(v, d[i + 1] + 1);
+    if (z < N - 1) {
+      v = Math.min(v, d[i + N] + 1);
+      if (x < N - 1) v = Math.min(v, d[i + N + 1] + D2);
+      if (x > 0) v = Math.min(v, d[i + N - 1] + D2);
+    }
+    d[i] = v;
+  }
+  return d;
+}
+
+export function buildSDF() {
+  const out = distanceTransform(grid.solid);
+  const inv = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) inv[i] = grid.solid[i] ? 0 : 1;
+  const inn = distanceTransform(inv);
+  const sdf = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) sdf[i] = grid.solid[i] ? -(inn[i] - 0.5) : out[i] - 0.5;
+  grid.sdf = sdf;
+}
+
+// İşaretli mesafe (pozitif = boş alan), çift doğrusal örnekleme
+export function sdfAt(x, z) {
+  const fx = x + W - 0.5, fz = z + W - 0.5;
+  let ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix < 0 || iz < 0 || ix >= N - 1 || iz >= N - 1) return -1;
+  const tx = fx - ix, tz = fz - iz, s = grid.sdf, i = iz * N + ix;
+  return (s[i] * (1 - tx) + s[i + 1] * tx) * (1 - tz) + (s[i + N] * (1 - tx) + s[i + N + 1] * tx) * tz;
+}
+export function sdfGrad(x, z) {
+  const h = 0.75;
+  const gx = sdfAt(x + h, z) - sdfAt(x - h, z);
+  const gz = sdfAt(x, z + h) - sdfAt(x, z - h);
+  const l = Math.hypot(gx, gz) || 1;
+  return [gx / l, gz / l];
+}
+export function roadDistAt(x, z) {
+  const ix = toCell(x), iz = toCell(z);
+  if (!inGrid(ix, iz)) return 99;
+  return grid.roadDist[iz * N + ix];
+}
+
+// Döndürülmüş dikdörtgeni ızgaraya bas; cb(i) her hücre için
+function forRect(cx, cz, hx, hz, ang, cb) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const R = Math.abs(hx * c) + Math.abs(hz * s), R2 = Math.abs(hx * s) + Math.abs(hz * c);
+  const x0 = toCell(cx - R), x1 = toCell(cx + R), z0 = toCell(cz - R2), z1 = toCell(cz + R2);
+  for (let iz = Math.max(0, z0); iz <= Math.min(N - 1, z1); iz++) {
+    for (let ix = Math.max(0, x0); ix <= Math.min(N - 1, x1); ix++) {
+      const px = cellCenter(ix) - cx, pz = cellCenter(iz) - cz;
+      const lx = px * c - pz * s, lz = px * s + pz * c;
+      if (Math.abs(lx) <= hx && Math.abs(lz) <= hz) { if (cb(iz * N + ix) === false) return false; }
+    }
+  }
+  return true;
+}
+function forCircle(cx, cz, r, cb) {
+  for (let iz = Math.max(0, toCell(cz - r)); iz <= Math.min(N - 1, toCell(cz + r)); iz++) {
+    for (let ix = Math.max(0, toCell(cx - r)); ix <= Math.min(N - 1, toCell(cx + r)); ix++) {
+      const px = cellCenter(ix) - cx, pz = cellCenter(iz) - cz;
+      if (px * px + pz * pz <= r * r) cb(iz * N + ix);
+    }
+  }
+}
+
+// ---------------- YOLLAR ----------------
+export const roads = [];
+export const segments = [];
+function addRoad(pts, w, kind, name, extra = {}) {
+  const r = { id: roads.length, pts, w, kind, name, ...extra };
+  let L = 0; r.cum = [0];
+  for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); r.cum.push(L); }
+  r.len = L;
+  roads.push(r);
+  for (let i = 1; i < pts.length; i++) segments.push({ ax: pts[i - 1][0], az: pts[i - 1][1], bx: pts[i][0], bz: pts[i][1], road: r });
+  return r;
+}
+function findCross(f, z0, z1) {
+  // f(z) işaret değiştirdiği yeri ikiye bölmeyle bul
+  let a = z0, b = z1;
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (f(a) * f(m) <= 0) b = m; else a = m; }
+  return (a + b) / 2;
+}
+function sahilPts(side, z0, z1, step = 5) {
+  const out = [], f = side < 0 ? sahilW : sahilE;
+  const n = Math.max(1, Math.round(Math.abs(z1 - z0) / step));
+  for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * (i / n); out.push([f(z), z]); }
+  return out;
+}
+
+export let sahilWRoad, sahilERoad;
+function buildRoads() {
+  sahilWRoad = addRoad(sahilPts(-1, -505, 505), 14, 'sahil', 'Avrupa Sahil Yolu');
+  sahilERoad = addRoad(sahilPts(1, -505, 505), 14, 'sahil', 'Anadolu Sahil Yolu');
+  for (const b of BRIDGES) {
+    const pts = [];
+    const x0 = sahilW(b.z), x1 = sahilE(b.z);
+    for (let i = 0; i <= 24; i++) pts.push([x0 + (x1 - x0) * i / 24, b.z]);
+    b.road = addRoad(pts, 16, 'bridge', b.name, { bridge: b });
+  }
+  HZ.forEach((z, k) => {
+    const isB = BRIDGES.some((b) => b.z === z);
+    addRoad([[-505, z], [sahilW(z), z]], isB ? 14 : 10, isB ? 'avenue' : 'street', STREET_NAMES_W[k]);
+    addRoad([[sahilE(z), z], [505, z]], isB ? 14 : 10, isB ? 'avenue' : 'street', STREET_NAMES_E[k]);
+  });
+  for (const x of VXW) {
+    const f = (z) => sahilW(z) - x; // > 0 iç kısım
+    let z1 = 505;
+    for (let z = -500; z <= 505; z += 1) if (f(z) < 0) { z1 = findCross(f, z - 1, z); break; }
+    addRoad([[x, -500], [x, z1]], 10, 'street', x === -505 ? 'Batı Çevre Yolu' : 'Ara Sokak');
+  }
+  for (const x of VXE) {
+    const f = (z) => x - sahilE(z);
+    let z1 = 505;
+    for (let z = -500; z <= 505; z += 1) if (f(z) < 0) { z1 = findCross(f, z - 1, z); break; }
+    addRoad([[x, -500], [x, z1]], 10, 'street', x === 505 ? 'Doğu Çevre Yolu' : 'Ara Sokak');
+  }
+}
+
+function rasterRoads() {
+  const last = new Int16Array(N * N).fill(-1);
+  for (const s of segments) {
+    const r = s.road, hwid = r.w / 2, ext = hwid + 2.5;
+    const minx = Math.min(s.ax, s.bx) - ext, maxx = Math.max(s.ax, s.bx) + ext;
+    const minz = Math.min(s.az, s.bz) - ext, maxz = Math.max(s.az, s.bz) + ext;
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1;
+    for (let iz = Math.max(0, toCell(minz)); iz <= Math.min(N - 1, toCell(maxz)); iz++) {
+      for (let ix = Math.max(0, toCell(minx)); ix <= Math.min(N - 1, toCell(maxx)); ix++) {
+        const px = cellCenter(ix), pz = cellCenter(iz);
+        const t = clamp(((px - s.ax) * dx + (pz - s.az) * dz) / L2, 0, 1);
+        const d = Math.hypot(px - (s.ax + dx * t), pz - (s.az + dz * t));
+        const i = iz * N + ix;
+        if (d <= hwid) grid.road[i] = 1;
+        if (d <= ext && last[i] !== r.id) { last[i] = r.id; grid.cover[i]++; }
+      }
+    }
+  }
+  grid.roadDist = distanceTransform(grid.road);
+}
+
+// Yol üzerindeki en yakın nokta
+export function nearestRoadPoint(x, z, filter) {
+  let best = null, bd = Infinity;
+  for (const s of segments) {
+    if (filter && !filter(s.road)) continue;
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1;
+    const t = clamp(((x - s.ax) * dx + (z - s.az) * dz) / L2, 0, 1);
+    const px = s.ax + dx * t, pz = s.az + dz * t;
+    const d = (px - x) ** 2 + (pz - z) ** 2;
+    if (d < bd) { bd = d; best = { x: px, z: pz, dirx: dx / Math.sqrt(L2), dirz: dz / Math.sqrt(L2), road: s.road, dist: Math.sqrt(d) }; }
+  }
+  return best;
+}
+
+// ---------------- SİMGE YAPILAR ----------------
+export const landmarks = {};
+function areaClear(cx, cz, hx, hz, ang, margin) {
+  return forRect(cx, cz, hx + margin, hz + margin, ang, (i) => {
+    if (grid.road[i] || grid.occ[i] || grid.solid[i]) return false;
+  });
+}
+function findSpot(cx, cz, hx, hz, margin, maxR = 90) {
+  for (let r = 0; r <= maxR; r += 3) {
+    const steps = Math.max(1, Math.round((r * 2 * Math.PI) / 3));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (areaClear(x, z, hx, hz, 0, margin)) return [x, z];
+    }
+  }
+  return null;
+}
+function reserve(cx, cz, hx, hz, ang = 0, solid = true) {
+  forRect(cx, cz, hx, hz, ang, (i) => { grid.occ[i] = 1; if (solid) grid.solid[i] = 1; });
+}
+function reserveFree(cx, cz, hx, hz) { forRect(cx, cz, hx, hz, 0, (i) => { grid.occ[i] = 1; }); }
+
+function placeLandmarks() {
+  // Avrupa: büyük cami (Sultanahmet benzeri)
+  let p = findSpot(-300, 345, 21, 36, 3);
+  if (p) {
+    landmarks.mosqueEU = { x: p[0], z: p[1], name: 'Sultanahmet Camii', minarets: 6 };
+    reserveFree(p[0], p[1], 23, 38); // avlu çevresi
+    reserve(p[0], p[1] + 12, 19, 19); // ana ibadet alanı (katı)
+    reserve(p[0], p[1] - 22, 17, 13); // avlu duvarları içi katı (basit)
+  }
+  // Galata benzeri kule
+  p = findSpot(sahilW(175) - 50, 175, 11, 11, 3);
+  if (p) { landmarks.tower = { x: p[0], z: p[1], name: 'Galata Kulesi' }; reserveFree(p[0], p[1], 13, 13); forCircle(p[0], p[1], 9.2, (i) => { grid.solid[i] = 1; grid.occ[i] = 1; }); }
+  // Anadolu: büyük cami (Çamlıca benzeri)
+  p = findSpot(380, 172, 20, 31, 2);
+  if (p) {
+    landmarks.mosqueAS = { x: p[0], z: p[1], name: 'Çamlıca Camii', minarets: 4, small: true };
+    reserveFree(p[0], p[1], 21, 32);
+    reserve(p[0], p[1] + 10, 17, 17);
+    reserve(p[0], p[1] - 19, 15, 11);
+  }
+  // Köprü kablo ankrajları (karada, kablo uçları)
+  landmarks.anchors = [];
+  for (const b of BRIDGES) {
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? sahilW(b.z) - 24 : sahilE(b.z) + 24;
+      for (const dz of [-12.5, 12.5]) {
+        reserve(x, b.z + dz, 3.2, 2.6);
+        landmarks.anchors.push({ x, z: b.z + dz, bridgeZ: b.z, side });
+      }
+    }
+  }
+  // Dev bayrak direği
+  p = findSpot(300, -10, 3, 3, 2);
+  if (p) { landmarks.bigFlag = { x: p[0], z: p[1] }; reserve(p[0], p[1], 1.5, 1.5); }
+  // Ortaköy camii: suyun içinde, köprünün hemen güneyinde bir platform üzerinde
+  {
+    const z = 4, x = shoreW(z) + 17;
+    landmarks.ortakoy = { x, z, name: 'Ortaköy Camii' };
+  }
+  // Kız Kulesi
+  { const z = 215; landmarks.kizKulesi = { x: shoreE(z) - 60, z, name: 'Kız Kulesi' }; }
+  // Vapur iskeleleri (su içindeki platformlar; su zaten katı)
+  landmarks.piers = [
+    { side: -1, z: 100, name: 'Beşiktaş İskelesi' }, { side: 1, z: 100, name: 'Üsküdar İskelesi' },
+    { side: -1, z: 268, name: 'Karaköy İskelesi' }, { side: 1, z: 285, name: 'Kadıköy İskelesi' },
+    { side: -1, z: -170, name: 'Bebek İskelesi' }, { side: 1, z: -170, name: 'Kandilli İskelesi' },
+  ].map((q) => ({ ...q, x: (q.side < 0 ? shoreW(q.z) + 8 : shoreE(q.z) - 8) }));
+  landmarks.ferryRoutes = [[0, 1], [2, 3], [4, 5]];
+}
+
+// ---------------- BİNALAR, AĞAÇLAR, LAMBALAR ----------------
+export const buildings = [];
+export const trees = [];
+export const lamps = [];
+export const signs = [];
+export const props = [];
+
+const PALETTE_APT = [[0.93, 0.88, 0.78], [0.95, 0.86, 0.8], [0.86, 0.88, 0.9], [0.92, 0.82, 0.66], [0.97, 0.95, 0.9], [0.84, 0.78, 0.7], [0.9, 0.8, 0.76], [0.8, 0.84, 0.78], [0.95, 0.9, 0.72]];
+const PALETTE_OLD = [[0.85, 0.35, 0.3], [0.96, 0.75, 0.35], [0.45, 0.62, 0.78], [0.55, 0.72, 0.5], [0.92, 0.6, 0.55], [0.75, 0.55, 0.78], [0.98, 0.88, 0.6], [0.6, 0.45, 0.35], [0.95, 0.95, 0.92]];
+
+function shoreTangentAngle(side, z) {
+  const f = side < 0 ? shoreW : shoreE;
+  const dxdz = (f(z + 1) - f(z - 1)) / 2;
+  return Math.atan2(dxdz, 1);
+}
+export function sideOf(x, z) { return x < xc(z) ? -1 : 1; }
+function inlandDist(x, z) { return sideOf(x, z) < 0 ? shoreW(z) - x : x - shoreE(z); }
+
+function placeBuildings(rnd) {
+  const step = 15;
+  for (let gz = -510; gz <= 510; gz += step) {
+    for (let gx = -510; gx <= 510; gx += step) {
+      const x = gx + (rnd() - 0.5) * 5, z = gz + (rnd() - 0.5) * 5;
+      if (isWaterXZ(x, z)) continue;
+      const side = sideOf(x, z);
+      const dist = inlandDist(x, z);
+      if (dist < 24) continue;
+      // Park alanları
+      const park = valueNoise(x / 85 + 7, z / 85 + 3) > 0.7;
+      if (park) continue;
+      let style = 'apt', w, d, h, roof = 'flat', color, facade = Math.floor(rnd() * 2);
+      const levent = side < 0 && z < -150 && x < -290;
+      const historic = (side < 0 && z > 150) || (side > 0 && z > 170);
+      if (levent && rnd() < 0.55) {
+        style = 'glass'; w = 18 + rnd() * 10; d = 18 + rnd() * 10; h = 50 + Math.pow(rnd(), 1.5) * 130;
+        color = [0.85 + rnd() * 0.15, 0.9 + rnd() * 0.1, 1];
+      } else if (dist < 75 || (historic && rnd() < 0.55)) {
+        style = 'old'; w = 8 + rnd() * 6; d = 8 + rnd() * 5; h = (2 + Math.floor(rnd() * 3)) * 3.2;
+        roof = 'pitched'; color = PALETTE_OLD[Math.floor(rnd() * PALETTE_OLD.length)];
+      } else {
+        w = 12 + rnd() * 10; d = 10 + rnd() * 8;
+        const fl = historic ? 3 + Math.floor(rnd() * 4) : 4 + Math.floor(Math.pow(rnd(), 1.6) * 11);
+        h = fl * 3; color = PALETTE_APT[Math.floor(rnd() * PALETTE_APT.length)];
+        if (fl <= 5 && rnd() < 0.5) roof = 'pitched';
+      }
+      const ang = dist < 110 ? shoreTangentAngle(side, z) : 0;
+      let ok = false;
+      for (let tries = 0; tries < 3 && !ok; tries++) {
+        if (areaClear(x, z, w / 2, d / 2, ang, 2.6)) ok = true;
+        else { w *= 0.72; d *= 0.72; }
+      }
+      if (!ok || w < 6 || d < 6) continue;
+      reserve(x, z, w / 2, d / 2, ang, true);
+      buildings.push({ x, z, w, d, h, ang, style, roof, color, facade });
+    }
+  }
+}
+
+function tryTree(x, z, type, rnd, s = 1) {
+  if (isWaterXZ(x, z) || onDeck(x, z)) return false;
+  const ix = toCell(x), iz = toCell(z);
+  if (!inGrid(ix, iz) || Math.abs(x) > 512 || Math.abs(z) > 512) return false;
+  const i = iz * N + ix;
+  if (grid.roadDist[i] < 1.2 || grid.occ[i]) return false;
+  // Yakında bina varsa koyma
+  if (grid.occ[i + 1] || grid.occ[i - 1] || grid.occ[i + N] || grid.occ[i - N]) return false;
+  grid.occ[i] = 1; grid.solid[i] = 1;
+  trees.push({ x, z, type, s: s * (0.8 + rnd() * 0.45), r: rnd() * 6.28, tint: rnd() });
+  return true;
+}
+
+function placeStreetside(rnd) {
+  for (const r of roads) {
+    if (r.kind === 'bridge') {
+      // Köprü lambaları: tabliye kenarlarında
+      for (let s = 6; s < r.len - 6; s += 18) {
+        const p = pointAt(r, s);
+        for (const sd of [-1, 1]) lamps.push({ x: p.x + p.nx * sd * 7.4, z: p.z + p.nz * sd * 7.4, ang: Math.atan2(-p.nx * sd, -p.nz * sd), bridge: true });
+      }
+      continue;
+    }
+    const isSahil = r.kind === 'sahil';
+    for (let s = 5; s < r.len; s += 14) {
+      const p = pointAt(r, s);
+      for (const sd of [-1, 1]) {
+        // sahil: su tarafını belirle
+        const ox = p.x + p.nx * sd * (r.w / 2 + 2.4), oz = p.z + p.nz * sd * (r.w / 2 + 2.4);
+        const towardWater = isSahil && Math.abs(ox - xc(oz)) < Math.abs(p.x - xc(p.z));
+        if (towardWater) {
+          // Sahil yürüyüş yolu (promenad): lamba ve ağaç
+          if (Math.round(s / 14) % 2 === 0) {
+            const lx = p.x + p.nx * sd * 9.5, lz = p.z + p.nz * sd * 9.5;
+            if (!isWaterXZ(lx, lz) && roadDistAt(lx, lz) > 1.5) {
+              const i = toCell(lz) * N + toCell(lx);
+              if (!grid.occ[i]) { grid.occ[i] = 1; grid.solid[i] = 1; lamps.push({ x: lx, z: lz, ang: Math.atan2(-p.nx * sd, -p.nz * sd) }); }
+            }
+          } else {
+            tryTree(p.x + p.nx * sd * 11.5, p.z + p.nz * sd * 11.5, rnd() < 0.5 ? 0 : 2, rnd, 0.9);
+          }
+          continue;
+        }
+        tryTree(ox, oz, rnd() < 0.78 ? 0 : 1, rnd);
+      }
+      // Lamba: her 2 adımda bir, dönüşümlü taraf
+      if (Math.round(s / 14) % 2 === 1) {
+        const sd = Math.round(s / 28) % 2 ? 1 : -1;
+        const lx = p.x + p.nx * sd * (r.w / 2 + 1.0), lz = p.z + p.nz * sd * (r.w / 2 + 1.0);
+        const towardWater = isSahil && Math.abs(lx - xc(lz)) < Math.abs(p.x - xc(p.z));
+        if (towardWater) continue;
+        const ix = toCell(lx), iz = toCell(lz);
+        if (!inGrid(ix, iz)) continue;
+        const i = iz * N + ix;
+        if (isWaterXZ(lx, lz) || grid.occ[i] || grid.cover[i] >= 2) continue;
+        grid.occ[i] = 1; grid.solid[i] = 1;
+        lamps.push({ x: lx, z: lz, ang: Math.atan2(-p.nx * sd, -p.nz * sd) });
+      }
+    }
+  }
+  // Park ağaçları
+  for (let z = -508; z <= 508; z += 8) for (let x = -508; x <= 508; x += 8) {
+    const jx = x + (rnd() - 0.5) * 5, jz = z + (rnd() - 0.5) * 5;
+    if (valueNoise(jx / 85 + 7, jz / 85 + 3) > 0.7 && inlandDist(jx, jz) > 22) {
+      tryTree(jx, jz, rnd() < 0.7 ? 0 : 1, rnd, 1.1);
+    }
+  }
+}
+
+// Yol üzerinde s yay uzunluğundaki nokta + normal
+export function pointAt(r, s) {
+  const cum = r.cum;
+  s = clamp(s, 0, r.len);
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < s) i++;
+  const a = r.pts[i - 1], b = r.pts[i];
+  const segL = cum[i] - cum[i - 1] || 1;
+  const t = (s - cum[i - 1]) / segL;
+  const dx = (b[0] - a[0]) / segL, dz = (b[1] - a[1]) / segL;
+  return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, dx, dz, nx: -dz, nz: dx };
+}
+
+// ---------------- TABELALAR ----------------
+function placeSigns() {
+  const defs = [
+    { road: sahilWRoad, z: -120, dir: -1, lines: [{ text: 'Sarıyer', arrow: 0 }, { text: 'FSM Köprüsü', arrow: 0 }] },
+    { road: sahilWRoad, z: 70, dir: -1, lines: [{ text: '15 Temmuz Köp.', arrow: 0 }, { text: 'Ortaköy', arrow: 0 }] },
+    { road: sahilWRoad, z: 30, dir: 1, lines: [{ text: 'Karaköy', arrow: 0 }, { text: 'Sultanahmet', arrow: 0 }] },
+    { road: sahilERoad, z: -120, dir: -1, lines: [{ text: 'Beykoz', arrow: 0 }, { text: 'FSM Köprüsü', arrow: 0 }] },
+    { road: sahilERoad, z: 40, dir: 1, lines: [{ text: 'Üsküdar', arrow: 0 }, { text: 'Kadıköy', arrow: 0 }] },
+    { road: sahilERoad, z: -200, dir: 1, lines: [{ text: '15 Temmuz Köp.', arrow: 0 }, { text: 'Beylerbeyi', arrow: 0 }] },
+  ];
+  for (const d of defs) {
+    const x = d.road === sahilWRoad ? sahilW(d.z) : sahilE(d.z);
+    const f = d.road === sahilWRoad ? sahilW : sahilE;
+    const dxdz = (f(d.z + 1) - f(d.z - 1)) / 2;
+    let dx = dxdz * d.dir, dz = d.dir; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    const nx = -dz, nz = dx; // sağ taraf normali
+    const half = d.road.w / 2 + 1.2;
+    const poles = [[x + nx * half, d.z + nz * half], [x - nx * half, d.z - nz * half]];
+    for (const [px, pz] of poles) { const i = toCell(pz) * N + toCell(px); grid.solid[i] = 1; grid.occ[i] = 1; }
+    // Tabela: yönün tersine bakar (sürücü görsün)
+    signs.push({ x, z: d.z, ang: Math.atan2(-dx, -dz), half, lines: d.lines, dir: [dx, dz] });
+  }
+}
+
+// ---------------- BÖLGE İSİMLERİ ----------------
+export function zoneAt(x, z) {
+  if (isWaterXZ(x, z)) {
+    const b = onDeck(x, z);
+    return b ? b.name : 'İstanbul Boğazı';
+  }
+  if (sideOf(x, z) < 0) {
+    if (x < -290 && z < -150 && z > -460) return 'Levent';
+    if (z < -220) return 'Sarıyer';
+    if (z < -100) return 'Bebek';
+    if (z < 15) return 'Ortaköy';
+    if (z < 130) return 'Beşiktaş';
+    if (z < 240) return 'Karaköy · Galata';
+    return 'Sultanahmet';
+  }
+  if (z < -220) return 'Beykoz';
+  if (z < -100) return 'Kandilli';
+  if (z < 20) return 'Beylerbeyi';
+  if (z < 160) return x > 300 ? 'Çamlıca' : 'Üsküdar';
+  if (z < 250) return 'Salacak';
+  return 'Kadıköy';
+}
+
+// ---------------- ROTALAR ----------------
+function chaikin(pts, iters = 2, closed = true) {
+  let p = pts;
+  for (let k = 0; k < iters; k++) {
+    const out = [];
+    const n = p.length;
+    const lim = closed ? n : n - 1;
+    if (!closed) out.push(p[0]);
+    for (let i = 0; i < lim; i++) {
+      const a = p[i], b = p[(i + 1) % n];
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    if (!closed) out.push(p[n - 1]);
+    p = out;
+  }
+  return p;
+}
+function resample(pts, step, closed) {
+  const out = [];
+  const all = closed ? [...pts, pts[0]] : pts;
+  let carry = 0;
+  out.push(all[0]);
+  for (let i = 1; i < all.length; i++) {
+    const a = all[i - 1], b = all[i];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let s = step - carry;
+    while (s <= L) { out.push([a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]); s += step; }
+    carry = L - (s - step);
+  }
+  if (closed && out.length > 1) {
+    const f = out[0], l = out[out.length - 1];
+    if (Math.hypot(f[0] - l[0], f[1] - l[1]) < step * 0.5) out.pop();
+  }
+  return out;
+}
+// Kapalı yol: noktalar + kümülatif uzunluk
+export function makePath(pts, closed = true) {
+  const cum = [0];
+  const n = pts.length;
+  for (let i = 1; i < (closed ? n + 1 : n); i++) {
+    const a = pts[i - 1], b = pts[i % n];
+    cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  return { pts, cum, len: cum[cum.length - 1], closed };
+}
+export function samplePath(path, s, lateral = 0) {
+  const { pts, cum, len } = path;
+  s = ((s % len) + len) % len;
+  // ikili arama
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const a = pts[lo % pts.length], b = pts[hi % pts.length];
+  const L = cum[hi] - cum[lo] || 1;
+  const t = (s - cum[lo]) / L;
+  const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+  // sağ normal (yukarı y, ileri (dx,dz) için sağ = (-dz, dx))
+  return { x: a[0] + (b[0] - a[0]) * t + (-dz) * lateral, z: a[1] + (b[1] - a[1]) * t + dx * lateral, dx, dz };
+}
+// Bir noktanın yol üzerindeki yaklaşık s değeri (ipucu etrafında ara)
+export function projectOnPath(path, x, z, hint = null, window = 80) {
+  const { pts, cum } = path;
+  let best = 0, bd = Infinity;
+  const n = pts.length;
+  let i0 = 0, i1 = n;
+  if (hint != null) {
+    let lo = 0, hi = cum.length - 1;
+    const s = ((hint % path.len) + path.len) % path.len;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+    i0 = lo - window; i1 = lo + window;
+  }
+  for (let k = i0; k < i1; k++) {
+    const i = ((k % n) + n) % n, j = (i + 1) % n;
+    if (!path.closed && j === 0) continue;
+    const a = pts[i], b = pts[j];
+    const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+    const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1);
+    const d = (a[0] + dx * t - x) ** 2 + (a[1] + dz * t - z) ** 2;
+    if (d < bd) { bd = d; best = cum[i] + t * Math.sqrt(L2); }
+  }
+  return { s: best, dist: Math.sqrt(bd) };
+}
+
+export const paths = { traffic: [], race: null };
+function buildPaths() {
+  const loopA = [...sahilPts(-1, -300, -40, 6), ...sahilPts(1, -40, -300, 6)];
+  const loopB = [...sahilPts(-1, -40, 300, 6), [-340, 300], [-340, -40]];
+  const loopC = [...sahilPts(1, 300, -40, 6), [340, -40], [340, 300]];
+  const loopD = [[-420, -415], [-185, -415], [-185, -125], [-420, -125]];
+  const loopE = [[420, -415], [420, -125], [185, -125], [185, -415]];
+  const defs = [
+    { pts: loopA, lanes: [1.9, 5.2], n: 3, speed: 15, big: true },
+    { pts: loopB, lanes: [1.9, 3.6], n: 1, speed: 13 },
+    { pts: loopC, lanes: [1.9, 3.6], n: 1, speed: 13 },
+    { pts: loopD, lanes: [2.6], n: 1, speed: 11 },
+    { pts: loopE, lanes: [2.6], n: 1, speed: 11 },
+  ];
+  for (const d of defs) {
+    const fwd = resample(chaikin(resample(d.pts, 9, true), 3, true), 3, true);
+    const rev = [...fwd].reverse();
+    for (const pts of [fwd, rev]) {
+      const path = makePath(pts, true);
+      for (const lane of d.lanes) paths.traffic.push({ path, lane, n: d.n, speed: d.speed + (lane > 3 ? 2 : 0), big: !!d.big });
+    }
+  }
+  // Yarış: Boğaz Turu
+  const race = [
+    ...sahilPts(-1, 200, -300, 6),
+    ...sahilPts(1, -300, 130, 6),
+    [260, 130], [260, -40],
+    ...sahilPts(1, -40, -40, 6).slice(0, 1),
+    ...sahilPts(-1, -40, 200, 6).slice(0, -1),
+  ];
+  paths.race = makePath(resample(chaikin(resample(race, 10, true), 3, true), 3, true), true);
+}
+
+// ---------------- TAKSİ DURAKLARI ----------------
+export const destinations = [];
+function buildDestinations() {
+  const anchors = [
+    ['Galata Kulesi', landmarks.tower], ['Sultanahmet Camii', landmarks.mosqueEU], ['Çamlıca Camii', landmarks.mosqueAS],
+    ['Ortaköy', { x: sahilW(-2), z: -2 }], ['Beşiktaş İskelesi', { x: sahilW(100), z: 108 }], ['Bebek', { x: sahilW(-160), z: -160 }],
+    ['Sarıyer', { x: sahilW(-440), z: -440 }], ['Levent', { x: -380, z: -300 }], ['Üsküdar İskelesi', { x: sahilE(100), z: 112 }],
+    ['Kız Kulesi Manzarası', { x: sahilE(215), z: 215 }], ['Kadıköy İskelesi', { x: sahilE(285), z: 296 }], ['Beylerbeyi Sarayı', { x: sahilE(-20), z: -20 }],
+    ['Beykoz', { x: sahilE(-430), z: -430 }], ['Kandilli', { x: sahilE(-160), z: -160 }], ['Karaköy', { x: sahilW(250), z: 250 }],
+  ];
+  for (const [name, a] of anchors) {
+    if (!a) continue;
+    const p = nearestRoadPoint(a.x, a.z, (r) => r.kind !== 'bridge');
+    if (p) destinations.push({ name, x: p.x, z: p.z, dirx: p.dirx, dirz: p.dirz, w: p.road.w });
+  }
+}
+
+// ---------------- DIŞ ÇEPER ----------------
+function rasterStatic() {
+  for (let iz = 0; iz < N; iz++) {
+    const z = cellCenter(iz);
+    const sw = shoreW(z), se = shoreE(z);
+    for (let ix = 0; ix < N; ix++) {
+      const x = cellCenter(ix);
+      const i = iz * N + ix;
+      if (Math.abs(x) > 514 || Math.abs(z) > 514) { grid.solid[i] = 1; continue; }
+      if (x > sw && x < se && !onDeck(x, z)) grid.solid[i] = 1;
+    }
+  }
+}
+
+// ---------------- KURULUM ----------------
+export function buildMap(progress = () => {}) {
+  const rnd = mulberry32(1453);
+  buildRoads();
+  rasterStatic();
+  rasterRoads();
+  progress(0.15);
+  placeLandmarks();
+  placeSigns();
+  placeBuildings(rnd);
+  progress(0.3);
+  placeStreetside(rnd);
+  buildSDF();
+  buildPaths();
+  buildDestinations();
+  progress(0.4);
+}
+
+// Oyuncu başlangıç noktaları
+export function spawnPoint(kind = 'free') {
+  if (kind === 'race') {
+    const p = samplePath(paths.race, 0);
+    return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz) };
+  }
+  const z = 25;
+  const x = sahilW(z) + 3.5; // sağ şerit (kuzeye giderken sağ = doğu)
+  const dxdz = (sahilW(z - 1) - sahilW(z + 1)) / 2;
+  return { x, z, heading: Math.atan2(dxdz, -1) };
+}

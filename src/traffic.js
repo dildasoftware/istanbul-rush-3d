@@ -1,0 +1,140 @@
+// Trafik araçları (yol şeritlerini izler) ve yarış rakipleri (fizikli yapay zekâ)
+import * as THREE from 'three';
+import { CAR_DEFS, trafficCar, paintMaterial, buildCar } from './carmodel.js';
+import { paths, samplePath, projectOnPath } from './map.js';
+import { Vehicle } from './vehicle.js';
+import { clamp, damp, wrapAngle, mulberry32 } from './util.js';
+
+const COLORS = ['#e9ecef', '#1b1d22', '#6c757d', '#9e2a2b', '#355070', '#adb5bd', '#2a9d8f', '#8d6e63', '#0b3d91', '#f1f3f5'];
+const matCache = new Map();
+const paintFor = (hex) => { if (!matCache.has(hex)) matCache.set(hex, paintMaterial(hex)); return matCache.get(hex); };
+
+export class Traffic {
+  constructor(scene, quality) {
+    this.scene = scene; this.cars = [];
+    const rnd = mulberry32(77);
+    const defs = Object.fromEntries(CAR_DEFS.map((d) => [d.id, d]));
+    let k = 0;
+    for (const lane of paths.traffic) {
+      const n = quality === 'low' ? Math.max(1, Math.floor(lane.n / 2)) : lane.n;
+      for (let i = 0; i < n; i++) {
+        k++;
+        const r = rnd();
+        const def = r < 0.38 ? defs.taxi : r < 0.55 ? defs.suv : r < 0.72 ? defs.hatch : r < 0.86 ? defs.classic : defs.gt;
+        const hex = def.id === 'taxi' ? def.paints[0] : COLORS[Math.floor(rnd() * COLORS.length)];
+        const car = trafficCar(def, paintFor(hex), hex);
+        scene.add(car.group);
+        const s0 = (i / n) * lane.path.len + rnd() * 20;
+        this.cars.push({
+          lane, s: s0, speed: lane.speed, mesh: car, def, L: def.L, radius: def.Wd / 2 + 0.05,
+          x: 0, z: 0, h: 0, vx: 0, vz: 0, bx: 0, bz: 0, hornT: 0, cruise: lane.speed * (0.85 + rnd() * 0.3),
+        });
+      }
+    }
+    // Şerit gruplarına göre sırala (önündeki aracı bulmak için)
+    this.byLane = new Map();
+    for (const c of this.cars) { if (!this.byLane.has(c.lane)) this.byLane.set(c.lane, []); this.byLane.get(c.lane).push(c); }
+    this.update(0, []);
+  }
+  setVisible(v) { for (const c of this.cars) c.mesh.group.visible = v; }
+  update(dt, obstacles) {
+    for (const [lane, arr] of this.byLane) {
+      arr.sort((a, b) => a.s - b.s);
+      const L = lane.path.len;
+      for (let i = 0; i < arr.length; i++) {
+        const c = arr[i];
+        let target = c.cruise;
+        if (arr.length > 1) {
+          const ahead = arr[(i + 1) % arr.length];
+          let gap = (ahead.s - c.s + L) % L;
+          if (gap < 14) target = Math.min(target, Math.max(0, (gap - 6) * 1.2));
+        }
+        const fx = Math.sin(c.h), fz = Math.cos(c.h);
+        for (const o of obstacles) {
+          const dx = o.x - c.x, dz = o.z - c.z;
+          const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
+          if (along > 0 && along < 20 && side < 2.8) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
+        }
+        const a = target > c.speed ? 3 : 9;
+        c.speed = Math.max(0, c.speed + clamp(target - c.speed, -a * dt, a * dt));
+        c.s = (c.s + c.speed * dt) % L;
+        const p = samplePath(lane.path, c.s, lane.lane);
+        const p2 = samplePath(lane.path, c.s + 2.5, lane.lane);
+        c.bx = damp(c.bx, 0, 1.5, dt); c.bz = damp(c.bz, 0, 1.5, dt);
+        const nx = p.x + c.bx, nz = p.z + c.bz;
+        if (dt > 0) { c.vx = (nx - c.x) / dt; c.vz = (nz - c.z) / dt; }
+        c.x = nx; c.z = nz;
+        c.h = Math.atan2(p2.x - p.x, p2.z - p.z);
+        const g = c.mesh.group;
+        g.position.set(c.x, 0, c.z); g.rotation.y = c.h;
+        for (const w of c.mesh.wheels) {
+          w.spin.rotation.x += (c.speed / c.mesh.dims.R) * dt * (w.side > 0 ? 1 : -1);
+        }
+        c.hornT = Math.max(0, c.hornT - dt);
+      }
+    }
+  }
+}
+
+// Yarış rakibi: oyuncu ile aynı fizik, yolu izleyen sürücü
+export class Racer {
+  constructor(scene, def, hex, lateral, skill, name) {
+    this.def = def; this.name = name;
+    this.veh = new Vehicle(def);
+    this.veh.s = { ...def.stats, maxSpeed: def.stats.maxSpeed * skill, accel: def.stats.accel * (0.92 + skill * 0.08) };
+    this.car = buildCar(def, { detail: 'low', paint: hex });
+    this.car.optimize();
+    this.car.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    scene.add(this.car.group);
+    this.lateral = lateral; this.skill = skill; this.sHint = 0; this.lap = 0; this.progress = 0; this.finished = false;
+    this.path = paths.race; this.stuckT = 0; this.color = hex;
+  }
+  place(s, lat) {
+    const p = samplePath(this.path, s, lat);
+    this.veh.reset(p.x, p.z, Math.atan2(p.dx, p.dz));
+    this.sHint = s; this.prevS = s; this.lap = 0;
+  }
+  drive(dt, rubber, others) {
+    const v = this.veh, P = this.path;
+    const pr = projectOnPath(P, v.x, v.z, this.sHint, 30);
+    // tur sayımı
+    if (this.prevS > P.len * 0.8 && pr.s < P.len * 0.2) this.lap++;
+    if (this.prevS < P.len * 0.2 && pr.s > P.len * 0.8) this.lap--;
+    this.prevS = pr.s; this.sHint = pr.s;
+    this.progress = this.lap * P.len + pr.s;
+    const sp = Math.abs(v.vf);
+    const look = pr.s + Math.max(7, sp * 0.75);
+    // şerit: rakiplerden kaçınmak için yanal kayma
+    let lat = this.lateral;
+    for (const o of others) {
+      if (o === this) continue;
+      const dx = o.x - v.x, dz = o.z - v.z;
+      const fx = Math.sin(v.h), fz = Math.cos(v.h);
+      const along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
+      if (along > 0 && along < 16 && Math.abs(side) < 2.6) lat += side > 0 ? -2.2 : 2.2;
+    }
+    lat = clamp(lat, -4.5, 4.5);
+    const tp = samplePath(P, look, lat);
+    const desired = Math.atan2(tp.x - v.x, tp.z - v.z);
+    const err = wrapAngle(desired - v.h);
+    const steer = clamp(-err * 2.6, -1, 1);
+    // viraj hızı: ileride yön değişimi
+    let maxCurv = 0;
+    for (const d of [10, 25, 45, 70]) {
+      const a = samplePath(P, pr.s + d), b = samplePath(P, pr.s + d + 12);
+      const h1 = Math.atan2(a.dx, a.dz), h2 = Math.atan2(b.dx, b.dz);
+      const c = Math.abs(wrapAngle(h2 - h1)) / 12;
+      maxCurv = Math.max(maxCurv, c * (d < 30 ? 1 : 30 / d * 1.4));
+    }
+    const vCurve = Math.sqrt(15 / Math.max(maxCurv, 0.002));
+    const target = Math.min(v.s.maxSpeed * rubber, vCurve);
+    let thr = sp < target ? 1 : 0, brk = sp > target + 4 ? 1 : 0;
+    // takılma kurtarma
+    if (sp < 2 && !this.finished) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt);
+    if (this.stuckT > 2.5) { this.place(pr.s + 4, 0); this.stuckT = 0; }
+    if (this.finished) { thr = 0; brk = sp > 1 ? 0.5 : 0; }
+    this.input = { throttle: thr, brake: brk, steer, handbrake: false, nitro: rubber > 1.03 && sp > 20 && Math.abs(err) < 0.1 };
+  }
+  get x() { return this.veh.x; } get z() { return this.veh.z; } get h() { return this.veh.h; }
+  get L() { return this.veh.L; } get radius() { return this.veh.radius; } get vx() { return this.veh.vx; } get vz() { return this.veh.vz; }
+}
