@@ -223,6 +223,19 @@ export async function startGame() {
     input.bindButton($('tGas'), 'gas'); input.bindButton($('tBrake'), 'brake');
     input.bindButton($('tHand'), 'hand'); input.bindButton($('tNitro'), 'nitro');
   }
+  // Tam ekran (destekleyen tarayıcılarda; çerçeve izin vermezse sessizce geç)
+  const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (touch && fsOk) $('fsBtn').classList.remove('hidden');
+  $('fsBtn').onclick = () => {
+    try {
+      const el = document.documentElement;
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+        if (r && r.then) r.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} }).catch(() => UI.toast('Tam ekran bu görünümde desteklenmiyor', 1500));
+      }
+    } catch (e) { UI.toast('Tam ekran bu görünümde desteklenmiyor', 1500); }
+  };
   $('pauseBtn').onclick = () => togglePause();
   $('camBtn').onclick = () => cycleCam();
   $('resumeBtn').onclick = () => togglePause(false);
