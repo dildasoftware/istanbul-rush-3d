@@ -33,7 +33,8 @@ export async function startGame() {
   const setLoad = (p, tip) => { $('loadBar').style.width = `${Math.round(p * 100)}%`; if (tip) $('loadTip').textContent = tip; };
 
   // ---------- ayarlar ----------
-  const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: touch ? 'medium' : 'high', car: 0, paints: {} }, store.get('settings', {}));
+  const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {} }, store.get('settings', {}));
+  if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
   const save = () => { store.set('settings', settings); store.set('records', records); };
 
@@ -47,19 +48,20 @@ export async function startGame() {
   const scene = new THREE.Scene();
 
   let composer = null, bloom = null, renderPass = null;
+  const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, bloomOff: false, shadowOff: false };
   function applyQuality() {
     const q = settings.quality;
-    const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 1.75 : q === 'medium' ? 1.3 : 1);
+    const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.15 : 0.9) * perf.scale;
     renderer.setPixelRatio(dpr);
     renderer.setSize(innerWidth, innerHeight, false);
     if (world) {
-      world.sun.castShadow = q !== 'low';
+      world.sun.castShadow = q !== 'low' && !perf.shadowOff;
       const sm = q === 'high' ? 2048 : 1024;
       if (world.sun.shadow.mapSize.x !== sm) { world.sun.shadow.mapSize.set(sm, sm); if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; } }
     }
-    if (q !== 'low') {
+    if (q !== 'low' && !perf.bloomOff) {
       if (!composer) {
-        const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: touch ? 0 : 4 });
+        const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: !touch && q === 'high' && (devicePixelRatio || 1) <= 1.25 ? 4 : 0 });
         composer = new EffectComposer(renderer, rt);
         renderPass = new RenderPass(scene, camera);
         bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.5, 0.85);
@@ -211,7 +213,7 @@ export async function startGame() {
     car: (d) => { settings.car = (settings.car + d + CAR_DEFS.length) % CAR_DEFS.length; showGarageCar(); save(); },
     time: (t) => world.applyTime(t, settings.weather),
     weather: (w) => world.applyTime(settings.time, w),
-    quality: () => applyQuality(),
+    quality: () => { perf.scale = 1; perf.bloomOff = perf.shadowOff = false; applyQuality(); },
     go: () => startRun(),
   });
   UI.showRecords(records);
@@ -251,14 +253,18 @@ export async function startGame() {
   input.on('reset', () => { if (state === 'play') respawn(); });
   input.on('mute', () => $('muteBtn').click());
   // Garajda sürükleyerek aracı döndür
-  canvas.addEventListener('pointerdown', (e) => { if (state === 'menu') dragX = e.clientX; });
+  canvas.setAttribute('tabindex', '-1');
+  canvas.addEventListener('pointerdown', (e) => { try { canvas.focus({ preventScroll: true }); } catch (_) {} if (state === 'menu') dragX = e.clientX; });
   addEventListener('pointermove', (e) => { if (state === 'menu' && dragX != null) { garageRot += (e.clientX - dragX) * 0.01; dragX = e.clientX; } });
   addEventListener('pointerup', () => { dragX = null; });
 
   function cycleCam() { cam.mode = (cam.mode + 1) % 4; UI.toast(['Takip kamerası', 'Uzak kamera', 'Kaput kamerası', 'Sinematik kamera'][cam.mode], 900); }
   function togglePause(force) {
     const p = force !== undefined ? force : state === 'play';
-    if (p && state === 'play') { state = 'paused'; $('pause').classList.remove('hidden'); audio.stopAll(); input.enabled = false; }
+    if (p && state === 'play') {
+      state = 'paused'; $('pause').classList.remove('hidden'); audio.stopAll(); input.enabled = false;
+      $('perfInfo').textContent = `Performans: ${Math.round(perf.fps)} FPS · çözünürlük %${Math.round(perf.scale * 100)}${perf.bloomOff ? ' · parlama kapalı' : ''}${perf.shadowOff ? ' · gölge kapalı' : ''}`;
+    }
     else if (!p && state === 'paused') { state = 'play'; $('pause').classList.add('hidden'); input.enabled = true; }
   }
 
@@ -340,8 +346,11 @@ export async function startGame() {
     $('touch').classList.toggle('hidden', !touch);
     document.body.classList.add('playing');
     state = 'play';
+    perf.warm = 0; perf.t = 0; perf.n = 0;
+    try { canvas.focus({ preventScroll: true }); window.focus(); } catch (_) {}
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
-    else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al' : "İstanbul'u keşfet · Drift puan kazandırır", 2200);
+    else UI.flash(UI.MODES.find((m) => m.id === mode).name, touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
+    G.hintT = 0; G.hinted = false;
   }
 
   function respawn() {
@@ -670,7 +679,8 @@ export async function startGame() {
   let fpsAcc = 0, fpsN = 0, autoChecked = false;
   function loop() {
     timer.update();
-    const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+    const rawDt = Math.max(timer.getDelta(), 0);
+    const dt = Math.min(rawDt, 0.2);
     const time = timer.getElapsed();
     if (state === 'menu' || state === 'loading') {
       garageRot += dt * 0.25;
@@ -699,13 +709,13 @@ export async function startGame() {
       acc += dt;
       let steps = 0;
       const wasNitro = player.veh.nitroOn;
-      while (acc >= STEP && steps < 8) {
+      while (acc >= STEP && steps < 30) {
         player.veh.step(STEP, inp);
         player.veh.collide();
         for (const r of racers) { r.veh.step(STEP, r.input || { throttle: 0, brake: 1, steer: 0 }); r.veh.collide(); }
         acc -= STEP; steps++;
       }
-      if (steps === 8) acc = 0;
+      if (steps === 30) acc = 0;
       if (!wasNitro && player.veh.nitroOn) audio.nitroStart();
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
@@ -725,6 +735,12 @@ export async function startGame() {
       if (G.mode === 'race' || G.mode === 'time') raceUpdate(dt);
       if (G.mode === 'taxi') taxiUpdate(dt);
       driftUpdate(dt);
+      // Hiç girdi gelmiyorsa yardım ipucu
+      G.hintT = (G.hintT || 0) + dt;
+      if (!G.hinted && G.hintT > 7 && Math.abs(player.veh.vf) < 1 && G.countdown <= 0) {
+        G.hinted = true;
+        UI.toast(touch ? 'Sürmek için sağ alttaki GAZ düğmesine basılı tut' : 'Klavye çalışmıyorsa oyunun üstüne bir kez tıkla, sonra W ya da ↑ tuşuna bas', 4200);
+      }
       audio.update(player.veh, inp.throttle, settings.weather, true);
       audio.horn(inp.horn);
       if (Math.random() < dt * 0.05) audio.gull();
@@ -744,15 +760,20 @@ export async function startGame() {
     world.update(dt, time, camera, player.veh);
     if (state === 'play') updateHUD(dt);
     render(scene, camera);
-    // Otomatik kalite: telefonda çok yavaşsa düşür
-    fpsAcc += dt; fpsN++;
-    if (!autoChecked && fpsAcc > 6 && state === 'play') {
-      autoChecked = true;
-      const fps = fpsN / fpsAcc;
-      if (fps < 24 && settings.quality !== 'low') {
-        settings.quality = settings.quality === 'high' ? 'medium' : 'low'; save(); applyQuality();
-        UI.buildMenu(CAR_DEFS, settings, menuCb());
-        UI.toast(`Akıcılık için grafik: ${settings.quality === 'low' ? 'Düşük' : 'Orta'}`, 2200);
+    // Uyarlanabilir performans: kare hızını ölç, gerekirse çözünürlüğü düşür, sonra bloom ve gölgeyi kapat
+    if (state === 'play') {
+      perf.warm += rawDt;
+      if (perf.warm > 2) {
+        perf.t += rawDt; perf.n++;
+        if (perf.t >= 1.2) {
+          perf.fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+          let changed = false;
+          if (perf.fps < 40 && perf.scale > 0.55) { perf.scale = Math.max(0.55, perf.scale - (perf.fps < 20 ? 0.2 : 0.1)); changed = true; }
+          else if (perf.fps < 30 && !perf.bloomOff) { perf.bloomOff = true; changed = true; }
+          else if (perf.fps < 26 && !perf.shadowOff) { perf.shadowOff = true; changed = true; }
+          else if (perf.fps > 57 && perf.scale < 1) { perf.scale = Math.min(1, perf.scale + 0.1); changed = true; }
+          if (changed) applyQuality();
+        }
       }
     }
   }
@@ -795,5 +816,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam };
+  window.__irush = { perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam };
 }

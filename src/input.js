@@ -13,6 +13,7 @@ export class Input {
       if (e.repeat) return;
       const k = e.code;
       this.keys.add(k);
+      this.lastKey = performance.now();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
       if (k === 'KeyC') this.emit('camera');
       if (k === 'KeyP' || k === 'Escape') this.emit('pause');
@@ -34,6 +35,10 @@ export class Input {
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', up);
+    // Bazı uygulama içi tarayıcılarda pointer olayları gelmeyebilir: dokunma olaylarıyla da dinle
+    el.addEventListener('touchstart', (e) => { if (!this.touch[key]) down(e); else e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   update(dt) {

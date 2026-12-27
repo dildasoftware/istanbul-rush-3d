@@ -380,6 +380,7 @@ function placeStreetside(rnd) {
     const isSahil = r.kind === 'sahil';
     for (let s = 5; s < r.len; s += 14) {
       const p = pointAt(r, s);
+      const treeHere = Math.round(s / 14) % 3 !== 1; // her üç noktadan ikisine ağaç
       for (const sd of [-1, 1]) {
         // sahil: su tarafını belirle
         const ox = p.x + p.nx * sd * (r.w / 2 + 2.4), oz = p.z + p.nz * sd * (r.w / 2 + 2.4);
@@ -397,7 +398,7 @@ function placeStreetside(rnd) {
           }
           continue;
         }
-        tryTree(ox, oz, rnd() < 0.78 ? 0 : 1, rnd);
+        if (treeHere) tryTree(ox, oz, rnd() < 0.78 ? 0 : 1, rnd);
       }
       // Lamba: her 2 adımda bir, dönüşümlü taraf
       if (Math.round(s / 14) % 2 === 1) {
@@ -415,7 +416,7 @@ function placeStreetside(rnd) {
     }
   }
   // Park ağaçları
-  for (let z = -508; z <= 508; z += 8) for (let x = -508; x <= 508; x += 8) {
+  for (let z = -508; z <= 508; z += 11) for (let x = -508; x <= 508; x += 11) {
     const jx = x + (rnd() - 0.5) * 5, jz = z + (rnd() - 0.5) * 5;
     if (valueNoise(jx / 85 + 7, jz / 85 + 3) > 0.7 && inlandDist(jx, jz) > 22) {
       tryTree(jx, jz, rnd() < 0.7 ? 0 : 1, rnd, 1.1);

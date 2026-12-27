@@ -547,14 +547,14 @@ export function createWorld(renderer, scene, quality) {
       if (!all.length) continue;
       const tr = new THREE.InstancedMesh(trunkGeo, mats.trunk, all.length);
       all.forEach((t, i) => tr.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (t.type === 1 ? 0.5 : 1), t.s)));
-      tr.castShadow = !low; root.add(tr);
+      tr.castShadow = hi; root.add(tr);
       if (b.d.length) {
         const cm = new THREE.InstancedMesh(crownGeo, mats.leaf, b.d.length);
         b.d.forEach((t, i) => {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (0.9 + t.tint * 0.2), t.s));
           leafCol.setHSL(0.22 + t.tint * 0.08, 0.5, 0.3 + t.tint * 0.1); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = !low; cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi; cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
       }
       if (b.c.length) {
         const cm = new THREE.InstancedMesh(cypGeo, mats.cypress, b.c.length);
@@ -562,7 +562,7 @@ export function createWorld(renderer, scene, quality) {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s * 0.9, t.s, t.s * 0.9));
           leafCol.setHSL(0.3 + t.tint * 0.04, 0.42, 0.2 + t.tint * 0.06); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = !low; root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi; root.add(cm); world.treeMeshes.push(cm);
       }
     }
   }
