@@ -12,11 +12,14 @@
 - **Şehir:** Yaklaşık 3.500 bina, sokak boyunca bitişik nizam diziliyor. Balkonlar, cumbalar, kat silmeleri, kiremit çatılar, çatılarda güneş panelleri ve su depoları var. Levent'te cam gökdelenler duruyor. Oyun alanının dışında şehir, Boğaz'dan tepelere doğru yükseliyor ve tepelerde camiler görünüyor.
 - **Simge yapılar:** Sultanahmet ve Çamlıca camileri (kubbe, yarım kubbe, minare ve şerefeler), Galata Kulesi, Kız Kulesi, su üstündeki Ortaköy Camii, vapur iskeleleri ve dev Türk bayrağı. Suda vapurlar, gökyüzünde martılar dolaşıyor.
 - **5 araç:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74 ve Turbo Hatch. Her birinde 6 boya seçeneği var. Kemerli çamurluklar, ışın izlemeyle gövdeye oturtulan farlar, stoplar ve 34 plakalar, jantlar, fren diskleri, kaliperler ve egzozlar modellendi.
-- **4 mod:**
-  - Serbest Sürüş (drift puanı)
+- **5 mod:**
+  - Serbest Sürüş: hız radarları, drift bölgeleri ve 20 gizli nazar boncuğu var.
   - Yarış: Boğaz Turu (3 rakip, 2 tur, iki köprü)
   - Zamana Karşı
-  - Taksi Görevi (yolcu al, zamanında bırak, ₺ kazan)
+  - Taksi Görevi: yolcu alıp zamanında bırakıyor, ₺ kazanıyorsun.
+  - Polis Kovalamacası: aranma seviyesi zamanla yükseliyor. Polisten 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun.
+- **Ekonomi ve Tuning Atölyesi:** Her etkinlik ₺ kazandırıyor. Bu parayla motor, turbo/nitro, lastik ve fren yükseltmesi alınıyor (her biri 3 seviye). Neon alt ışık, jant rengi ve cam filmi ücretsiz.
+- **Garaj:** Softbox ışıklı, yansımalı zeminli stüdyo.
 - **Fizik:** Bisiklet modeli, yanal tutuş, el freniyle drift, nitro, 6 vites, gövde yalpalaması, yağmurda ve karda azalan tutuş. Binalara, ağaçlara ve araçlara çarpma var.
 - **Atmosfer:** Gün batımı, gündüz ve gece seçenekleri. Gece pencereler yanar, köprü LED'leri renk değiştirir, sokak lambaları yola ışık düşürür. Hava açık, yağmurlu (ıslak asfalt) ya da karlı olabilir.
 - **Görüntü:** ACES tone mapping, yumuşak gölgeler, emissive bloom, normal ve roughness haritaları, sahte ambient occlusion, FXAA, sinematik renk ayarı ve vinyet. Nitroda radyal hız bulanıklığı, gece far huzmeleri var. Kare hızı düşerse çözünürlük kendiliğinden ayarlanıyor.

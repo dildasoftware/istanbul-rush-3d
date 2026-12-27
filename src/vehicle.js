@@ -97,8 +97,9 @@ export class Vehicle {
     this.vf = vf; this.vs = vs;
 
     // Nitro
-    if (this.nitroOn) this.nitro = Math.max(0, this.nitro - dt * 0.28);
-    else this.nitro = Math.min(1, this.nitro + dt * (0.035 + this.drift * 0.16));
+    const nk = s.nitroK || 1;
+    if (this.nitroOn) this.nitro = Math.max(0, this.nitro - dt * 0.28 / nk);
+    else this.nitro = Math.min(1, this.nitro + dt * (0.035 + this.drift * 0.16) * nk);
 
     // İvmeler (görsel yalpalama için)
     this.accLong = damp(this.accLong, acc, 6, dt);

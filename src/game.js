@@ -33,6 +33,8 @@ const GradeShader = {
 };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { createActivities, PoliceChase } from './activities.js';
 import * as M from './map.js';
 import { createWorld } from './world.js';
 import { CAR_DEFS, buildCar, carMaterials } from './carmodel.js';
@@ -54,13 +56,31 @@ const RIVALS = [
   { name: 'Mert', def: 'suv', hex: '#2b2d42', skill: 0.99, lat: 2.6, s: -11 },
 ];
 
+const TUNE_ITEMS = [
+  { key: 'motor', name: 'Motor', icon: '⚙', desc: ['Stok motor', '+8% ivme · +4% son hız', '+16% ivme · +8% son hız', '+24% ivme · +12% son hız'] },
+  { key: 'turbo', name: 'Turbo & Nitro', icon: '🔥', desc: ['Stok nitro', 'Nitro %15 daha uzun, hızlı dolar', 'Nitro %30 daha uzun, hızlı dolar', 'Nitro %45 daha uzun, hızlı dolar'] },
+  { key: 'tire', name: 'Lastik', icon: '◎', desc: ['Sokak lastiği', '+7% yol tutuş', '+14% yol tutuş', '+21% yol tutuş (yarış lastiği)'] },
+  { key: 'brake', name: 'Fren', icon: '⛔', desc: ['Stok fren', '+12% fren gücü', '+24% fren gücü', '+36% fren gücü (seramik)'] },
+];
+const TUNE_COST = [0, 300, 700, 1500];
+const NEONS = [[null, 'Yok'], ['#ff2b38', 'Kırmızı'], ['#2b6bff', 'Mavi'], ['#22c55e', 'Yeşil'], ['#a855f7', 'Mor'], ['#22d3ee', 'Turkuaz'], ['#ffc531', 'Sarı']];
+const RIMS = [[null, 'Standart'], ['#e5e7eb', 'Krom'], ['#121314', 'Siyah'], ['#c9a227', 'Altın'], ['#7a5230', 'Bronz'], ['#f5f5f5', 'Beyaz']];
+function tunedStats(def, t) {
+  const s = { ...def.stats };
+  s.accel *= 1 + 0.08 * t.motor; s.maxSpeed *= 1 + 0.04 * t.motor;
+  s.grip *= 1 + 0.07 * t.tire; s.brake *= 1 + 0.12 * t.brake; s.nitroK = 1 + 0.15 * t.turbo;
+  return s;
+}
+
 export async function startGame() {
   const touch = isTouchDevice();
   if (touch) document.body.classList.add('touch');
   const setLoad = (p, tip) => { $('loadBar').style.width = `${Math.round(p * 100)}%`; if (tip) $('loadTip').textContent = tip; };
 
   // ---------- ayarlar ----------
-  const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {} }, store.get('settings', {}));
+  const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {}, tune: {} }, store.get('settings', {}));
+  if (!settings.tune) settings.tune = {};
+  const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
   const save = () => { store.set('settings', settings); store.set('records', records); };
@@ -119,52 +139,74 @@ export async function startGame() {
   setLoad(0.7, 'Garaj ışıkları yakılıyor…');
   await nextFrame();
 
-  // ---------- GARAJ ----------
+  // ---------- GARAJ (gerçekçi stüdyo / showroom) ----------
+  RectAreaLightUniformsLib.init();
   const garage = new THREE.Scene();
-  garage.background = new THREE.Color(0x05060a);
+  garage.background = new THREE.Color(0x101216);
   const pmrem = new THREE.PMREMGenerator(renderer);
   garage.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  garage.environmentIntensity = 0.55;
-  garage.fog = new THREE.Fog(0x05060a, 14, 30);
-  const gCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+  garage.environmentIntensity = 0.42;
+  garage.fog = new THREE.Fog(0x101216, 16, 34);
+  const gCam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 100);
   {
-    const mirror = new Reflector(new THREE.CircleGeometry(16, 64), { textureWidth: 1024, textureHeight: 1024, color: 0x4a4f58 });
+    const mirror = new Reflector(new THREE.CircleGeometry(18, 64), { textureWidth: 1024, textureHeight: 1024, color: 0x2a2c31 });
     mirror.rotation.x = -Math.PI / 2; garage.add(mirror);
-    const floorTex = T.makeGarageFloor(); floorTex.repeat.set(6, 6);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ map: floorTex, color: 0x9aa0aa, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.8 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.004; garage.add(floor);
-    const tt = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.1, 64), new THREE.MeshStandardMaterial({ color: 0x15181f, metalness: 0.8, roughness: 0.3 }));
-    tt.position.y = 0.05; garage.add(tt);
-    const neon = (r, y, col, tube = 0.04) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 128), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.rotation.x = Math.PI / 2; m.position.y = y; garage.add(m); return m; };
-    neon(3.5, 0.1, new THREE.Color(0.15, 1.3, 1.6), 0.03);
-    neon(4.8, 5.2, new THREE.Color(1.4, 1.4, 1.5), 0.05);
-    neon(7.5, 5.8, new THREE.Color(1.6, 0.15, 0.3), 0.05);
-    neon(11, 6.2, new THREE.Color(1.0, 1.0, 1.1), 0.05);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 12, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x0b0d13, side: THREE.BackSide, roughness: 0.9 }));
+    const floorTex = T.makeGarageFloor(); floorTex.repeat.set(7, 7);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 64), new THREE.MeshStandardMaterial({ map: floorTex, color: 0x5a5e66, roughness: 0.55, metalness: 0.1, transparent: true, opacity: 0.9 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.004; floor.receiveShadow = true; garage.add(floor);
+    const tt = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.08, 64), new THREE.MeshStandardMaterial({ color: 0x24272d, metalness: 0.7, roughness: 0.35 }));
+    tt.position.y = 0.04; tt.receiveShadow = true; garage.add(tt);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.012, 6, 128), new THREE.MeshBasicMaterial({ color: 0x9aa4b2 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.085; garage.add(ring);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 12, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1b1e23, side: THREE.BackSide, roughness: 0.95 }));
     wall.position.y = 6; garage.add(wall);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.2, 0.05), new THREE.MeshBasicMaterial({ color: i % 2 ? new THREE.Color(1.2, 1.2, 1.3) : new THREE.Color(0.25, 1.1, 1.5), toneMapped: false }));
-      bar.position.set(Math.sin(a) * 15.8, 3.2, Math.cos(a) * 15.8); bar.rotation.y = a; garage.add(bar);
+    // Tavan softbox'ları: boyada gerçekçi uzun yansımalar
+    const boxMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.15, 1.2) });
+    for (const [x, z, w, d] of [[0, 0, 7, 2.2], [-3.2, 3.5, 4.5, 1.2], [3.2, -3.5, 4.5, 1.2]]) {
+      const sb = new THREE.Mesh(new THREE.PlaneGeometry(w, d), boxMat); sb.rotation.x = Math.PI / 2; sb.position.set(x, 6.2, z); garage.add(sb);
+      const al = new THREE.RectAreaLight(0xffffff, 5.5, w, d); al.position.set(x, 6.1, z); al.lookAt(x, 0, z); garage.add(al);
     }
-    const key = new THREE.SpotLight(0xffffff, 70, 30, 0.6, 0.5, 1.4); key.position.set(3, 9, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); garage.add(key);
-    const rimA = new THREE.PointLight(0x22d3ee, 18, 20, 1.5); rimA.position.set(-6, 2.5, -4); garage.add(rimA);
-    const rimB = new THREE.PointLight(0xff2b6a, 18, 20, 1.5); rimB.position.set(6, 2.5, -3); garage.add(rimB);
+    const side = new THREE.RectAreaLight(0xdfe8ff, 1.6, 6, 2.5); side.position.set(-7, 2.2, 2); side.lookAt(0, 0.8, 0); garage.add(side);
+    const side2 = new THREE.RectAreaLight(0xfff0e0, 1.2, 6, 2.5); side2.position.set(7, 2.2, -2); side2.lookAt(0, 0.8, 0); garage.add(side2);
+    const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(2, 10, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); key.shadow.radius = 6; garage.add(key);
   }
-  const garageCarHolder = new THREE.Group(); garage.add(garageCarHolder);
+  const garageShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: T.makeRadial('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+  garageShadow.rotation.x = -Math.PI / 2; garageShadow.position.y = 0.09;
+  const garageCarHolder = new THREE.Group(); garage.add(garageCarHolder); garageCarHolder.add(garageShadow);
   let garageCar = null, garageRot = 0.6, dragX = null;
 
+  // Neon alt ışık: araç altında renkli parıltı + zemine düşen ışık
+  const neonTex = T.makeRadial('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
+  function addNeon(car, def) {
+    const mat = new THREE.MeshBasicMaterial({ map: neonTex, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(def.Wd * 1.7, def.L * 1.25), mat);
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.visible = false; car.group.add(m);
+    const light = new THREE.PointLight(0xffffff, 0, 7, 1.6); light.position.set(0, 0.25, 0); car.group.add(light);
+    return (hex) => { m.visible = !!hex; if (hex) { mat.color.set(hex).multiplyScalar(1.4); light.color.set(hex); } light.intensity = hex ? 9 : 0; };
+  }
+  function applyLook(car, def, setNeon) {
+    const t = getTune(def.id);
+    car.setTint(t.tint); car.setRim(t.rim); setNeon(t.neon);
+  }
+  let garageNeon = null;
   function showGarageCar() {
     const def = CAR_DEFS[settings.car];
     const pi = settings.paints[def.id] ?? 0;
     if (garageCar) { garageCarHolder.remove(garageCar.group); disposeCar(garageCar); }
-    garageCar = buildCar(def, { paint: def.paints[pi] });
+    garageCar = buildCar(def, { paint: def.paints[pi], uniqueWheels: 'player-' + def.id, tint: getTune(def.id).tint });
     garageCar.optimize();
+    garageNeon = addNeon(garageCar, def);
+    applyLook(garageCar, def, garageNeon);
+    // garajda farlar yumuşak, DRL sakin
+    const S0 = carMaterials();
+    const gHead = S0.head.clone(); gHead.emissiveIntensity = 0.35;
+    garageCar.group.traverse((o) => { if (o.isMesh && o.material === S0.head) o.material = gHead; });
     garageCar.group.position.y = 0.1;
     garageCar.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
     if (garageCar.lights.head) garageCar.lights.head.forEach((m) => (m.material = m.material));
     garageCarHolder.add(garageCar.group);
-    UI.showCar(def, pi, (i) => { settings.paints[def.id] = i; garageCar.setPaint(def.paints[i]); save(); });
+    UI.showCar(def, pi, (i) => { settings.paints[def.id] = i; garageCar.setPaint(def.paints[i]); save(); }, getTune(def.id));
   }
   function disposeCar(c) {
     c.group.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
@@ -176,6 +218,9 @@ export async function startGame() {
   const skid = new Skidmarks(scene);
   const parts = new Particles(scene, touch ? 300 : 600);
   let player = null; // { car, veh, def, flames, spot }
+  const acts = createActivities(scene, records, save, UI, audio);
+  acts.setVisible(false);
+  const police = new PoliceChase(scene, audio);
   let racers = [];
   let state = 'loading';
   const G = {};
@@ -241,7 +286,7 @@ export async function startGame() {
   // ---------- menü ----------
   UI.buildMenu(CAR_DEFS, settings, {
     change: save,
-    car: (d) => { settings.car = (settings.car + d + CAR_DEFS.length) % CAR_DEFS.length; showGarageCar(); save(); },
+    car: (d) => { settings.car = (settings.car + d + CAR_DEFS.length) % CAR_DEFS.length; showGarageCar(); save(); if (!$('workshop').classList.contains('hidden')) renderWorkshop(); },
     time: (t) => world.applyTime(t, settings.weather),
     weather: (w) => world.applyTime(settings.time, w),
     quality: () => { perf.scale = 1; perf.bloomOff = perf.shadowOff = false; applyQuality(); },
@@ -249,6 +294,49 @@ export async function startGame() {
   });
   UI.showRecords(records);
   showGarageCar();
+
+  // ---------- TUNING ATÖLYESİ ----------
+  function renderWorkshop() {
+    const def = CAR_DEFS[settings.car];
+    const t = getTune(def.id);
+    const setT = (k, v) => { settings.tune[def.id] = { ...t, [k]: v }; save(); };
+    $('wsMoney').textContent = '₺' + records.money.toLocaleString('tr-TR');
+    $('wsCar').textContent = `${def.name} · ${def.tag}`;
+    $('wsPerf').innerHTML = TUNE_ITEMS.map((it) => {
+      const lv = t[it.key], next = lv + 1, cost = TUNE_COST[next];
+      const can = next <= 3 && records.money >= cost;
+      return `<div class="perf"><div><b>${it.icon} ${it.name}</b><small>${it.desc[lv]}${next <= 3 ? ` → ${it.desc[next]}` : ''}</small><div class="pips">${'●'.repeat(lv)}${'○'.repeat(3 - lv)}</div></div>` +
+        `<button data-k="${it.key}" ${can ? '' : 'disabled'}>${next > 3 ? 'MAKS' : `Yükselt ₺${cost}`}</button></div>`;
+    }).join('');
+    $('wsPerf').querySelectorAll('button[data-k]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.k, lv = t[k], cost = TUNE_COST[lv + 1];
+      if (lv >= 3 || records.money < cost) return;
+      records.money -= cost; setT(k, lv + 1);
+      audio.init(); audio.cash();
+      UI.toast(`${TUNE_ITEMS.find((i) => i.key === k).name} seviye ${lv + 1}!`, 1200);
+      renderWorkshop(); UI.showCar(def, settings.paints[def.id] ?? 0, (i) => { settings.paints[def.id] = i; garageCar.setPaint(def.paints[i]); save(); }, getTune(def.id)); UI.showRecords(records);
+    });
+    const sw = (el, list, cur, onPick) => {
+      el.innerHTML = '';
+      for (const [hex, name] of list) {
+        const b = document.createElement('button');
+        b.title = name; b.style.background = hex || 'repeating-linear-gradient(45deg,#333,#333 4px,#555 4px,#555 8px)';
+        if (hex === cur) b.className = 'sel';
+        b.onclick = () => { onPick(hex); renderWorkshop(); };
+        el.appendChild(b);
+      }
+    };
+    sw($('wsNeon'), NEONS, t.neon, (h) => { setT('neon', h); garageNeon(h); });
+    sw($('wsRim'), RIMS, t.rim, (h) => { setT('rim', h); garageCar.setRim(h); });
+    const tintEl = $('wsTint'); tintEl.innerHTML = '';
+    ['Açık', 'Orta', 'Koyu'].forEach((n, i) => {
+      const b = document.createElement('button'); b.textContent = n; if (t.tint === i) b.className = 'sel';
+      b.onclick = () => { setT('tint', i); garageCar.setTint(i); renderWorkshop(); };
+      tintEl.appendChild(b);
+    });
+  }
+  $('wsBtn').onclick = () => { renderWorkshop(); $('workshop').classList.remove('hidden'); };
+  $('wsClose').onclick = () => { $('workshop').classList.add('hidden'); UI.showRecords(records); };
 
   // Dokunmatik düğmeler
   if (touch) {
@@ -313,6 +401,8 @@ export async function startGame() {
     gates.forEach((g) => (g.visible = false));
     beaconPick.visible = beaconDrop.visible = passenger.visible = guide.visible = false;
     $('board').classList.add('hidden');
+    police.stop();
+    acts.setVisible(false);
   }
 
   // ---------- oyunu başlat ----------
@@ -323,7 +413,7 @@ export async function startGame() {
     const pi = settings.paints[def.id] ?? 0;
     if (!player || player.def !== def || player.paint !== def.paints[pi]) {
       if (player) { scene.remove(player.car.group); disposeCar(player.car); }
-      const car = buildCar(def, { paint: def.paints[pi] });
+      const car = buildCar(def, { paint: def.paints[pi], uniqueWheels: 'player-' + def.id, tint: getTune(def.id).tint });
       // Oyuncuya özel ışık malzemeleri (fren lambası vb.)
       const S = carMaterials();
       const tailM = S.tail.clone(), headM = S.head.clone();
@@ -343,9 +433,11 @@ export async function startGame() {
       shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; car.group.add(shadowBlob);
       car.group.traverse((o) => { if (o.isMesh && o !== shadowBlob) o.castShadow = true; });
       scene.add(car.group);
-      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat };
+      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat, setNeon: addNeon(car, def) };
     }
+    applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
+    veh.s = tunedStats(def, getTune(def.id));
     veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : 1;
     const mode = settings.mode;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
@@ -375,6 +467,8 @@ export async function startGame() {
       veh.reset(sp.x, sp.z, sp.heading);
       input.enabled = true;
       if (mode === 'taxi') newPassenger();
+      if (mode === 'police') police.start(veh);
+      acts.setVisible(mode === 'free');
     }
     cam.h = veh.h;
     cam.pos.set(veh.x - Math.sin(veh.h) * 8, 4, veh.z - Math.cos(veh.h) * 8);
@@ -385,7 +479,7 @@ export async function startGame() {
     perf.warm = 0; perf.t = 0; perf.n = 0;
     try { canvas.focus({ preventScroll: true }); window.focus(); } catch (_) {}
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
-    else UI.flash(UI.MODES.find((m) => m.id === mode).name, touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
+    else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
     G.hintT = 0; G.hinted = false;
   }
 
@@ -511,13 +605,17 @@ export async function startGame() {
       const pos = G.pos;
       const best = records.race == null || t < records.race;
       if (pos === 1 && best) records.race = t;
+      const prize = [400, 250, 150, 75][pos - 1] || 50;
+      records.money += prize;
       title = pos === 1 ? 'Birincisin! 🏆' : `${pos}. oldun`;
-      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.race)}<br>Drift puanı: ${Math.round(G.totalDrift)}`;
+      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.race)}<br>Ödül: <b>₺${prize}</b>`;
     } else {
       const best = records.time == null || t < records.time;
       if (best) records.time = t;
+      const prize = best ? 200 : 60;
+      records.money += prize;
       title = best ? 'Yeni rekor! ⚡' : 'Tur tamam';
-      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.time)}`;
+      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.time)}<br>Ödül: <b>₺${prize}</b>`;
     }
     save();
     audio.chime();
@@ -528,6 +626,31 @@ export async function startGame() {
       $('results').classList.remove('hidden');
       audio.stopAll();
     }, 1400);
+  }
+
+  function policeEnd(res) {
+    G.finished = true;
+    const t = G.t;
+    let title, body;
+    if (res === 'escaped') {
+      const prize = 150 * police.heat + Math.round(t * 2);
+      records.money += prize; records.escapes = (records.escapes || 0) + 1;
+      title = 'Kaçtın! 🚨';
+      body = `Kaçış süresi <b>${UI.fmtTime(t)}</b><br>Aranma seviyesi: ${'★'.repeat(police.heat)}<br>Ödül: <b>₺${prize}</b>`;
+      audio.cash();
+    } else {
+      title = 'Yakalandın! 🚔';
+      body = `Dayandığın süre <b>${UI.fmtTime(t)}</b><br>Aranma seviyesi: ${'★'.repeat(police.heat)}<br>İpucu: dar sokaklara dal, nitroyla mesafe aç`;
+      audio.fail();
+    }
+    save();
+    setTimeout(() => {
+      if (state !== 'play') return;
+      state = 'results';
+      $('resTitle').textContent = title; $('resBody').innerHTML = body;
+      $('results').classList.remove('hidden');
+      audio.stopAll();
+    }, 900);
   }
 
   // ---------- KAMERA ----------
@@ -661,16 +784,26 @@ export async function startGame() {
     for (const r of racers) markers.push({ x: r.x, z: r.z, color: r.color, r: 3, edge: false });
     if (G.target && (G.mode === 'race' || G.mode === 'time')) markers.push({ x: G.target.x, z: G.target.z, color: '#22d3ee', r: 4, ring: true, edge: true });
     if (G.taxi) { const t = G.taxi.phase === 'pick' ? G.taxi.pick : G.taxi.dst; markers.push({ x: t.x, z: t.z, color: G.taxi.phase === 'pick' ? '#ffc531' : '#22c55e', r: 4.5, ring: true, edge: true }); }
+    if (G.mode === 'free') markers.push(...acts.markers(v));
+    for (const c of police.cops) markers.push({ x: c.veh.x, z: c.veh.z, color: Math.floor(G.t * 6) % 2 ? '#ff2b38' : '#2b6bff', r: 4, edge: true });
+    $('moneyVal').textContent = '₺' + records.money.toLocaleString('tr-TR');
     minimap.draw(v.x, v.z, v.h, markers, cam.mode === 1 ? 0.6 : 0.85);
     // mod kutusu
     let top = '', big = '', bot = '';
     if (G.mode === 'free') {
-      top = 'DRIFT PUANI'; big = Math.round(G.totalDrift).toLocaleString('tr-TR');
+      top = `DRIFT PUANI · 🧿 ${records.nazar.length}/${acts.nazars.length}`; big = Math.round(G.totalDrift).toLocaleString('tr-TR');
       bot = G.drift > 0 ? `+${Math.round(G.drift)} ×${(1 + Math.min(3, G.driftCombo || 0)).toFixed(1)}` : 'El freni + direksiyon = drift';
     } else if (G.mode === 'race' || G.mode === 'time') {
       top = G.mode === 'race' ? `${G.pos || 1}/${racers.length + 1} · TUR ${Math.min(G.lap + 1, LAPS[G.mode])}/${LAPS[G.mode]}` : `TUR ${Math.min(G.lap + 1, LAPS[G.mode])}/${LAPS[G.mode]}`;
       big = UI.fmtTime(G.t);
       bot = `Kontrol noktası ${Math.max(0, G.cpNext - 1)}/${raceCPs.length - 1}`;
+    } else if (G.mode === 'police') {
+      top = `ARANMA ${'★'.repeat(police.heat || 1)}${'☆'.repeat(4 - (police.heat || 1))}`;
+      big = UI.fmtTime(G.t);
+      if (!police.cops.length) bot = 'Polis geliyor…';
+      else if (police.bust > 0.3) bot = `YAKALANIYORSUN %${Math.round(police.bust / 3 * 100)} · hareket et!`;
+      else if (police.evade > 0.3) bot = `İZİ KAYBETTİRİYORSUN %${Math.round(police.evade / 8 * 100)}`;
+      else bot = `En yakın polis ${Math.round(police.dmin || 0)} m · 150 m uzaklaş`;
     } else if (G.mode === 'taxi' && G.taxi) {
       top = `KAZANÇ ₺${records.money.toLocaleString('tr-TR')} · ${records.rides} yolcu`;
       if (G.taxi.phase === 'pick') { big = 'Yolcu bekliyor'; bot = `${Math.round(Math.hypot(v.x - G.taxi.pick.x, v.z - G.taxi.pick.z))} m · sarı ışığa git ve dur`; }
@@ -682,6 +815,7 @@ export async function startGame() {
   // ---------- DRIFT PUANI ----------
   function driftUpdate(dt) {
     const v = player.veh;
+    G.driftPrev = G.drift;
     if (v.drift > 0.35 && v.speed > 9 && v.impact < 1) {
       G.drift += dt * v.speed * v.drift * 12 * (1 + Math.min(3, G.driftCombo || 0));
       G.driftIdle = 0;
@@ -690,7 +824,11 @@ export async function startGame() {
       G.driftIdle += dt;
       if (G.driftIdle > 1.1) {
         G.totalDrift += G.drift;
-        if (G.drift > 150) UI.toast(`DRIFT +${Math.round(G.drift).toLocaleString('tr-TR')}`, 1300);
+        if (G.drift > 150) {
+          const cash = Math.round(G.drift / 60);
+          records.money += cash; save();
+          UI.toast(`DRIFT +${Math.round(G.drift).toLocaleString('tr-TR')} · +₺${cash}`, 1400);
+        }
         G.drift = 0; G.driftCombo = 0;
       }
     }
@@ -723,10 +861,11 @@ export async function startGame() {
       garageRot += dt * 0.25;
       garageCarHolder.rotation.y = garageRot;
       const asp = innerWidth / innerHeight;
-      gCam.aspect = asp; gCam.fov = asp < 1 ? 62 : 40; gCam.updateProjectionMatrix();
-      const r = asp < 1 ? 9.5 : 7.4;
-      gCam.position.set(Math.sin(0.5) * r, asp < 1 ? 2.6 : 1.9, Math.cos(0.5) * r);
-      gCam.lookAt(asp < 1 ? 0 : -0.6, asp < 1 ? -0.6 : -0.15, 0);
+      gCam.aspect = asp;
+      const r = asp < 1 ? 11 : 9.2;
+      gCam.fov = asp < 1 ? 50 : 32;
+      gCam.position.set(Math.sin(0.55) * r, asp < 1 ? 2.4 : 1.6, Math.cos(0.55) * r);
+      gCam.lookAt(asp < 1 ? 0 : -0.9, asp < 1 ? -0.5 : 0.05, 0); gCam.updateProjectionMatrix();
       render(garage, gCam);
       return;
     }
@@ -750,6 +889,7 @@ export async function startGame() {
         player.veh.step(STEP, inp);
         player.veh.collide();
         for (const r of racers) { r.veh.step(STEP, r.input || { throttle: 0, brake: 1, steer: 0 }); r.veh.collide(); }
+        police.step(STEP);
         acc -= STEP; steps++;
       }
       if (steps === 30) acc = 0;
@@ -760,6 +900,12 @@ export async function startGame() {
         player.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; c.speed *= 0.6; });
         for (const r of racers) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
       }
+      for (const c of police.cops) {
+        const hit = player.veh.collideWith(c.veh, 1700, (dx, dz) => { c.veh.x += dx; c.veh.z += dz; });
+        if (hit > 4) cam.shake = Math.min(1, cam.shake + hit / 25);
+        for (const t2 of traffic.cars) if (Math.abs(t2.x - c.veh.x) < 8 && Math.abs(t2.z - c.veh.z) < 8) c.veh.collideWith(t2, 1400, (dx, dz) => { t2.bx += dx; t2.bz += dz; });
+        for (const c2 of police.cops) if (c2 !== c) c.veh.collideWith(c2.veh, 1700, null);
+      }
       for (const r of racers) {
         player.veh.collideWith(r.veh, r.veh.s.mass, (dx, dz) => { r.veh.x += dx; r.veh.z += dz; });
         for (const r2 of racers) if (r2 !== r) r.veh.collideWith(r2.veh, r2.veh.s.mass, null);
@@ -768,10 +914,19 @@ export async function startGame() {
       // takılma güvenliği
       if (M.sdfAt(player.veh.x, player.veh.z) < -0.3) { G.stuck += dt; if (G.stuck > 0.6) { respawn(); G.stuck = 0; } } else G.stuck = 0;
       // trafik
-      traffic.update(dt, [player.veh, ...racers.map((r) => r.veh)]);
+      traffic.update(dt, [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh)]);
+      if (G.mode === 'police') {
+        const res = police.update(dt, player.veh, time);
+        police.syncVisuals(dt);
+        if (res && !G.finished) policeEnd(res);
+      }
       if (G.mode === 'race' || G.mode === 'time') raceUpdate(dt);
       if (G.mode === 'taxi') taxiUpdate(dt);
       driftUpdate(dt);
+      if (G.mode === 'free') {
+        const out = acts.update(dt, time, player.veh, Math.max(0, G.drift - (G.driftPrev || 0)));
+        if (out.money) { records.money += out.money; save(); }
+      }
       // Hiç girdi gelmiyorsa yardım ipucu
       G.hintT = (G.hintT || 0) + dt;
       if (!G.hinted && G.hintT > 7 && Math.abs(player.veh.vf) < 1 && G.countdown <= 0) {
@@ -825,15 +980,16 @@ export async function startGame() {
     };
   }
   function render(sc, cm) {
+    renderer.toneMappingExposure = sc === garage ? 0.95 : (world.exposure || 0.6);
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;
-      bloom.strength = sc === garage ? 0.32 : settings.time === 'night' ? 0.55 : settings.time === 'day' ? 0.0 : 0.2;
-      bloom.threshold = sc === garage ? 0.95 : settings.time === 'night' ? 0.85 : 1.25;
+      bloom.strength = sc === garage ? 0.06 : settings.time === 'night' ? 0.55 : settings.time === 'day' ? 0.0 : 0.2;
+      bloom.threshold = sc === garage ? 1.6 : settings.time === 'night' ? 0.85 : 1.25;
       if (grade) {
         const v = player && sc !== garage ? player.veh : null;
         const sp = v ? Math.min(1, Math.max(0, (v.kmh - 150) / 110)) * 0.55 + (v.nitroOn ? 0.55 : 0) : 0;
         grade.uniforms.speed.value = damp(grade.uniforms.speed.value, sp, 5, 1 / 60);
-        grade.uniforms.vig.value = sc === garage ? 0.4 : 0.3;
+        grade.uniforms.vig.value = sc === garage ? 0.45 : 0.3;
         const tn = settings.time === 'sunset' ? [1.03, 1.0, 0.97] : settings.time === 'night' ? [0.96, 0.99, 1.05] : [1, 1, 1];
         grade.uniforms.tint.value.set(...tn);
       }
@@ -861,5 +1017,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam };
 }

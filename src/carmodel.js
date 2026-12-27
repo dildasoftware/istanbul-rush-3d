@@ -107,7 +107,8 @@ function sharedMats() {
   shared.housing = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.2, metalness: 0.6 });
   shared.head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 0.9, roughness: 0.15 });
   shared.tail = new THREE.MeshStandardMaterial({ color: 0x3a0000, emissive: 0xff1208, emissiveIntensity: 0.7, roughness: 0.2 });
-  shared.drl = new THREE.MeshBasicMaterial({ color: 0xf4fbff, toneMapped: false });
+  shared.drl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 1.2, roughness: 0.2 });
+  shared.policeBlue = new THREE.MeshStandardMaterial({ color: 0x1d4fb8, roughness: 0.35, metalness: 0.2 });
   shared.checker = new THREE.MeshStandardMaterial({ map: T.makeChecker(), roughness: 0.4 });
   shared.plate = new THREE.MeshStandardMaterial({ map: T.makePlate('34 IST 34'), roughness: 0.6, color: 0xc8c8c8 });
   const sign = T.makeTaxiSign();
@@ -117,7 +118,7 @@ function sharedMats() {
   return shared;
 }
 export function paintMaterial(hex) {
-  return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.25 });
+  return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
 }
 export function carMaterials() { return sharedMats(); }
 
@@ -268,10 +269,11 @@ export function buildCar(def, opts = {}) {
       roofFlags.push(isRoof || isAPillar ? 1 : isPillar || isSeal ? 2 : 0);
     }
   }
+  let tintLevel = opts.tint ?? 1;
   const setCabColors = (hex) => {
     const c = new THREE.Color(hex);
     const roofC = C.roofBlack ? new THREE.Color(0x0e0f11) : c;
-    const glass = new THREE.Color(0x07090b);
+    const glass = new THREE.Color([0x1c262e, 0x07090b, 0x020203][tintLevel]);
     const col = cabGeo.attributes.color;
     for (let i = 0; i < col.count; i++) {
       const f = roofFlags[i];
@@ -445,6 +447,19 @@ export function buildCar(def, opts = {}) {
     lights.taxi = box;
     for (const side of ['left', 'right']) strip(S.checker, side, lin(zOf(0.28), zOf(0.74), high ? 14 : 5), [0.64, 0.72], 0.006, (u) => -u * 3);
   }
+  if (X.includes('police')) {
+    const z = zOf((C.a + C.ws + C.b - C.rw) / 2);
+    const h = hit(0, 4, z, 0, -1, 0, rayCab);
+    const y = h ? h.p.y : C.roof;
+    const bar = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.28), S.black); bar.add(base);
+    const red = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff1010, emissiveIntensity: 0 }));
+    const blue = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), new THREE.MeshStandardMaterial({ color: 0x000a40, emissive: 0x1a4dff, emissiveIntensity: 0 }));
+    red.position.set(-0.28, 0.1, 0); blue.position.set(0.28, 0.1, 0); bar.add(red, blue);
+    bar.position.set(0, y + 0.04, z); bar.userData.flatten = false; visual.add(bar);
+    lights.police = { red: red.material, blue: blue.material };
+    for (const side of ['left', 'right']) strip(S.policeBlue, side, lin(zOf(0.12), zOf(0.9), high ? 16 : 6), [0.55, 0.7], 0.006);
+  }
   if (X.includes('rails')) {
     const z0 = zOf(C.a + C.ws + 0.02), z1 = zOf(C.b - 0.05);
     for (const sx of [-1, 1]) {
@@ -512,7 +527,7 @@ export function buildCar(def, opts = {}) {
   const wheels = [];
   const track = HW - def.wheelW / 2 - 0.03;
   for (const [x, z, front] of [[track, zF, true], [-track, zF, true], [track, zRr, false], [-track, zRr, false]]) {
-    const w = makeWheel(def, high);
+    const w = makeWheel(def, high, opts.uniqueWheels);
     w.pivot.userData.flatten = false;
     w.pivot.position.set(x, R, z);
     if (x < 0) w.mount.rotation.y = Math.PI;
@@ -529,29 +544,33 @@ export function buildCar(def, opts = {}) {
   return {
     optimize,
     group, visual, wheels, lights, bodyMesh, cabMesh, paint,
-    setPaint(hex) { paint.color.set(hex); setCabColors(hex); },
+    setPaint(hex) { paint.color.set(hex); setCabColors(hex); this.paintHex = hex; },
+    paintHex: paintHex,
+    setTint(level) { tintLevel = level; setCabColors(this.paintHex); },
+    setRim(hex) { const m = wheelMats.get(opts.uniqueWheels || def.id); if (m) m.rim.color.set(hex ?? def.rimColor); },
     dims: { L, W: def.Wd, R, zF, zR: zRr },
   };
 }
 
 const wheelMats = new Map();
-function makeWheel(def, high) {
+function makeWheel(def, high, unique = null) {
   const S = sharedMats();
   const R = def.wheelR, w = def.wheelW, rr = R * 0.7;
   const pivot = new THREE.Group(), mount = new THREE.Group(), spin = new THREE.Group();
   pivot.add(mount); mount.add(spin);
+  const cacheKey = unique ? unique : def.id;
   // Lastik profili
   const prof = [[rr, -w / 2], [R - 0.045, -w / 2], [R - 0.012, -w / 2 + 0.018], [R, -w / 2 + 0.05], [R, w / 2 - 0.05], [R - 0.012, w / 2 - 0.018], [R - 0.045, w / 2], [rr, w / 2]];
   const tireG = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), high ? 30 : 14);
   tireG.rotateZ(-Math.PI / 2);
   const tire = new THREE.Mesh(tireG, S.tire); tire.castShadow = true;
   spin.add(tire);
-  if (!wheelMats.has(def.id)) wheelMats.set(def.id, {
+  if (!wheelMats.has(cacheKey)) wheelMats.set(cacheKey, {
     rim: new THREE.MeshStandardMaterial({ color: def.rimColor, metalness: 0.9, roughness: def.rim === 'classic' ? 0.12 : 0.3 }),
     barrel: new THREE.MeshStandardMaterial({ color: 0x2a2b2e, metalness: 0.7, roughness: 0.5, side: THREE.DoubleSide }),
     caliper: new THREE.MeshStandardMaterial({ color: def.caliper, roughness: 0.35, metalness: 0.3 }),
   });
-  const WM = wheelMats.get(def.id);
+  const WM = wheelMats.get(cacheKey);
   const rimMat = WM.rim;
   // Jant çanağı (içi)
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, w * 0.92, high ? 24 : 10, 1, true), WM.barrel);

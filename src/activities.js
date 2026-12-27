@@ -1,0 +1,315 @@
+// Açık dünya etkinlikleri: hız radarları, drift bölgeleri, nazar boncukları ve polis kovalamacası
+import * as THREE from 'three';
+import * as M from './map.js';
+import { CAR_DEFS, buildCar } from './carmodel.js';
+import { Vehicle } from './vehicle.js';
+import { clamp, mulberry32, wrapAngle } from './util.js';
+import * as T from './textures.js';
+
+// Bir yol polyline'ı üzerinde (x,z) noktasının s değeri ve yanal uzaklığı
+function roadProject(r, x, z) {
+  let best = { s: 0, d: Infinity };
+  for (let i = 1; i < r.pts.length; i++) {
+    const a = r.pts[i - 1], b = r.pts[i];
+    const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+    const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1);
+    const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+    if (d < best.d) best = { s: r.cum[i - 1] + t * Math.sqrt(L2), d };
+  }
+  return best;
+}
+
+function signTexture(title, value, sub, color = '#ff8a00') {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0d1117'; g.fillRect(0, 0, 256, 160);
+  g.strokeStyle = color; g.lineWidth = 8; g.strokeRect(6, 6, 244, 148);
+  g.fillStyle = color; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText(title, 128, 42);
+  g.fillStyle = '#fff'; g.font = 'bold 54px Arial'; g.fillText(value, 128, 104);
+  g.fillStyle = '#a6abb8'; g.font = 'bold 20px Arial'; g.fillText(sub, 128, 138);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createActivities(scene, records, save, ui, audio) {
+  const A = { radars: [], zones: [], nazars: [], enabled: true };
+  if (!records.radar) records.radar = {};
+  if (!records.drift) records.drift = {};
+  if (!records.nazar) records.nazar = [];
+
+  // ---------------- HIZ RADARLARI ----------------
+  const radarDefs = [
+    { name: 'Bebek Radarı', road: M.sahilWRoad, z: -200 },
+    { name: 'Kandilli Radarı', road: M.sahilERoad, z: -205 },
+    { name: '15 Temmuz Köprüsü', road: M.BRIDGES[1].road, z: M.BRIDGES[1].z, mid: true },
+    { name: 'FSM Köprüsü', road: M.BRIDGES[0].road, z: M.BRIDGES[0].z, mid: true },
+    { name: 'Beşiktaş Radarı', road: M.sahilWRoad, z: 145 },
+    { name: 'Üsküdar Radarı', road: M.sahilERoad, z: 120 },
+  ];
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.6, roughness: 0.4 });
+  const camMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
+  radarDefs.forEach((d, i) => {
+    const r = d.road;
+    let p;
+    if (d.mid) p = M.pointAt(r, r.len / 2);
+    else { const pr = roadProject(r, (r === M.sahilWRoad ? M.sahilW : M.sahilE)(d.z), d.z); p = M.pointAt(r, pr.s); }
+    const id = 'r' + i;
+    const g = new THREE.Group();
+    const side = d.mid ? 1 : (r === M.sahilWRoad ? -1 : 1);
+    const off = r.w / 2 + (d.mid ? -0.6 : 1.4);
+    const px = p.x + p.nx * side * off, pz = p.z + p.nz * side * off;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5.5, 8), poleMat); pole.position.set(0, 2.75, 0); g.add(pole);
+    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.7), camMat); cam.position.set(0, 5.4, 0); g.add(cam);
+    const tex = signTexture('HIZ RADARI', records.radar[id] ? `${records.radar[id]}` : '---', 'EN İYİ KM/S');
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.2), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 }));
+    board.position.set(0, 4.3, 0.06); g.add(board);
+    const back = board.clone(); back.rotation.y = Math.PI; back.position.z = -0.06; g.add(back);
+    g.position.set(px, 0, pz); g.rotation.y = Math.atan2(p.nx, p.nz);
+    scene.add(g);
+    // yol üzerinde çizgi
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(r.w, 0.6), lineMat);
+    line.rotation.x = -Math.PI / 2; line.rotation.z = Math.atan2(p.dx, p.dz) - Math.PI / 2;
+    line.position.set(p.x, 0.07, p.z); scene.add(line);
+    A.radars.push({ id, name: d.name, x: p.x, z: p.z, dx: p.dx, dz: p.dz, w: r.w, prev: null, board, back, group: g, line });
+  });
+
+  // ---------------- DRIFT BÖLGELERİ ----------------
+  const zoneDefs = [
+    { name: 'Bebek Virajları', road: M.sahilWRoad, z0: -235, z1: -95 },
+    { name: 'Üsküdar Sahili', road: M.sahilERoad, z0: 30, z1: 185 },
+    { name: 'Moda Sahili', road: M.sahilERoad, z0: 230, z1: 400 },
+  ];
+  const gateMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.4, 2.4), toneMapped: false, transparent: true, opacity: 0.85 });
+  const zoneGate = (x, z, h, w) => {
+    const g = new THREE.Group();
+    for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.5, 8), gateMat); p.position.set(sd * w / 2, 2.25, 0); g.add(p); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, 0.15), gateMat); top.position.y = 4.5; g.add(top);
+    g.position.set(x, 0, z); g.rotation.y = h; scene.add(g);
+    return g;
+  };
+  zoneDefs.forEach((d, i) => {
+    const r = d.road, f = r === M.sahilWRoad ? M.sahilW : M.sahilE;
+    const s0 = roadProject(r, f(d.z0), d.z0).s, s1 = roadProject(r, f(d.z1), d.z1).s;
+    const a = M.pointAt(r, Math.min(s0, s1)), b = M.pointAt(r, Math.max(s0, s1));
+    const g1 = zoneGate(a.x, a.z, Math.atan2(a.dx, a.dz), r.w + 2);
+    const g2 = zoneGate(b.x, b.z, Math.atan2(b.dx, b.dz), r.w + 2);
+    A.zones.push({ id: 'd' + i, name: d.name, road: r, s0: Math.min(s0, s1), s1: Math.max(s0, s1), active: false, score: 0, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, gates: [g1, g2] });
+  });
+
+  // ---------------- NAZAR BONCUKLARI ----------------
+  const nz = new THREE.Group();
+  const discs = [[0.62, 0x0b3c91], [0.44, 0xf4f8ff], [0.31, 0x58b7ff], [0.15, 0x060608]];
+  discs.forEach(([r, c], k) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12 + k * 0.02, 28), new THREE.MeshStandardMaterial({ color: c, roughness: 0.08, metalness: 0.1, emissive: c, emissiveIntensity: k === 0 ? 0.35 : 0.15 }));
+    m.rotation.x = Math.PI / 2; m.position.z = k * 0.012; nz.add(m);
+  });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.makeRadial('rgba(90,170,255,0.9)', 'rgba(40,110,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  halo.scale.setScalar(3.2); nz.add(halo);
+  const rnd = mulberry32(2023);
+  const spots = [];
+  for (let tries = 0; tries < 4000 && spots.length < 20; tries++) {
+    const r = M.roads[Math.floor(rnd() * M.roads.length)];
+    if (r.kind === 'bridge') continue;
+    const p = M.pointAt(r, rnd() * r.len);
+    const sd = rnd() < 0.5 ? -1 : 1;
+    const x = p.x + p.nx * sd * (r.w / 2 + 1.6), z = p.z + p.nz * sd * (r.w / 2 + 1.6);
+    if (M.sdfAt(x, z) < 1.6 || M.isWaterXZ(x, z)) continue;
+    if (spots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 130)) continue;
+    spots.push([x, z]);
+  }
+  spots.forEach(([x, z], i) => {
+    const g = nz.clone(); g.position.set(x, 1.5, z);
+    const got = records.nazar.includes(i);
+    g.visible = !got;
+    scene.add(g);
+    A.nazars.push({ i, x, z, g, got });
+  });
+
+  A.setVisible = (v) => {
+    for (const r of A.radars) { r.group.visible = v; r.line.visible = v; }
+    for (const n of A.nazars) n.g.visible = v && !n.got;
+    for (const z of A.zones) z.gates.forEach((g) => (g.visible = v));
+  };
+
+  // ---------------- GÜNCELLEME (serbest sürüş) ----------------
+  A.update = (dt, t, veh, driftDelta) => {
+    const out = { money: 0 };
+    // radarlar
+    for (const r of A.radars) {
+      const d = (veh.x - r.x) * r.dx + (veh.z - r.z) * r.dz;
+      const lat = Math.abs(-(veh.x - r.x) * r.dz + (veh.z - r.z) * r.dx);
+      if (r.prev != null && Math.sign(d) !== Math.sign(r.prev) && lat < r.w / 2 + 3) {
+        const kmh = Math.round(veh.kmh);
+        const best = records.radar[r.id] || 0;
+        const stars = kmh >= 220 ? 3 : kmh >= 170 ? 2 : kmh >= 120 ? 1 : 0;
+        const oldStars = best >= 220 ? 3 : best >= 170 ? 2 : best >= 120 ? 1 : 0;
+        let reward = 0;
+        if (stars > oldStars) reward = (stars - oldStars) * 100;
+        if (kmh > best) {
+          records.radar[r.id] = kmh;
+          const tex = signTexture('HIZ RADARI', `${kmh}`, 'EN İYİ KM/S');
+          r.board.material.map = tex; r.board.material.emissiveMap = tex; r.board.material.needsUpdate = true;
+          r.back.material = r.board.material;
+        }
+        ui.flash(`${kmh} km/s`, `${r.name} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${kmh > best ? ' · YENİ REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2000);
+        audio.chime();
+        out.money += reward;
+        save();
+      }
+      r.prev = d;
+    }
+    // drift bölgeleri
+    for (const z of A.zones) {
+      const pr = roadProject(z.road, veh.x, veh.z);
+      const inside = pr.d < z.road.w / 2 + 5 && pr.s > z.s0 && pr.s < z.s1;
+      if (inside && !z.active) { z.active = true; z.score = 0; ui.toast(`DRIFT BÖLGESİ: ${z.name}`, 1500); }
+      if (z.active) {
+        if (inside) z.score += driftDelta;
+        else {
+          z.active = false;
+          const sc = Math.round(z.score), best = records.drift[z.id] || 0;
+          const stars = sc >= 9000 ? 3 : sc >= 4500 ? 2 : sc >= 1500 ? 1 : 0;
+          const oldStars = best >= 9000 ? 3 : best >= 4500 ? 2 : best >= 1500 ? 1 : 0;
+          const reward = stars > oldStars ? (stars - oldStars) * 120 : 0;
+          if (sc > best) records.drift[z.id] = sc;
+          ui.flash(`DRIFT ${sc.toLocaleString('tr-TR')}`, `${z.name} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${sc > best ? ' · REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2200);
+          out.money += reward; save();
+        }
+      }
+    }
+    // nazar boncukları
+    for (const n of A.nazars) {
+      if (n.got) continue;
+      n.g.rotation.y = t * 1.6 + n.i;
+      n.g.position.y = 1.5 + Math.sin(t * 2 + n.i) * 0.15;
+      if (Math.hypot(veh.x - n.x, veh.z - n.z) < 3.6) {
+        n.got = true; n.g.visible = false; records.nazar.push(n.i);
+        out.money += 100; save();
+        ui.flash('🧿 Nazar boncuğu!', `${records.nazar.length}/${A.nazars.length} bulundu · +₺100`, 1800);
+        audio.cash();
+      }
+    }
+    return out;
+  };
+  A.markers = (veh) => {
+    const m = [];
+    for (const r of A.radars) m.push({ x: r.x, z: r.z, color: '#ff8a00', r: 2.6 });
+    for (const z of A.zones) m.push({ x: z.x, z: z.z, color: '#c04bff', r: 3 });
+    for (const n of A.nazars) if (!n.got && Math.hypot(n.x - veh.x, n.z - veh.z) < 160) m.push({ x: n.x, z: n.z, color: '#58b7ff', r: 2.2 });
+    return m;
+  };
+  return A;
+}
+
+// ---------------- POLİS KOVALAMACASI ----------------
+const POLICE_DEF = (() => {
+  const base = CAR_DEFS.find((d) => d.id === 'taxi');
+  return { ...base, id: 'police', name: 'Polis', paints: ['#f4f6f8'], extras: ['police', 'drl'], stats: { ...base.stats } };
+})();
+
+export class PoliceChase {
+  constructor(scene, audio) { this.scene = scene; this.audio = audio; this.cops = []; this.active = false; }
+  start(player) {
+    this.stop();
+    this.active = true; this.heat = 1; this.t = 0; this.bust = 0; this.evade = 0; this.result = null;
+    this.playerStats = player.s;
+    this.spawnT = 2.5;
+  }
+  stop() {
+    for (const c of this.cops) this.scene.remove(c.car.group);
+    this.cops = []; this.active = false; this.audio.siren(0);
+  }
+  spawn(pv) {
+    const car = buildCar(POLICE_DEF, { detail: 'low', paint: '#f4f6f8' });
+    car.optimize([]);
+    car.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.scene.add(car.group);
+    const veh = new Vehicle(POLICE_DEF);
+    const ps = this.playerStats;
+    veh.s = { ...POLICE_DEF.stats, maxSpeed: ps.maxSpeed * (0.97 + this.heat * 0.025), accel: ps.accel * (0.95 + this.heat * 0.04), grip: Math.max(ps.grip, 8.5), brake: 18, steer: 0.62, wb: 2.68, drift: 0.4, mass: 1700 };
+    // oyuncunun arkasında, yol üzerinde doğ
+    const back = 70 + Math.random() * 30;
+    let placed = false;
+    for (let k = 0; k < 12 && !placed; k++) {
+      const a = pv.h + Math.PI + (k - 6) * 0.25;
+      const x = pv.x + Math.sin(a) * back, z = pv.z + Math.cos(a) * back;
+      const p = M.nearestRoadPoint(x, z);
+      if (!p || M.sdfAt(p.x, p.z) < 2.5) continue;
+      let dx = p.dirx, dz = p.dirz;
+      if ((pv.x - p.x) * dx + (pv.z - p.z) * dz < 0) { dx = -dx; dz = -dz; }
+      veh.reset(p.x, p.z, Math.atan2(dx, dz));
+      placed = true;
+    }
+    if (!placed) veh.reset(pv.x - Math.sin(pv.h) * 60, pv.z - Math.cos(pv.h) * 60, pv.h);
+    this.cops.push({ car, veh, stuck: 0, input: { throttle: 0, brake: 0, steer: 0 } });
+  }
+  drive(c, pv, dt) {
+    const v = c.veh;
+    const dx = pv.x - v.x, dz = pv.z - v.z, dist = Math.hypot(dx, dz);
+    // görüş hattı: SDF boyunca örnekle
+    let clear = true;
+    const n = Math.min(30, Math.ceil(dist / 4));
+    for (let i = 1; i < n; i++) { if (M.sdfAt(v.x + dx * i / n, v.z + dz * i / n) < 1.2) { clear = false; break; } }
+    let tx, tz;
+    if (clear || dist < 25) {
+      const lead = Math.min(1.2, dist / 40);
+      tx = pv.x + pv.vx * lead; tz = pv.z + pv.vz * lead;
+    } else {
+      // yolu takip et: en yakın yolda oyuncuya yaklaşan yöne 18 m ilerle
+      const p = M.nearestRoadPoint(v.x, v.z);
+      let ddx = p.dirx, ddz = p.dirz;
+      if (dx * ddx + dz * ddz < 0) { ddx = -ddx; ddz = -ddz; }
+      tx = p.x + ddx * 18; tz = p.z + ddz * 18;
+    }
+    const desired = Math.atan2(tx - v.x, tz - v.z);
+    const err = wrapAngle(desired - v.h);
+    const sp = Math.abs(v.vf);
+    let thr = 1, brk = 0;
+    if (Math.abs(err) > 1.2 && sp > 12) { thr = 0.2; brk = 0.6; }
+    if (dist < 10 && sp > Math.hypot(pv.vx, pv.vz) + 3) { thr = 0; brk = 0.4; }
+    c.input = { throttle: thr, brake: brk, steer: clamp(-err * 2.4, -1, 1), handbrake: Math.abs(err) > 1.4 && sp > 15, nitro: dist > 60 && Math.abs(err) < 0.15 };
+    // takılırsa arkada yeniden doğ
+    if (sp < 1.5) c.stuck += dt; else c.stuck = Math.max(0, c.stuck - dt);
+    if (c.stuck > 3 || dist > 320) {
+      this.scene.remove(c.car.group);
+      this.cops.splice(this.cops.indexOf(c), 1);
+      this.spawn(pv);
+    }
+  }
+  update(dt, pv, t) {
+    if (!this.active || this.result) return null;
+    this.t += dt;
+    if (this.spawnT > 0) { this.spawnT -= dt; if (this.spawnT <= 0) this.spawn(pv); return null; }
+    const want = Math.min(4, 1 + Math.floor(this.t / 40));
+    if (want > this.heat) this.heat = want;
+    if (this.cops.length < this.heat) this.spawn(pv);
+    let dmin = Infinity;
+    for (const c of [...this.cops]) { this.drive(c, pv, dt); dmin = Math.min(dmin, Math.hypot(c.veh.x - pv.x, c.veh.z - pv.z)); }
+    // yakalanma / kaçış ölçerleri
+    if (dmin < 9 && Math.abs(pv.vf) < 3) this.bust += dt; else this.bust = Math.max(0, this.bust - dt * 0.6);
+    if (dmin > 150) this.evade += dt; else this.evade = Math.max(0, this.evade - dt * 2.5);
+    // ışıklar ve siren
+    const ph = Math.floor(t * 6) % 2;
+    for (const c of this.cops) {
+      const L = c.car.lights.police;
+      if (L) { L.red.emissiveIntensity = ph ? 6 : 0.2; L.blue.emissiveIntensity = ph ? 0.2 : 6; }
+    }
+    this.audio.siren(dmin < 260 ? clamp(1 - dmin / 260, 0.05, 1) : 0);
+    this.dmin = dmin;
+    if (this.bust > 3) { this.result = 'busted'; this.audio.siren(0); }
+    else if (this.evade > 8) { this.result = 'escaped'; this.audio.siren(0); }
+    return this.result;
+  }
+  // fizik alt adımı
+  step(dt) {
+    for (const c of this.cops) { c.veh.step(dt, c.input); c.veh.collide(); }
+  }
+  syncVisuals(dt) {
+    for (const c of this.cops) {
+      const v = c.veh;
+      c.car.group.position.set(v.x, 0, v.z); c.car.group.rotation.y = v.h;
+      for (const w of c.car.wheels) { if (w.front) w.pivot.rotation.y = -v.steerA; w.spin.rotation.x += (v.vf / POLICE_DEF.wheelR) * dt * w.side; }
+    }
+  }
+}

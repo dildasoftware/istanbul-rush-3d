@@ -55,6 +55,7 @@ export class GameAudio {
   }
   stopAll() {
     if (!this.ctx) return;
+    this.siren(0);
     const t = this.ctx.currentTime;
     this.eGain.gain.setTargetAtTime(0, t, 0.1);
     for (const n of [this.tire, this.wind, this.rain]) n.g.gain.setTargetAtTime(0, t, 0.1);
@@ -121,6 +122,27 @@ export class GameAudio {
       const [a, b, g] = this.hornNodes; const t = this.ctx.currentTime;
       g.gain.setTargetAtTime(0, t, 0.02); a.stop(t + 0.1); b.stop(t + 0.1);
       this.hornNodes = null;
+    }
+  }
+  // Polis sireni: iki tonlu yükselip alçalan ses, mesafeye göre şiddet
+  siren(vol) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (vol > 0 && !this.sirenNodes) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 760;
+      const lfo = ctx.createOscillator(); lfo.type = 'triangle'; lfo.frequency.value = 0.55;
+      const lg = ctx.createGain(); lg.gain.value = 260; lfo.connect(lg); lg.connect(o.frequency);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.8;
+      const g = ctx.createGain(); g.gain.value = 0;
+      o.connect(f); f.connect(g); g.connect(this.master); o.start(); lfo.start();
+      this.sirenNodes = { o, lfo, g };
+    }
+    if (this.sirenNodes) {
+      this.sirenNodes.g.gain.setTargetAtTime(vol * 0.13, t, 0.1);
+      if (vol <= 0) {
+        const n = this.sirenNodes; this.sirenNodes = null;
+        n.g.gain.setTargetAtTime(0, t, 0.05); n.o.stop(t + 0.3); n.lfo.stop(t + 0.3);
+      }
     }
   }
   gull() { this.tone('triangle', 1700, 1100, 0.18, 0.05); this.tone('triangle', 1800, 1200, 0.2, 0.05, 0.25); }

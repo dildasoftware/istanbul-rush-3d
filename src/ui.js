@@ -6,10 +6,11 @@ const $ = (id) => document.getElementById(id);
 export { $ };
 
 export const MODES = [
-  { id: 'free', name: 'Serbest Sürüş', desc: 'Boğaz\'ın iki yakasını keşfet' },
+  { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 20 nazar boncuğu' },
   { id: 'race', name: 'Yarış: Boğaz Turu', desc: '3 rakip · 2 tur · iki köprü' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
+  { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece']];
 const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['snow', 'Kar']];
@@ -48,15 +49,18 @@ export function buildMenu(defs, settings, cb) {
   $('goBtn').onclick = () => cb.go();
 }
 
-export function showCar(def, paintIdx, onPaint) {
+export function showCar(def, paintIdx, onPaint, tune) {
   $('carTag').textContent = def.tag;
   $('carName').textContent = def.name;
   $('carDesc').textContent = def.desc;
-  const st = def.stats;
+  const st = def.stats, t = tune || { motor: 0, tire: 0, turbo: 0 };
   const bars = [
-    ['Hız', st.maxSpeed / 80], ['İvme', st.accel / 12], ['Yol tutuş', st.grip / 10], ['Drift', st.drift],
+    ['Hız', st.maxSpeed / 84, st.maxSpeed * (1 + 0.04 * t.motor) / 84],
+    ['İvme', st.accel / 14, st.accel * (1 + 0.08 * t.motor) / 14],
+    ['Yol tutuş', st.grip / 12, st.grip * (1 + 0.07 * t.tire) / 12],
+    ['Drift', st.drift, st.drift],
   ];
-  $('stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><small>${n}</small><div class="b"><i style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></i></div></div>`).join('');
+  $('stats').innerHTML = bars.map(([n, v, v2]) => `<div class="stat"><small>${n}</small><div class="b" style="display:flex"><i style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></i><i style="width:${Math.round(clamp(v2 - v, 0, 1) * 100)}%;background:#ffc531"></i></div></div>`).join('');
   const p = $('paints'); p.innerHTML = '';
   def.paints.forEach((hex, i) => {
     const b = document.createElement('button');
@@ -71,8 +75,11 @@ export function showRecords(rec) {
     <h4 style="margin:0;font-size:10px;letter-spacing:.24em;color:#a6abb8">REKORLAR</h4>
     <div class="row">Yarış en iyi <b>${fmtTime(rec.race)}</b></div>
     <div class="row">Zamana karşı <b>${fmtTime(rec.time)}</b></div>
-    <div class="row">Taksi kazancı <b>₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
-    <div class="row">Yolcu <b>${rec.rides || 0}</b></div>
+    <div class="row">Bakiye <b style="color:#ffc531">₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
+    <div class="row">Taksi yolcusu <b>${rec.rides || 0}</b></div>
+    <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/20</b></div>
+    <div class="row">Hız radarı <b>${Object.keys(rec.radar || {}).length}/6</b></div>
+    <div class="row">Polisten kaçış <b>${rec.escapes || 0}</b></div>
     <div class="keys" style="margin-top:6px">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / oklar sür · <kbd>Boşluk</kbd> el freni<br>
       <kbd>Shift</kbd> nitro · <kbd>C</kbd> kamera · <kbd>H</kbd> korna<br>
