@@ -1,0 +1,50 @@
+# İstanbul Rush 3D: Yol Haritası ve İlerleme Günlüğü
+
+Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur, sıradaki işi buradan alır, bitirdiğini işaretler ve günlüğe yazar.
+
+**Kurallar**
+- Her özellik bitince: `node tools/build.mjs`, headless test (`python3 tools/shot.py`), fizik testi (`node tools/phystest.mjs`), sonra commit ve push. Commit'ler Dilara Bilişik adına atılır.
+- Artifact güncelle: slug `1d00d93d-03c6-41ab-9edf-761c75a750ca` (publish_files, docs/index.html).
+- Performans bütçesi: orta kalitede yaklaşık 350 çizim çağrısı ve 1M üçgenin altında. Yeni nesneler instancing ya da birleştirilmiş geometri kullanır.
+- Kültürel hassasiyet: camiler ve dini unsurlar kırılabilir ya da çarpışma oyunu nesnesi değildir.
+- Ekonomi cömert kalır, P2W yok, reklam yok.
+
+## Faz 0: Kalite ve oyunlaştırma temeli
+- [ ] Hasar sistemi: çarpışmada hasar yüzdesi, yüksek hasarda kaputtan duman ve performans düşüşü. Benzinlik ya da garajda tamir. Ölüm yok, polis modunda %100 hasar = yakalanma.
+- [ ] Otomatik oyun testi (autopilot): yarış rotasını yapay zekâyla sürüp takılma noktalarını ve hataları bul.
+
+## Faz 1: Onaylanan 7 özellik
+- [ ] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
+- [ ] 2. Kokpit kamerası: gösterge paneli, dönen direksiyon, devir ve hız göstergesi, A direkleri.
+- [ ] 3. Rampalar ve tehlike işaretleri: dikey fizik (havada kalma), atlama mesafesi yıldızları ve ödül.
+- [ ] 4. Yakıt ve benzinlikler. Trafik ışıkları (trafik onlara uyar), kırmızı ışık cezası, polis aranma seviyesine bağlantı.
+- [ ] 5. Gerçek zamanlı gün döngüsü (seçenek) ve fotoğraf modu (serbest kamera, filtreler, kaydet).
+- [ ] 6. Kariyer: semt kulüpleri, boss yarışları, yeni araçların kilidi (Dolmuş, Rüzgar EV, Sultan V12).
+- [ ] 7. Skor tablosu: yerel tablo + Cloudflare Worker sunucu kodu (`server/`), dağıtım talimatı README'de.
+
+## Faz 2: Araştırmadan gelenler
+- [ ] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
+- [ ] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
+- [ ] Toplanabilirler 2.0: kırılabilir dükkân tabelaları, son parçalar için yakınlık ipucu.
+- [ ] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
+- [ ] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
+- [ ] Grafik: prosedürel LUT renk derecelendirme, boya pulu (flake), ıslak yol ışık şeritleri, lodos ve Boğaz sisi.
+- [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
+- [ ] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
+- [ ] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
+
+## Faz 3: Cila ve yayın
+- [ ] Performans taraması (masaüstü ve mobil profili).
+- [ ] Hata taraması ve uç durumlar (takılma, harita dışı, NaN koruması).
+- [ ] README, ekran görüntüleri, sürüm etiketi.
+
+## Sonraki büyük adımlar (Faz 4, ileride)
+- [ ] Gerçek eğimli arazi (yokuşlu sokaklar) ve Tarihi Yarımada haritası (Eminönü, Sultanahmet, Haliç, Galata Köprüsü).
+- [ ] T1 tramvay hattı, Galata Köprüsü'nde oltacılar, Eminönü meydanı.
+- [ ] Çevrimiçi skor tablosunun canlıya alınması (Cloudflare hesabı gerekir; kullanıcı yapacak).
+- [ ] Hasar görselleri (göçük ve kırık cam).
+- [ ] Müzik ve radyo (telifsiz, prosedürel).
+
+## İlerleme günlüğü
+- 2026-12-27: İlk sürüm. Harita, 5 araç, 4 mod, garaj, şehir dokusu, efektler, atölye, görevler, polis modu.
+- 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
