@@ -437,10 +437,10 @@ export async function startGame() {
       spot.position.set(0, 0.8, def.L / 2); spot.target.position.set(0, 0, def.L / 2 + 25);
       car.group.add(spot, spot.target);
       const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(def.Wd * 1.25, def.L * 1.15), new THREE.MeshBasicMaterial({ map: T.makeRadial('rgba(0,0,0,0.7)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
-      shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; car.group.add(shadowBlob);
+      shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; shadowBlob.material.transparent = true; car.group.add(shadowBlob);
       car.group.traverse((o) => { if (o.isMesh && o !== shadowBlob) o.castShadow = true; });
       scene.add(car.group);
-      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat, setNeon: addNeon(car, def) };
+      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat, shadowBlob, setNeon: addNeon(car, def) };
     }
     applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
@@ -450,6 +450,9 @@ export async function startGame() {
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
     G.taxi = null; G.countdown = 0; G.wreckT = 0;
+    Vehicle.groundAt = mode === 'free' ? acts.groundAt : null;
+    traffic.groundAt = Vehicle.groundAt;
+    veh.y = 0; veh.vy = 0; veh.air = false; veh.landed = null;
     veh.damage = 0; // garajdan çıkışta araç tamirli
     skid.clear();
     if (mode === 'race' || mode === 'time') {
@@ -745,9 +748,9 @@ export async function startGame() {
         const px = lerp(v.x, cx, t), pz = lerp(v.z, cz, t);
         if (M.sdfAt(px, pz) < 0.4 && Math.abs(px) < M.W && Math.abs(pz) < M.W) { k = Math.max(0.25, t - 0.2); break; }
       }
-      tmpV.set(lerp(v.x, cx, k), hgt + (1 - k) * 1.5, lerp(v.z, cz, k));
-      cam.pos.x = damp(cam.pos.x, tmpV.x, 12, dt); cam.pos.z = damp(cam.pos.z, tmpV.z, 12, dt); cam.pos.y = damp(cam.pos.y, tmpV.y, 6, dt);
-      cam.look.set(v.x + fx * 3, 1.1, v.z + fz * 3);
+      tmpV.set(lerp(v.x, cx, k), hgt + (1 - k) * 1.5 + v.y * 0.85, lerp(v.z, cz, k));
+      cam.pos.x = damp(cam.pos.x, tmpV.x, 12, dt); cam.pos.z = damp(cam.pos.z, tmpV.z, 12, dt); cam.pos.y = damp(cam.pos.y, tmpV.y, v.y > 0.3 ? 10 : 6, dt);
+      cam.look.set(v.x + fx * 3, 1.1 + v.y, v.z + fz * 3);
     } else if (cam.mode === 2) {
       // Kokpit
       cockpit.ensure(player.def);
@@ -783,11 +786,12 @@ export async function startGame() {
   // ---------- OYUNCU GÖRSELİ ----------
   function updatePlayerVisual(dt) {
     const v = player.veh, car = player.car;
-    car.group.position.set(v.x, 0, v.z); car.group.rotation.y = v.h;
+    car.group.position.set(v.x, v.y, v.z); car.group.rotation.y = v.h;
+    if (player.shadowBlob) { player.shadowBlob.position.y = 0.05 - v.y; player.shadowBlob.material.opacity = Math.max(0.25, 1 - v.y * 0.15); }
     const roll = clamp(v.accLat * 0.005 * (player.def.id === 'suv' ? 1.5 : 1), -0.085, 0.085);
     const pitch = clamp(-v.accLong * 0.0045, -0.05, 0.05);
     car.visual.rotation.z = damp(car.visual.rotation.z, -roll, 8, dt);
-    car.visual.rotation.x = damp(car.visual.rotation.x, pitch, 8, dt);
+    car.visual.rotation.x = damp(car.visual.rotation.x, pitch - v.slope, v.air ? 4 : 12, dt);
     car.visual.position.y = Math.abs(car.visual.rotation.z) * 0.3;
     for (const w of car.wheels) {
       if (w.front) w.pivot.rotation.y = -v.steerA;
@@ -983,10 +987,16 @@ export async function startGame() {
       }
       if (steps === 30) acc = 0;
       if (!wasNitro && player.veh.nitroOn) audio.nitroStart();
+      if (player.veh.landed) {
+        const L0 = player.veh.landed; player.veh.landed = null;
+        if (L0.v > 5) { cam.shake = Math.min(1, cam.shake + L0.v / 14); audio.impact(L0.v * 1.4); }
+        if (L0.v > 8.5) addDamage((L0.v - 8.5) * 0.03);
+        if (G.mode === 'free' && L0.t > 0.35) { const m = acts.onLand(L0, player.veh.takeoffX, player.veh.takeoffZ); if (m) { records.money += m; save(); } }
+      }
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
-        if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8) continue;
+        if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8 || player.veh.y > 1.3) continue;
         player.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; c.speed *= 0.6; });
         for (const r of racers) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
       }

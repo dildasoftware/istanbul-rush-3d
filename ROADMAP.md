@@ -23,7 +23,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 ## Faz 1: Onaylanan 7 özellik
 - [x] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
 - [x] 2. Kokpit kamerası: gösterge paneli, dönen direksiyon, devir ve hız göstergesi, A direkleri.
-- [ ] 3. Rampalar ve tehlike işaretleri: dikey fizik (havada kalma), atlama mesafesi yıldızları ve ödül.
+- [x] 3. Rampalar ve tehlike işaretleri: dikey fizik (havada kalma), atlama mesafesi yıldızları ve ödül.
 - [ ] 4. Yakıt ve benzinlikler. Trafik ışıkları (trafik onlara uyar), kırmızı ışık cezası, polis aranma seviyesine bağlantı.
 - [ ] 5. Gerçek zamanlı gün döngüsü (seçenek) ve fotoğraf modu (serbest kamera, filtreler, kaydet).
 - [ ] 6. Kariyer: semt kulüpleri, boss yarışları, yeni araçların kilidi (Dolmuş, Rüzgar EV, Sultan V12).
@@ -57,4 +57,5 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
 - 2026-12-28 01:45: Faz 0 bitti. `tools/autopilot.mjs` yazıldı; rakip yapay zekâsının yol üstünde ±6 m salındığı ve tabela direklerine çarptığı bulundu. Yarış pisti çakışmayan bir döngüye çevrildi, yapay zekâ fren mesafesine göre hız seçen geometrik takibe geçti, tabela direkleri banket dışına alındı. Sonuç: 5 aracın hepsi 2 turu hiç çarpmadan bitiriyor. Hasar sistemi eklendi: duvara 160 km/s çarpma yaklaşık %47; %100'de "ARAÇ PERT", çekici, ₺120 tamir. Polis modunda pert = yakalanma, yarışta en fazla %90.
 - 2026-12-28 02:20: Hayalet araba (zamana karşı, 10 Hz kayıt, kontrol noktalarında ±sn farkı) ve kokpit kamerası (araca göre ölçülen panel, dönen direksiyon, canlı göstergeler, radyo ekranı, dikiz aynası) eklendi. Kokpit ayrı sahnede, derinlik temizlenerek dünyanın üstüne çiziliyor. Dilara'nın isteğiyle "İstanbul hissi" maddeleri öne alındı.
-- 2026-12-28 03:10: İstanbul hissi paketi eklendi: rıhtımda 61 bank, 86 balıkçı, 21 simit arabası, 3 çay bahçesi (masa, tabure, ince belli bardak, ip ışıklar, çay ocağı), 52 kedi, balık ekmek teknesi; 12 yalı; trafikte İETT otobüsleri ve dolmuşlar; binalarda Türkçe dükkân tabelaları; "Sis" hava durumu ve vapur düdüğü. Artifact sürümü: 1798410681-3db7'den sonra güncellenecek.
+- 2026-12-28 03:10: İstanbul hissi paketi eklendi: rıhtımda 61 bank, 86 balıkçı, 21 simit arabası, 3 çay bahçesi (masa, tabure, ince belli bardak, ip ışıklar, çay ocağı), 52 kedi, balık ekmek teknesi; 12 yalı; trafikte İETT otobüsleri ve dolmuşlar; binalarda Türkçe dükkân tabelaları; "Sis" hava durumu ve vapur düdüğü. Artifact sürümü 1798411690-0ebc.
+- 2026-12-28 02:10: 7 rampa eklendi (serbest sürüş): dikey fizik (havada kalma, iniş darbesi, sert inişte hasar), uçuş mesafesine göre 20/40/60 m yıldızları ve ₺80/yıldız, sarı-siyah tehlike şeritli rampa, 30 m önce "RAMPA" uyarı levhası, haritada sarı işaret. Test: 108 km/s ile yaklaşık 4 m yükseklik.

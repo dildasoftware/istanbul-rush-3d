@@ -6,6 +6,7 @@ import { sdfAt, sdfGrad } from './map.js';
 const GEARS = [0, 0.16, 0.3, 0.45, 0.6, 0.78, 1.02];
 
 export class Vehicle {
+  static groundAt = null; // (x, z) → zemin yüksekliği (rampalar); null = düz
   constructor(def) {
     this.def = def;
     this.s = def.stats;
@@ -24,12 +25,14 @@ export class Vehicle {
     this.nitroOn = false; this.reversing = false; this.braking = false;
     this.wheelSpin = 0; this.rearSpin = 0; this.gripMul = 1;
     this.airShift = 0;
+    this.y = 0; this.vy = 0; this.air = false; this.climb = 0; this.slope = 0; this.landV = 0; this.airT = 0;
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get kmh() { return Math.abs(this.vf) * 3.6; }
 
   step(dt, inp) {
     const s = this.s;
+    if (this.air) { this.airStep(dt, inp); return; }
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     const rx = -fz, rz = fx;
     let vf = this.vx * fx + this.vz * fz;
@@ -98,6 +101,18 @@ export class Vehicle {
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     this.vf = vf; this.vs = vs;
+    // Zemin yüksekliği (rampalar): rampa bitince tırmanma hızı kalkış hızı olur
+    {
+      const gh = Vehicle.groundAt ? Vehicle.groundAt(this.x, this.z) : 0;
+      if (gh < this.y - 0.06 && this.climb > 1.2) {
+        this.air = true; this.vy = this.climb * 0.8; this.airT = 0; this.takeoffX = this.x; this.takeoffZ = this.z;
+      } else {
+        const rate = (gh - this.y) / dt;
+        this.climb = gh > 0.02 ? rate : 0;
+        this.slope = gh > 0.02 ? Math.atan2(rate, Math.max(1, Math.abs(vf))) : 0;
+        this.y = gh;
+      }
+    }
 
     // Nitro
     const nk = s.nitroK || 1;
@@ -132,6 +147,30 @@ export class Vehicle {
     }
     if (burnout) rpmT = 6800;
     this.rpm = damp(this.rpm, rpmT, 12, dt);
+  }
+
+  // Havada: çekiş yok, yerçekimi, hafif hava direnci; inişte darbe hızı landV
+  airStep(dt, inp) {
+    this.vy -= 9.81 * dt;
+    this.y += this.vy * dt;
+    this.airT += dt;
+    const k = Math.exp(-0.05 * dt);
+    this.vx *= k; this.vz *= k;
+    this.yaw *= Math.exp(-2 * dt);
+    this.h += this.yaw * dt;
+    this.x += this.vx * dt; this.z += this.vz * dt;
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    this.vf = this.vx * fx + this.vz * fz; this.vs = this.vx * -fz + this.vz * fx;
+    this.slope = Math.atan2(this.vy, Math.max(1, Math.abs(this.vf))) * 0.6;
+    this.steerA = damp(this.steerA, (inp.steer || 0) * 0.2, 6, dt);
+    this.rpm = damp(this.rpm, 1500 + (inp.throttle || 0) * 6000, 8, dt);
+    this.skid = 0; this.drift = damp(this.drift, 0, 3, dt);
+    this.nitroOn = false;
+    const gh = Vehicle.groundAt ? Vehicle.groundAt(this.x, this.z) : 0;
+    if (this.y <= gh) {
+      this.landV = -this.vy; this.y = gh; this.vy = 0; this.air = false; this.climb = 0;
+      this.landed = { dist: Math.hypot(this.x - this.takeoffX, this.z - this.takeoffZ), t: this.airT, v: this.landV };
+    }
   }
 
   // Çevre ile çarpışma (SDF): 3 daire

@@ -126,10 +126,112 @@ export function createActivities(scene, records, save, ui, audio) {
     A.nazars.push({ i, x, z, g, got });
   });
 
+  // ---------------- RAMPALAR + TEHLİKE İŞARETLERİ ----------------
+  if (!records.jump) records.jump = {};
+  A.ramps = [];
+  {
+    const hz = (g, x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#f2c200'; g.fillRect(x, y, w, h); g.fillStyle = '#111'; for (let k = -h; k < w + h; k += 36) { g.beginPath(); g.moveTo(x + k, y + h); g.lineTo(x + k + 18, y + h); g.lineTo(x + k + 18 + h, y); g.lineTo(x + k + h, y); g.closePath(); g.fill(); } g.restore(); };
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+    const g = c.getContext('2d');
+    // üst yüzey (v 0.5..1 = tuvalin üst yarısı): koyu çelik + kenar şeritleri + oklar
+    g.fillStyle = '#3a3d42'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 1); }
+    for (let y = 8; y < 256; y += 16) for (let x = 8; x < 256; x += 16) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x, y, 6, 2); }
+    hz(g, 0, 0, 28, 256); hz(g, 228, 0, 28, 256);
+    g.fillStyle = '#f4f4f0';
+    for (const yy of [60, 140, 220]) { g.beginPath(); g.moveTo(128, yy - 34); g.lineTo(158, yy); g.lineTo(140, yy); g.lineTo(140, yy + 18); g.lineTo(116, yy + 18); g.lineTo(116, yy); g.lineTo(98, yy); g.closePath(); g.fill(); }
+    // yan yüzler (alt yarı): sarı-siyah şerit
+    hz(g, 0, 256, 256, 256);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const rampMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
+    // uyarı levhası
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 320;
+    const sg = sc.getContext('2d');
+    sg.fillStyle = '#c8102e'; sg.beginPath(); sg.moveTo(128, 8); sg.lineTo(250, 220); sg.lineTo(6, 220); sg.closePath(); sg.fill();
+    sg.fillStyle = '#fff'; sg.beginPath(); sg.moveTo(128, 40); sg.lineTo(222, 204); sg.lineTo(34, 204); sg.closePath(); sg.fill();
+    sg.fillStyle = '#111'; sg.beginPath(); sg.moveTo(70, 190); sg.lineTo(170, 190); sg.lineTo(170, 150); sg.closePath(); sg.fill();
+    sg.lineWidth = 7; sg.strokeStyle = '#111'; sg.beginPath(); sg.arc(150, 160, 48, Math.PI * 1.08, Math.PI * 1.55); sg.stroke();
+    sg.fillStyle = '#111'; sg.fillRect(112, 104, 34, 14); sg.beginPath(); sg.arc(118, 120, 6, 0, 7); sg.arc(140, 120, 6, 0, 7); sg.fill();
+    sg.fillStyle = '#f2c200'; sg.fillRect(20, 240, 216, 70); sg.strokeStyle = '#111'; sg.lineWidth = 6; sg.strokeRect(23, 243, 210, 64);
+    sg.fillStyle = '#111'; sg.font = '900 40px Arial'; sg.textAlign = 'center'; sg.fillText('RAMPA', 128, 290);
+    const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+    const signMat = new THREE.MeshStandardMaterial({ map: stex, roughness: 0.5, side: THREE.DoubleSide, alphaTest: 0.5, transparent: false });
+    const rampGeo = (L, W, H) => {
+      const pos = [], uv = [], N = 10, prof = (t) => H * Math.pow(t, 1.35);
+      const push = (p, u) => { pos.push(...p); uv.push(...u); };
+      for (let i = 0; i < N; i++) {
+        const t0 = i / N, t1 = (i + 1) / N, z0 = t0 * L, z1 = t1 * L, y0 = prof(t0), y1 = prof(t1);
+        const v0 = 0.5 + t0 * 0.5, v1 = 0.5 + t1 * 0.5;
+        // üst
+        push([-W / 2, y0, z0], [0, v0]); push([W / 2, y0, z0], [1, v0]); push([W / 2, y1, z1], [1, v1]);
+        push([-W / 2, y0, z0], [0, v0]); push([W / 2, y1, z1], [1, v1]); push([-W / 2, y1, z1], [0, v1]);
+        // yanlar
+        for (const sx of [-1, 1]) {
+          const x = sx * W / 2, a = [x, 0, z0], b = [x, 0, z1], cc = [x, y1, z1], d = [x, y0, z0];
+          const ua = [t0, 0], ub = [t1, 0], uc = [t1, y1 / H * 0.5], ud = [t0, y0 / H * 0.5];
+          if (sx > 0) { push(a, ua); push(b, ub); push(cc, uc); push(a, ua); push(cc, uc); push(d, ud); }
+          else { push(a, ua); push(cc, uc); push(b, ub); push(a, ua); push(d, ud); push(cc, uc); }
+        }
+      }
+      // arka duvar
+      const y = prof(1);
+      push([-W / 2, 0, L], [0, 0]); push([-W / 2, y, L], [0, 0.5]); push([W / 2, y, L], [1, 0.5]);
+      push([-W / 2, 0, L], [0, 0]); push([W / 2, y, L], [1, 0.5]); push([W / 2, 0, L], [1, 0]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const signGeo = new THREE.PlaneGeometry(1.3, 1.62);
+    for (const r of M.ramps) {
+      const grp = new THREE.Group();
+      const m = new THREE.Mesh(rampGeo(r.len, r.w, r.h), rampMat); m.castShadow = true; m.receiveShadow = true;
+      grp.add(m);
+      // destek ayakları
+      for (const sx of [-1, 1]) for (const zz of [r.len * 0.55, r.len * 0.95]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1, 0.12), poleMat); leg.scale.y = r.h * Math.pow(zz / r.len, 1.35); leg.position.set(sx * (r.w / 2 - 0.2), leg.scale.y / 2, zz); grp.add(leg); }
+      grp.position.set(r.x, 0, r.z); grp.rotation.y = r.ang;
+      scene.add(grp);
+      // 30 m önce uyarı levhası (sağ kaldırımda)
+      const sgp = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), poleMat); pole.position.y = 1.3; sgp.add(pole);
+      const plate = new THREE.Mesh(signGeo, signMat); plate.position.set(0, 2.5, 0.05); sgp.add(plate);
+      const rx = -r.dz, rz = r.dx, side = (r.rw || 10) / 4 + 1.8;
+      sgp.position.set(r.x - r.dx * 30 - rx * side, 0, r.z - r.dz * 30 - rz * side);
+      sgp.rotation.y = r.ang + Math.PI;
+      scene.add(sgp);
+      A.ramps.push({ ...r, group: grp, sign: sgp });
+    }
+  }
+  A.groundAt = (x, z) => {
+    for (const r of A.ramps) {
+      const ox = x - r.x, oz = z - r.z;
+      if (Math.abs(ox) > 10 || Math.abs(oz) > 10) continue;
+      const lz = ox * r.dx + oz * r.dz, lx = ox * -r.dz + oz * r.dx;
+      if (lz >= 0 && lz <= r.len && Math.abs(lx) <= r.w / 2) return r.h * Math.pow(lz / r.len, 1.35);
+    }
+    return 0;
+  };
+  // İniş: uçuş mesafesine göre yıldız ve ödül
+  A.onLand = (land, x0, z0) => {
+    let best = null, bd = 18;
+    for (const r of A.ramps) { const d = Math.hypot(r.x + r.dx * r.len - x0, r.z + r.dz * r.len - z0); if (d < bd) { bd = d; best = r; } }
+    const dist = Math.round(land.dist);
+    if (!best) { if (land.t > 0.7) ui.toast(`Uçuş ${dist} m · ${land.t.toFixed(1)} sn`, 1400); return 0; }
+    const prev = records.jump[best.id] || 0;
+    const st = (d) => (d >= 60 ? 3 : d >= 40 ? 2 : d >= 20 ? 1 : 0);
+    const stars = st(dist), reward = Math.max(0, stars - st(prev)) * 80;
+    if (dist > prev) records.jump[best.id] = dist;
+    ui.flash(`UÇUŞ ${dist} m`, `${best.road} rampası ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${land.t.toFixed(1)} sn${dist > prev ? ' · REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2200);
+    audio.chime(); save();
+    return reward;
+  };
+
   A.setVisible = (v) => {
     for (const r of A.radars) { r.group.visible = v; r.line.visible = v; }
     for (const n of A.nazars) n.g.visible = v && !n.got;
     for (const z of A.zones) z.gates.forEach((g) => (g.visible = v));
+    for (const r of A.ramps) { r.group.visible = v; r.sign.visible = v; }
   };
 
   // ---------------- GÜNCELLEME (serbest sürüş) ----------------
@@ -196,6 +298,7 @@ export function createActivities(scene, records, save, ui, audio) {
     const m = [];
     for (const r of A.radars) m.push({ x: r.x, z: r.z, color: '#ff8a00', r: 2.6 });
     for (const z of A.zones) m.push({ x: z.x, z: z.z, color: '#c04bff', r: 3 });
+    for (const r of A.ramps) m.push({ x: r.x, z: r.z, color: '#facc15', r: 2.8 });
     for (const n of A.nazars) if (!n.got && Math.hypot(n.x - veh.x, n.z - veh.z) < 160) m.push({ x: n.x, z: n.z, color: '#58b7ff', r: 2.2 });
     return m;
   };

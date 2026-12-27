@@ -716,6 +716,7 @@ export function buildMap(progress = () => {}) {
   placeSahilLife(mulberry32(1923));
   buildSDF();
   buildPaths();
+  placeRamps(mulberry32(777));
   buildDestinations();
   progress(0.4);
 }
@@ -814,6 +815,34 @@ function placeSahilLife(rnd) {
   }
   // Balık ekmek teknesi (Karaköy iskelesi yanı)
   { const fr = shoreFrame(-1, 247, -3.6); props.push({ type: 'balikEkmek', x: fr.x, z: fr.z, ang: Math.atan2(fr.tx, fr.tz), seed: rnd() }); }
+}
+
+// ---------------- RAMPALAR (serbest sürüş) ----------------
+// Düz sokaklarda, kavşaktan uzak, önünde 80 m boş yol olan noktalar. Trafik döngülerinden uzak.
+export const ramps = [];
+function placeRamps(rnd) {
+  const cand = roads.filter((r) => (r.kind === 'street' || r.kind === 'avenue') && r.pts.length === 2 && r.len > 160);
+  const trafficPts = [];
+  for (const tl of paths.traffic) for (let s = 0; s < tl.path.len; s += 6) { const p = samplePath(tl.path, s); trafficPts.push(p.x, p.z); }
+  const nearTraffic = (x, z) => { for (let i = 0; i < trafficPts.length; i += 2) if (Math.abs(trafficPts[i] - x) < 14 && Math.abs(trafficPts[i + 1] - z) < 14) return true; return false; };
+  const coverAt = (x, z) => { const ix = toCell(x), iz = toCell(z); return inGrid(ix, iz) ? grid.cover[iz * N + ix] : 9; };
+  for (let tries = 0; tries < 1500 && ramps.length < 7; tries++) {
+    const r = cand[Math.floor(rnd() * cand.length)];
+    const dir = rnd() < 0.5 ? 1 : -1;
+    const s = 50 + rnd() * (r.len - 160);
+    const p = pointAt(r, dir > 0 ? s : r.len - s);
+    const dx = p.dx * dir, dz = p.dz * dir;
+    let ok = true;
+    for (let d = -22; d <= 62 && ok; d += 2) {
+      const x = p.x + dx * d, z = p.z + dz * d;
+      if (Math.abs(x) > 500 || Math.abs(z) > 500 || (Math.abs(d) < 12 && coverAt(x, z) >= 2) || sdfAt(x, z) < r.w / 2 - 0.5 || isWaterXZ(x, z) || nearTraffic(x, z)) ok = false;
+    }
+    if (!ok || ramps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 110)) continue;
+    // sağ şeride kaydır
+    const off = r.w / 4;
+    const x = p.x + (-dz) * off * -1, z = p.z + dx * off * -1;
+    ramps.push({ id: 'j' + ramps.length, x, z, dx, dz, ang: Math.atan2(dx, dz), len: 8, w: 4.6, h: 1.45, road: r.name, rw: r.w });
+  }
 }
 
 // Oyuncu başlangıç noktaları

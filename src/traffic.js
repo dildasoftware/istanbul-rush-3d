@@ -79,7 +79,8 @@ export class Traffic {
         c.x = nx; c.z = nz;
         c.h = Math.atan2(p2.x - p.x, p2.z - p.z);
         const g = c.mesh.group;
-        g.position.set(c.x, 0, c.z); g.rotation.y = c.h;
+        const gy = this.groundAt ? this.groundAt(c.x, c.z) : 0;
+        g.position.set(c.x, gy, c.z); g.rotation.y = c.h;
         for (const w of c.mesh.wheels) {
           w.spin.rotation.x += (c.speed / c.mesh.dims.R) * dt * (w.side > 0 ? 1 : -1);
         }
