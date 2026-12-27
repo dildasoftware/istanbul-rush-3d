@@ -68,6 +68,7 @@ export class Traffic {
           const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
           if (along > 0 && along < 20 + c.len / 2 && side < 2.8 + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
         }
+        if (this.stopAhead) { const d = this.stopAhead(c.x, c.z, fx, fz); if (d != null) target = Math.min(target, Math.max(0, (d - 1) * 0.9)); }
         const a = target > c.speed ? 3 : 9;
         c.speed = Math.max(0, c.speed + clamp(target - c.speed, -a * dt, a * dt));
         c.s = (c.s + c.speed * dt) % L;

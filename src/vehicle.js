@@ -40,7 +40,7 @@ export class Vehicle {
     const thr = clamp(inp.throttle, 0, 1), brk = clamp(inp.brake, 0, 1);
     this.nitroOn = !!inp.nitro && this.nitro > 0.02 && thr > 0.1 && vf > -1;
     // Hasar: %30'dan sonra motor gücü ve son hız düşer (en fazla %45)
-    const dm = 1 - 0.45 * clamp((this.damage - 0.3) / 0.7, 0, 1);
+    const dm = (1 - 0.45 * clamp((this.damage - 0.3) / 0.7, 0, 1)) * (this.limp ? 0.4 : 1);
     const vmax = s.maxSpeed * (this.nitroOn ? 1.18 : 1) * (0.55 + 0.45 * dm);
     let acc = 0;
     this.braking = false; this.reversing = false;

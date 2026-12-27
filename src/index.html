@@ -87,6 +87,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .ibtn{width:44px;height:44px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:18px;display:grid;place-items:center}
 #delta{position:absolute;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);padding:6px 14px;border-radius:10px;font-weight:900;font-style:italic;font-size:22px;background:rgba(0,0,0,.45);border:1px solid var(--line)}
 #delta.good{color:#4ade80}#delta.bad{color:#f87171}
+#fuel{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:12px;font-weight:800}
+#fuel i{display:block;width:54px;height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+#fuel b{display:block;height:100%;width:100%;background:#22c55e;transition:width .4s}
+#fuel.low b{background:#ef4444}#fuel.low{animation:dmgp 1s infinite}
+#camflash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40}
+#camflash.on{animation:camf .5s ease-out}
+@keyframes camf{0%{opacity:.85}100%{opacity:0}}
 #dmg{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:12px;font-weight:800}
 #dmg i{display:block;width:54px;height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
 #dmg b{display:block;height:100%;width:0;background:#fbbf24;transition:width .25s}
@@ -189,11 +196,12 @@ body.touch #speedo{right:auto;left:calc(28px + env(safe-area-inset-left));bottom
 </div>
 
 <div id="hud" class="hidden">
-  <div class="tl"><button class="ibtn" id="pauseBtn">❚❚</button><button class="ibtn" id="camBtn">🎥</button><button class="ibtn hidden" id="fsBtn">⛶</button><div id="zone"><small>KONUM</small><span id="zoneName">—</span></div><div id="money"><span id="moneyVal">₺0</span></div><div id="dmg" class="hidden" title="Araç hasarı"><span id="dmgIco">🔧</span><i><b id="dmgBar"></b></i><span id="dmgVal">0%</span></div></div>
+  <div class="tl"><button class="ibtn" id="pauseBtn">❚❚</button><button class="ibtn" id="camBtn">🎥</button><button class="ibtn hidden" id="fsBtn">⛶</button><div id="zone"><small>KONUM</small><span id="zoneName">—</span></div><div id="money"><span id="moneyVal">₺0</span></div><div id="fuel" class="hidden" title="Yakıt"><span>⛽</span><i><b id="fuelBar"></b></i></div><div id="dmg" class="hidden" title="Araç hasarı"><span id="dmgIco">🔧</span><i><b id="dmgBar"></b></i><span id="dmgVal">0%</span></div></div>
   <div id="modebox" class="panel"><div class="small" id="mbTop"></div><div class="big" id="mbBig"></div><div class="small" id="mbBot"></div></div>
   <div id="board" class="panel hidden"></div>
   <canvas id="minimap" width="380" height="380"></canvas>
   <div id="delta" class="hidden"></div>
+  <div id="camflash"></div>
   <canvas id="speedo" width="460" height="460"></canvas>
   <div id="center"><div id="msg"></div><div id="sub"></div></div>
   <div id="toast"></div>

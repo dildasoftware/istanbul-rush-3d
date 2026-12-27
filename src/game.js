@@ -46,6 +46,7 @@ import { Input } from './input.js';
 import * as UI from './ui.js';
 import { GhostSystem } from './ghost.js';
 import { createCockpit } from './cockpit.js';
+import { createCityLife } from './citylife.js';
 import * as T from './textures.js';
 import { store, clamp, damp, dampAngle, lerp, isTouchDevice, wrapAngle } from './util.js';
 
@@ -140,6 +141,8 @@ export async function startGame() {
   setLoad(0.55, 'Trafik İstanbul usulü ayarlanıyor…');
   await nextFrame();
   const traffic = new Traffic(scene, settings.quality);
+  const city = createCityLife(scene, world, settings.quality);
+  traffic.stopAhead = city.stopAhead;
   setLoad(0.7, 'Garaj ışıkları yakılıyor…');
   await nextFrame();
 
@@ -453,6 +456,8 @@ export async function startGame() {
     Vehicle.groundAt = mode === 'free' ? acts.groundAt : null;
     traffic.groundAt = Vehicle.groundAt;
     veh.y = 0; veh.vy = 0; veh.air = false; veh.landed = null;
+    veh.fuel = 1; veh.limp = false; G.fuelWarned = false; G.stationT = 0; G.sigPrev = new Map();
+    $('fuel').classList.toggle('hidden', !(mode === 'free' || mode === 'taxi'));
     veh.damage = 0; // garajdan çıkışta araç tamirli
     skid.clear();
     if (mode === 'race' || mode === 'time') {
@@ -493,6 +498,55 @@ export async function startGame() {
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
     else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
     G.hintT = 0; G.hinted = false;
+  }
+
+  // ---------- ŞEHİR KURALLARI: yakıt, benzin istasyonu, kırmızı ışık (EDS) ----------
+  function cityRules(dt, inp) {
+    const v = player.veh;
+    if (G.finished || G.countdown > 0) return;
+    const open = G.mode === 'free' || G.mode === 'taxi';
+    if (open) {
+      v.fuel = Math.max(0, v.fuel - dt * (0.0011 + 0.0022 * (inp.throttle || 0) * Math.min(1, v.speed / 30)));
+      if (v.fuel < 0.2 && !G.fuelWarned) { G.fuelWarned = true; UI.toast('Yakıt azaldı · haritadaki yeşil ⛽ istasyona git', 3000); audio.fail(); }
+      if (v.fuel <= 0 && !v.limp) { v.limp = true; UI.flash('YAKIT BİTTİ', 'Araç zor ilerliyor · en yakın istasyona git', 2600); }
+      // istasyonda dur: yakıt + tamir
+      const st = city.stationAt(v.x, v.z);
+      if (st && v.speed < 1.5 && (v.fuel < 0.97 || v.damage > 0.02)) {
+        G.stationT += dt;
+        if (G.stationT > 1.1) {
+          G.stationT = 0;
+          let fuelCost = Math.round((1 - v.fuel) * 120), msg = [];
+          if (records.money >= fuelCost) { records.money -= fuelCost; v.fuel = 1; if (fuelCost) msg.push(`⛽ Depo doldu -₺${fuelCost}`); }
+          else if (records.money > 0) { v.fuel = Math.min(1, v.fuel + records.money / 120); msg.push(`⛽ ₺${records.money} kadar yakıt`); records.money = 0; }
+          else if (v.fuel < 0.25) { v.fuel = 0.25; msg.push('⛽ İstasyon görevlisi çeyrek depo ikram etti'); }
+          const rep = Math.round(v.damage * 300);
+          if (v.damage > 0.02) { if (records.money >= rep) { records.money -= rep; v.damage = 0; msg.push(`🔧 Tamir -₺${rep}`); } else msg.push(`🔧 Tamir için ₺${rep} gerek`); }
+          v.limp = v.fuel <= 0; G.fuelWarned = v.fuel < 0.2;
+          save(); audio.cash();
+          UI.flash(st.name, msg.join(' · '), 2600);
+        }
+      } else G.stationT = 0;
+      const fb = $('fuelBar'); if (fb) { fb.style.width = Math.round(v.fuel * 100) + '%'; $('fuel').classList.toggle('low', v.fuel < 0.2); }
+    }
+    // Kırmızı ışık ihlali: dur çizgisini kırmızıda geçen araç
+    if (G.mode === 'race' || G.mode === 'time') return;
+    const fx = Math.sin(v.h), fz = Math.cos(v.h);
+    const axis = Math.abs(fx) > Math.abs(fz) ? 'H' : 'V';
+    for (const sg of M.signals) {
+      const dx = sg.x - v.x, dz = sg.z - v.z;
+      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) { G.sigPrev.delete(sg); continue; }
+      const along = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
+      const stopD = (axis === 'H' ? sg.vw : sg.hw) + 2.6;
+      const prev = G.sigPrev.get(sg);
+      G.sigPrev.set(sg, along);
+      if (prev == null || !(prev > stopD && along <= stopD) || lat > (axis === 'H' ? sg.hw : sg.vw) + 2 || v.speed < 6) continue;
+      if (city.state(sg, axis) !== 'r') continue;
+      const el = $('camflash'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      audio.tone && audio.tone('square', 1800, 1800, 0.08, 0.06);
+      if (G.mode === 'police') { police.heat = Math.min(4, (police.heat || 1) + 1); UI.toast('📸 Kırmızıda geçtin! Aranma seviyesi arttı', 2200); }
+      else { const fine = Math.min(records.money, 50); records.money -= fine; save(); UI.toast(`📸 EDS: Kırmızı ışık ihlali${fine ? ` · -₺${fine}` : ''}`, 2400); }
+      records.redLights = (records.redLights || 0) + 1;
+    }
   }
 
   // ---------- HASAR ----------
@@ -877,6 +931,7 @@ export async function startGame() {
     if (G.target && (G.mode === 'race' || G.mode === 'time')) markers.push({ x: G.target.x, z: G.target.z, color: '#22d3ee', r: 4, ring: true, edge: true });
     if (G.taxi) { const t = G.taxi.phase === 'pick' ? G.taxi.pick : G.taxi.dst; markers.push({ x: t.x, z: t.z, color: G.taxi.phase === 'pick' ? '#ffc531' : '#22c55e', r: 4.5, ring: true, edge: true }); }
     if (G.mode === 'free') markers.push(...acts.markers(v));
+    if (G.mode === 'free' || G.mode === 'taxi') markers.push(...city.markers());
     for (const c of police.cops) markers.push({ x: c.veh.x, z: c.veh.z, color: Math.floor(G.t * 6) % 2 ? '#ff2b38' : '#2b6bff', r: 4, edge: true });
     $('moneyVal').textContent = '₺' + records.money.toLocaleString('tr-TR');
     updateDamageHUD();
@@ -994,6 +1049,8 @@ export async function startGame() {
         if (G.mode === 'free' && L0.t > 0.35) { const m = acts.onLand(L0, player.veh.takeoffX, player.veh.takeoffZ); if (m) { records.money += m; save(); } }
       }
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
+      city.update(dt);
+      cityRules(dt, inp);
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
         if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8 || player.veh.y > 1.3) continue;
@@ -1131,5 +1188,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, get traffic() { return traffic; }, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, get traffic() { return traffic; }, city, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }

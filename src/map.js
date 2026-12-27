@@ -710,6 +710,7 @@ export function buildMap(progress = () => {}) {
   progress(0.15);
   placeLandmarks();
   placeSigns();
+  placeStations();
   placeBuildings(rnd);
   progress(0.3);
   placeStreetside(rnd);
@@ -717,6 +718,7 @@ export function buildMap(progress = () => {}) {
   buildSDF();
   buildPaths();
   placeRamps(mulberry32(777));
+  placeSignals(mulberry32(1071));
   buildDestinations();
   progress(0.4);
 }
@@ -843,6 +845,77 @@ function placeRamps(rnd) {
     const x = p.x + (-dz) * off * -1, z = p.z + dx * off * -1;
     ramps.push({ id: 'j' + ramps.length, x, z, dx, dz, ang: Math.atan2(dx, dz), len: 8, w: 4.6, h: 1.45, road: r.name, rw: r.w });
   }
+}
+
+// ---------------- BENZİN İSTASYONLARI ----------------
+// Bloğun köşesinde, yatay bir sokağın kuzeyinde: ön avlu sürülebilir, market ve pompalar katı.
+export const stations = [];
+function placeStations() {
+  const cands = [[-400, -125], [-240, 215], [280, -210], [360, 300], [-320, 390], [300, 45]];
+  for (const [x, z0] of cands) {
+    if (stations.length >= 4) break;
+    const cx = x, cz = z0 + 5.6 + 8.4;
+    if (!areaClear(cx, cz, 12, 8.2, 0, 0.5)) continue;
+    reserveFree(cx, cz, 12.5, 8.6);
+    reserve(cx, cz + 5.2, 6.5, 2.8); // market binası (arka)
+    for (const px of [-4.5, 4.5]) reserve(cx + px, cz - 1.2, 1.6, 0.55); // pompa adaları
+    for (const [ax, az] of [[-8.5, -4.2], [8.5, -4.2], [-8.5, 1.8], [8.5, 1.8]]) reserve(cx + ax, cz + az, 0.3, 0.3); // tente direkleri
+    stations.push({ x: cx, z: cz, name: ['Boğaz Petrol', 'Galata Akaryakıt', 'Anadolu Enerji', 'Marmara Petrol'][stations.length] });
+  }
+}
+
+// ---------------- TRAFİK IŞIKLARI ----------------
+// Yatay ve dikey düz yolların kesişimleri ile ara sokakların sahil yoluna bağlandığı T kavşaklar.
+export const signals = [];
+function placeSignals(rnd) {
+  const hor = roads.filter((r) => r.pts.length === 2 && r.pts[0][1] === r.pts[1][1] && r.kind !== 'bridge');
+  const ver = roads.filter((r) => r.pts.length === 2 && r.pts[0][0] === r.pts[1][0]);
+  const trafficPts = [];
+  for (const tl of paths.traffic) for (let s = 0; s < tl.path.len; s += 5) { const p = samplePath(tl.path, s); trafficPts.push([p.x, p.z]); }
+  const busy = (x, z) => trafficPts.some((q) => Math.abs(q[0] - x) < 7 && Math.abs(q[1] - z) < 7);
+  const cand = [];
+  for (const h of hor) for (const v of ver) {
+    const x = v.pts[0][0], z = h.pts[0][1];
+    const hx0 = Math.min(h.pts[0][0], h.pts[1][0]), hx1 = Math.max(h.pts[0][0], h.pts[1][0]);
+    const vz0 = Math.min(v.pts[0][1], v.pts[1][1]), vz1 = Math.max(v.pts[0][1], v.pts[1][1]);
+    if (x <= hx0 + 3 || x >= hx1 - 3 || z <= vz0 + 3 || z >= vz1 - 3 || Math.abs(x) > 480 || Math.abs(z) > 480) continue;
+    cand.push({ x, z, hw: h.w / 2, vw: v.w / 2, score: (busy(x, z) ? 2 : 0) + (h.kind === 'avenue' ? 1 : 0) + rnd() });
+  }
+  // sahil T kavşakları (ara sokağın sahil yoluna bağlandığı yer)
+  for (const h of hor) {
+    for (const end of h.pts) {
+      const z = end[1];
+      if (Math.abs(z) > 470 || BRIDGES.some((b) => Math.abs(b.z - z) < 30)) continue;
+      const onW = Math.abs(end[0] - sahilW(z)) < 2, onE = Math.abs(end[0] - sahilE(z)) < 2;
+      if (!onW && !onE) continue;
+      cand.push({ x: end[0], z, hw: h.w / 2, vw: 7, sahil: onW ? -1 : 1, score: 2.5 + rnd() });
+    }
+  }
+  cand.sort((a, b) => b.score - a.score);
+  for (const c of cand) {
+    if (signals.length >= 16) break;
+    if (signals.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 95)) continue;
+    if (Math.hypot(c.x - sahilW(25), c.z - 25) < 40) continue; // başlangıç noktasının dibinde olmasın
+    c.t0 = rnd() * 24;
+    c.heads = [];
+    const ox = c.vw + 1.3, oz = c.hw + 1.3;
+    // [x, z, bakış açısı, eksen]: sağ ön köşe, yaklaşan sürücüye dönük
+    for (const [hx, hz, ang, axis] of [[-ox, oz, Math.PI, 'V'], [ox, -oz, 0, 'V'], [ox, oz, -Math.PI / 2, 'H'], [-ox, -oz, Math.PI / 2, 'H']]) {
+      const x = c.x + hx, z = c.z + hz;
+      if (isWaterXZ(x, z) || (c.sahil && Math.sign(x - c.x) === -c.sahil * -1 && Math.abs(x - c.x) > 0 && (c.sahil < 0 ? x > c.x : x < c.x))) continue;
+      const ix = toCell(x), iz = toCell(z);
+      if (!inGrid(ix, iz) || grid.solid[iz * N + ix]) continue;
+      reserve(x, z, 0.3, 0.3);
+      c.heads.push({ x, z, ang, axis });
+    }
+    if (c.heads.length >= 2) signals.push(c);
+  }
+}
+// Işık durumu: 24 sn döngü, yatay (H) önce
+export function signalState(sg, axis, t) {
+  const k = (((t + sg.t0) % 24) + 24) % 24;
+  const ph = axis === 'H' ? k : (k + 12) % 24;
+  return ph < 9 ? 'g' : ph < 11 ? 'y' : 'r';
 }
 
 // Oyuncu başlangıç noktaları
