@@ -10,8 +10,8 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - Ekonomi cömert kalır, P2W yok, reklam yok.
 
 ## Faz 0: Kalite ve oyunlaştırma temeli
-- [ ] Hasar sistemi: çarpışmada hasar yüzdesi, yüksek hasarda kaputtan duman ve performans düşüşü. Benzinlik ya da garajda tamir. Ölüm yok, polis modunda %100 hasar = yakalanma.
-- [ ] Otomatik oyun testi (autopilot): yarış rotasını yapay zekâyla sürüp takılma noktalarını ve hataları bul.
+- [x] Hasar sistemi: çarpışmada hasar yüzdesi, yüksek hasarda kaputtan duman ve performans düşüşü. Benzinlik ya da garajda tamir. Ölüm yok, polis modunda %100 hasar = yakalanma.
+- [x] Otomatik oyun testi (autopilot): yarış rotasını yapay zekâyla sürüp takılma noktalarını ve hataları bul.
 
 ## Faz 1: Onaylanan 7 özellik
 - [ ] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
@@ -48,3 +48,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 ## İlerleme günlüğü
 - 2026-12-27: İlk sürüm. Harita, 5 araç, 4 mod, garaj, şehir dokusu, efektler, atölye, görevler, polis modu.
 - 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
+- 2026-12-28 01:45: Faz 0 bitti. `tools/autopilot.mjs` yazıldı; rakip yapay zekâsının yol üstünde ±6 m salındığı ve tabela direklerine çarptığı bulundu. Yarış pisti çakışmayan bir döngüye çevrildi, yapay zekâ fren mesafesine göre hız seçen geometrik takibe geçti, tabela direkleri banket dışına alındı. Sonuç: 5 aracın hepsi 2 turu hiç çarpmadan bitiriyor. Hasar sistemi eklendi: duvara 160 km/s çarpma yaklaşık %47; %100'de "ARAÇ PERT", çekici, ₺120 tamir. Polis modunda pert = yakalanma, yarışta en fazla %90.

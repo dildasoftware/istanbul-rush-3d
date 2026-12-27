@@ -442,7 +442,8 @@ export async function startGame() {
     const mode = settings.mode;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
-    G.taxi = null; G.countdown = 0;
+    G.taxi = null; G.countdown = 0; G.wreckT = 0;
+    veh.damage = 0; // garajdan çıkışta araç tamirli
     skid.clear();
     if (mode === 'race' || mode === 'time') {
       const P = M.paths.race;
@@ -481,6 +482,45 @@ export async function startGame() {
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
     else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
     G.hintT = 0; G.hinted = false;
+  }
+
+  // ---------- HASAR ----------
+  // Ölüm yok: hasar gücü düşürür; %100'de araç pert olur ve çekiciyle (ücretli) yola döner.
+  function addDamage(d) {
+    const v = player.veh;
+    if (!(d > 0) || G.finished || G.wreckT > 0) return;
+    const cap = G.mode === 'race' || G.mode === 'time' ? 0.9 : 1;
+    const before = v.damage;
+    v.damage = Math.min(cap, v.damage + d);
+    if (before < 0.45 && v.damage >= 0.45 && v.damage < 1) UI.toast('Motor zarar gördü · güç düşüyor', 1600);
+    if (v.damage >= 1 && before < 1) wreck();
+  }
+  function wreck() {
+    const v = player.veh;
+    audio.fail();
+    if (G.mode === 'police') { policeEnd('wrecked'); return; }
+    G.wreckT = 2.2; input.enabled = false;
+    if (G.taxi && G.taxi.phase === 'drop') { G.taxi = null; setTimeout(() => { if (state === 'play' && G.mode === 'taxi' && !G.taxi) newPassenger(); }, 2400); }
+    UI.flash('ARAÇ PERT!', 'Çekici geliyor…', 2000);
+    v.vx *= 0.2; v.vz *= 0.2;
+  }
+  function towDone() {
+    const v = player.veh;
+    const fee = Math.min(records.money, 120);
+    records.money -= fee; save();
+    v.damage = 0.25; G.wreckT = 0;
+    respawn();
+    v.vx = v.vz = 0;
+    input.enabled = true;
+    UI.toast(fee > 0 ? `Çekici + tamir: -₺${fee}` : 'Çekici seni yola bıraktı', 2200);
+  }
+  function updateDamageHUD() {
+    const d = player.veh.damage, el = $('dmg');
+    if (d < 0.01) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.classList.toggle('bad', d >= 0.7);
+    $('dmgBar').style.width = Math.round(d * 100) + '%';
+    $('dmgVal').textContent = '%' + Math.round(d * 100);
   }
 
   function respawn() {
@@ -638,6 +678,10 @@ export async function startGame() {
       title = 'Kaçtın! 🚨';
       body = `Kaçış süresi <b>${UI.fmtTime(t)}</b><br>Aranma seviyesi: ${'★'.repeat(police.heat)}<br>Ödül: <b>₺${prize}</b>`;
       audio.cash();
+    } else if (res === 'wrecked') {
+      title = 'Araç pert oldu! 💥';
+      body = `Dayandığın süre <b>${UI.fmtTime(t)}</b><br>Polis seni enkazın başında yakaladı<br>İpucu: duvarlara sürtme, hasar gücünü düşürür`;
+      audio.fail();
     } else {
       title = 'Yakalandın! 🚔';
       body = `Dayandığın süre <b>${UI.fmtTime(t)}</b><br>Aranma seviyesi: ${'★'.repeat(police.heat)}<br>İpucu: dar sokaklara dal, nitroyla mesafe aç`;
@@ -757,11 +801,18 @@ export async function startGame() {
       cam.shake = Math.min(1, cam.shake + v.impact / 18);
       audio.impact(v.impact);
       if (G.taxi && G.taxi.phase === 'drop') G.taxi.damage += v.impact;
+      addDamage((v.impact - 5) * 0.012);
       const [nx, nz] = v.impactN;
       for (let i = 0; i < Math.min(24, v.impact * 1.5); i++) {
         parts.emit(v.x - nx * 1.0, 0.6, v.z - nz * 1.0, (Math.random() - 0.5) * 8 + nx * 4, Math.random() * 5, (Math.random() - 0.5) * 8 + nz * 4, 0.5 + Math.random() * 0.4, 0.12, -0.1, 1.0, 0.7, 0.25, 1, 1);
       }
-      v.impact = 0;
+    }
+    v.impact = 0;
+    // Hasar dumanı: kaputtan gri, ağır hasarda siyah duman ve kıvılcım
+    if (v.damage > 0.45 && Math.random() < dt * (8 + v.damage * 26)) {
+      const [x, z] = w2w((Math.random() - 0.5) * 0.6, d.L * 0.32);
+      const heavy = v.damage > 0.75, lum = (heavy ? 0.16 : 0.5) * (settings.time === 'night' ? 0.6 : 1);
+      parts.emit(x, 1.0, z, -v.vx * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random(), -v.vz * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 0.8, heavy ? 0.9 : 0.6, 1.6, lum, lum, lum, heavy ? 0.5 : 0.32);
     }
     parts.update(dt, renderer.domElement.height);
   }
@@ -787,6 +838,7 @@ export async function startGame() {
     if (G.mode === 'free') markers.push(...acts.markers(v));
     for (const c of police.cops) markers.push({ x: c.veh.x, z: c.veh.z, color: Math.floor(G.t * 6) % 2 ? '#ff2b38' : '#2b6bff', r: 4, edge: true });
     $('moneyVal').textContent = '₺' + records.money.toLocaleString('tr-TR');
+    updateDamageHUD();
     minimap.draw(v.x, v.z, v.h, markers, cam.mode === 1 ? 0.6 : 0.85);
     // mod kutusu
     let top = '', big = '', bot = '';
@@ -911,6 +963,7 @@ export async function startGame() {
         for (const r2 of racers) if (r2 !== r) r.veh.collideWith(r2.veh, r2.veh.s.mass, null);
         for (const c of traffic.cars) if (Math.abs(c.x - r.veh.x) < 8 && Math.abs(c.z - r.veh.z) < 8) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
       }
+      if (G.wreckT > 0) { G.wreckT -= dt; player.veh.vx *= Math.exp(-3 * dt); player.veh.vz *= Math.exp(-3 * dt); if (G.wreckT <= 0) towDone(); }
       // takılma güvenliği
       if (M.sdfAt(player.veh.x, player.veh.z) < -0.3) { G.stuck += dt; if (G.stuck > 0.6) { respawn(); G.stuck = 0; } } else G.stuck = 0;
       // trafik
@@ -1017,5 +1070,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d) };
 }

@@ -521,7 +521,7 @@ function placeSigns() {
     const dxdz = (f(d.z + 1) - f(d.z - 1)) / 2;
     let dx = dxdz * d.dir, dz = d.dir; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     const nx = -dz, nz = dx; // sağ taraf normali
-    const half = d.road.w / 2 + 1.2;
+    const half = d.road.w / 2 + 2.4; // direkler banketin dışında
     const poles = [[x + nx * half, d.z + nz * half], [x - nx * half, d.z - nz * half]];
     for (const [px, pz] of poles) { const i = toCell(pz) * N + toCell(px); grid.solid[i] = 1; grid.occ[i] = 1; }
     // Tabela: yönün tersine bakar (sürücü görsün)
@@ -658,12 +658,14 @@ function buildPaths() {
     }
   }
   // Yarış: Boğaz Turu
+  // Aynı yolu ters yönde iki kez kullanmayan döngü (konum izleme karışmasın)
   const race = [
     ...sahilPts(-1, 200, -300, 6),
     ...sahilPts(1, -300, 130, 6),
     [260, 130], [260, -40],
-    ...sahilPts(1, -40, -40, 6).slice(0, 1),
-    ...sahilPts(-1, -40, 200, 6).slice(0, -1),
+    [sahilE(-40), -40], [sahilW(-40), -40],
+    [-185, -40], [-185, 215],
+    [sahilW(215), 215],
   ];
   paths.race = makePath(resample(chaikin(resample(race, 10, true), 3, true), 3, true), true);
 }

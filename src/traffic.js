@@ -77,6 +77,39 @@ export class Traffic {
 }
 
 // Yarış rakibi: oyuncu ile aynı fizik, yolu izleyen sürücü
+// Yarış yapay zekâsı: yol çizgisini izle, ileride virajlar için fren mesafesine göre hız seç.
+// (Oyun içindeki rakipler ve tools/autopilot.mjs aynı kodu kullanır.)
+export function racerControl(v, P, s, lateral, others, rubber = 1) {
+  const sp = Math.abs(v.vf);
+  let lat = lateral;
+  for (const o of others) {
+    if (o === v) continue;
+    const dx = o.x - v.x, dz = o.z - v.z;
+    const fx = Math.sin(v.h), fz = Math.cos(v.h);
+    const along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
+    if (along > 0 && along < 16 && Math.abs(side) < 2.6) lat += side > 0 ? -2.2 : 2.2;
+  }
+  lat = clamp(lat, -4.5, 4.5);
+  // Geometrik takip (pure pursuit): hedef noktaya giden yayın eğriliğini direksiyon açısına çevir
+  const tp = samplePath(P, s + Math.max(7, sp * 0.5), lat);
+  const tx = tp.x - v.x, tz = tp.z - v.z;
+  const err = wrapAngle(Math.atan2(tx, tz) - v.h);
+  const kappa = (2 * Math.sin(err)) / Math.max(4, Math.hypot(tx, tz));
+  const aMax = v.s.grip * 1.65 * (v.gripMul || 1);
+  const maxSteer = Math.min(v.s.steer, Math.atan((aMax * v.s.wb) / Math.max(sp * sp, 1)));
+  const steer = clamp(-Math.atan(kappa * v.s.wb) / maxSteer, -1, 1);
+  // İzin verilen hız: her ileri noktadaki viraj hızına fren mesafesiyle ulaşılabilmeli
+  const aLat = Math.min(13, v.s.grip * 1.65 * 0.85), decel = v.s.brake * 0.65;
+  let target = v.s.maxSpeed * rubber;
+  for (let d = 0; d <= 110; d += 8) {
+    const a = samplePath(P, s + d), b = samplePath(P, s + d + 10);
+    const c = Math.abs(wrapAngle(Math.atan2(b.dx, b.dz) - Math.atan2(a.dx, a.dz))) / 10;
+    const vC = Math.sqrt(aLat / Math.max(c, 0.0015));
+    target = Math.min(target, Math.sqrt(vC * vC + 2 * decel * Math.max(0, d - 6)));
+  }
+  return { steer, thr: sp < target ? 1 : 0, brk: sp > target + 3 ? 1 : 0, err, target };
+}
+
 export class Racer {
   constructor(scene, def, hex, lateral, skill, name) {
     this.def = def; this.name = name;
@@ -102,38 +135,14 @@ export class Racer {
     if (this.prevS < P.len * 0.2 && pr.s > P.len * 0.8) this.lap--;
     this.prevS = pr.s; this.sHint = pr.s;
     this.progress = this.lap * P.len + pr.s;
+    const { steer, thr, brk, err } = racerControl(v, P, pr.s, this.lateral, others, rubber);
     const sp = Math.abs(v.vf);
-    const look = pr.s + Math.max(7, sp * 0.75);
-    // şerit: rakiplerden kaçınmak için yanal kayma
-    let lat = this.lateral;
-    for (const o of others) {
-      if (o === this) continue;
-      const dx = o.x - v.x, dz = o.z - v.z;
-      const fx = Math.sin(v.h), fz = Math.cos(v.h);
-      const along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
-      if (along > 0 && along < 16 && Math.abs(side) < 2.6) lat += side > 0 ? -2.2 : 2.2;
-    }
-    lat = clamp(lat, -4.5, 4.5);
-    const tp = samplePath(P, look, lat);
-    const desired = Math.atan2(tp.x - v.x, tp.z - v.z);
-    const err = wrapAngle(desired - v.h);
-    const steer = clamp(-err * 2.6, -1, 1);
-    // viraj hızı: ileride yön değişimi
-    let maxCurv = 0;
-    for (const d of [10, 25, 45, 70]) {
-      const a = samplePath(P, pr.s + d), b = samplePath(P, pr.s + d + 12);
-      const h1 = Math.atan2(a.dx, a.dz), h2 = Math.atan2(b.dx, b.dz);
-      const c = Math.abs(wrapAngle(h2 - h1)) / 12;
-      maxCurv = Math.max(maxCurv, c * (d < 30 ? 1 : 30 / d * 1.4));
-    }
-    const vCurve = Math.sqrt(15 / Math.max(maxCurv, 0.002));
-    const target = Math.min(v.s.maxSpeed * rubber, vCurve);
-    let thr = sp < target ? 1 : 0, brk = sp > target + 4 ? 1 : 0;
+    let throttle = thr, brake = brk;
     // takılma kurtarma
     if (sp < 2 && !this.finished) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt);
     if (this.stuckT > 2.5) { this.place(pr.s + 4, 0); this.stuckT = 0; }
-    if (this.finished) { thr = 0; brk = sp > 1 ? 0.5 : 0; }
-    this.input = { throttle: thr, brake: brk, steer, handbrake: false, nitro: rubber > 1.03 && sp > 20 && Math.abs(err) < 0.1 };
+    if (this.finished) { throttle = 0; brake = sp > 1 ? 0.5 : 0; }
+    this.input = { throttle, brake, steer, handbrake: false, nitro: rubber > 1.03 && sp > 20 && Math.abs(err) < 0.1 };
   }
   get x() { return this.veh.x; } get z() { return this.veh.z; } get h() { return this.veh.h; }
   get L() { return this.veh.L; } get radius() { return this.veh.radius; } get vx() { return this.veh.vx; } get vz() { return this.veh.vz; }

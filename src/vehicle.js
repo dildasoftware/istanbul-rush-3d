@@ -11,6 +11,7 @@ export class Vehicle {
     this.s = def.stats;
     this.L = def.L; this.W = def.Wd;
     this.radius = def.Wd / 2 + 0.05;
+    this.damage = 0; // 0..1, yeniden doğmada sıfırlanmaz (tamir gerekir)
     this.reset(0, 0, 0);
   }
   reset(x, z, h) {
@@ -35,13 +36,15 @@ export class Vehicle {
     let vs = this.vx * rx + this.vz * rz;
     const thr = clamp(inp.throttle, 0, 1), brk = clamp(inp.brake, 0, 1);
     this.nitroOn = !!inp.nitro && this.nitro > 0.02 && thr > 0.1 && vf > -1;
-    const vmax = s.maxSpeed * (this.nitroOn ? 1.18 : 1);
+    // Hasar: %30'dan sonra motor gücü ve son hız düşer (en fazla %45)
+    const dm = 1 - 0.45 * clamp((this.damage - 0.3) / 0.7, 0, 1);
+    const vmax = s.maxSpeed * (this.nitroOn ? 1.18 : 1) * (0.55 + 0.45 * dm);
     let acc = 0;
     this.braking = false; this.reversing = false;
     if (thr > 0) {
       if (vf >= -0.5) {
         const r = Math.max(0, vf) / vmax;
-        acc += thr * s.accel * (this.nitroOn ? 1.55 : 1) * Math.max(0, 1 - Math.pow(r, 2.4)) * (vf < 6 ? 0.85 + vf / 40 : 1);
+        acc += thr * s.accel * dm * (this.nitroOn ? 1.55 : 1) * Math.max(0, 1 - Math.pow(r, 2.4)) * (vf < 6 ? 0.85 + vf / 40 : 1);
       } else { acc += thr * s.brake; this.braking = true; }
     }
     if (brk > 0) {
@@ -157,7 +160,8 @@ export class Vehicle {
         }
       }
     }
-    this.impact = impact;
+    // Aynı karedeki alt adımlarda en sert vuruş korunur (oyun döngüsü karede bir sıfırlar)
+    if (impact > this.impact) this.impact = impact;
     return impact;
   }
 
