@@ -62,7 +62,7 @@ export class Vehicle {
     let target = 0;
     if (sp > 9) {
       if (inp.handbrake) target = 1;
-      else if (slipAng > 0.16 && thr > 0.3) target = 1;
+      else if (slipAng > 0.22 && thr > 0.5) target = 1;
       else if (slipAng > 0.3) target = 0.7;
     }
     this.drift = damp(this.drift, target * s.drift, target > this.drift ? 6 : 2.2, dt);
@@ -70,17 +70,20 @@ export class Vehicle {
     let grip = s.grip * this.gripMul;
     grip *= lerp(1, 0.32, this.drift);
     if (inp.handbrake) grip *= 0.55;
+    if (slipAng > 0.8) grip *= 1.8; // aşırı kaymada toparla (spin önleme)
     vs *= Math.exp(-grip * dt);
 
     // Direksiyon
-    const speedK = 1 / (1 + sp / 20);
-    const maxSteer = s.steer * (0.3 + 0.7 * speedK);
+    // Hıza duyarlı direksiyon: yanal ivme sınırını aşmayacak en büyük açı
+    const aLat = s.grip * 1.65 * this.gripMul;
+    let maxSteer = Math.min(s.steer, Math.atan((aLat * s.wb) / Math.max(sp * sp, 1)));
+    maxSteer = lerp(maxSteer, s.steer * 0.8, this.drift * 0.6); // driftte karşı direksiyon payı
     this.steerA = damp(this.steerA, inp.steer * maxSteer, 9, dt);
     let yawT = -(vf / s.wb) * Math.tan(this.steerA);
     if (this.drift > 0.05) {
       // Drift: gaz ve direksiyonla açıyı yönet
       yawT *= 1 + 0.55 * this.drift;
-      yawT += -inp.steer * 0.9 * this.drift * Math.sign(vf) * Math.min(1, sp / 15);
+      yawT += -inp.steer * 0.6 * this.drift * Math.sign(vf) * Math.min(1, sp / 15);
     }
     if (inp.handbrake && sp > 6) yawT *= 1.35;
     const resp = lerp(10, 3.2, this.drift) * this.gripMul;
@@ -102,7 +105,7 @@ export class Vehicle {
     this.accLat = damp(this.accLat, vf * this.yaw, 6, dt);
     // Kayma/iz miktarı
     const hardBrake = this.braking && brk > 0.8 && sp > 14 ? 0.6 : 0;
-    const burnout = thr > 0.9 && sp < 4.5 && s.accel > 10 ? 0.5 : 0;
+    const burnout = thr > 0.9 && sp < 4.5 && s.accel > 8 ? 0.5 : 0;
     this.skid = clamp(Math.max((Math.abs(vs) - 1.8) / 4, this.drift, hardBrake, burnout, inp.handbrake && sp > 4 ? 0.8 : 0), 0, 1);
     this.rearSpin = burnout ? 1 : 0;
 

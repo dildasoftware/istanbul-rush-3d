@@ -54,7 +54,7 @@ export function showCar(def, paintIdx, onPaint) {
   $('carDesc').textContent = def.desc;
   const st = def.stats;
   const bars = [
-    ['Hız', st.maxSpeed / 80], ['İvme', st.accel / 16], ['Yol tutuş', st.grip / 10], ['Drift', st.drift],
+    ['Hız', st.maxSpeed / 80], ['İvme', st.accel / 12], ['Yol tutuş', st.grip / 10], ['Drift', st.drift],
   ];
   $('stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><small>${n}</small><div class="b"><i style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></i></div></div>`).join('');
   const p = $('paints'); p.innerHTML = '';

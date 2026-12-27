@@ -92,7 +92,7 @@ export class Racer {
   place(s, lat) {
     const p = samplePath(this.path, s, lat);
     this.veh.reset(p.x, p.z, Math.atan2(p.dx, p.dz));
-    this.sHint = s; this.prevS = s; this.lap = 0;
+    this.sHint = s; this.prevS = ((s % this.path.len) + this.path.len) % this.path.len; this.lap = s < 0 ? -1 : 0;
   }
   drive(dt, rubber, others) {
     const v = this.veh, P = this.path;

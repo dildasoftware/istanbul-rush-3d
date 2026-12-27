@@ -22,7 +22,7 @@ export const CAR_DEFS = [
     grille: { y: 0.33, w: 0.72, h: 0.14 }, plateY: 0.44, plateRY: 0.56,
     rim: 'spokes', rimColor: 0x2a2c30, caliper: 0xd62828, exhaust: 'quad',
     extras: ['spoiler', 'splitter', 'diffuser', 'drl'],
-    stats: { maxSpeed: 76, accel: 15.5, grip: 9.5, brake: 28, steer: 0.5, mass: 1350, wb: 2.68, drift: 0.85 },
+    stats: { maxSpeed: 76, accel: 11.5, grip: 9.5, brake: 18, steer: 0.5, mass: 1350, wb: 2.68, drift: 0.85 },
   },
   {
     id: 'taxi', name: 'Sarı Taksi', tag: 'İstanbul klasiği', desc: 'Şehrin ritmi. Dengeli, çevik ve dayanıklı. Taksi görevlerinin yıldızı.',
@@ -39,7 +39,7 @@ export const CAR_DEFS = [
     grille: { y: 0.55, w: 0.7, h: 0.14 }, plateY: 0.42, plateRY: 0.58,
     rim: 'five', rimColor: 0xb9bec4, caliper: 0x333333, exhaust: 'single',
     extras: ['taxi', 'drl'],
-    stats: { maxSpeed: 54, accel: 9, grip: 8, brake: 21, steer: 0.6, mass: 1300, wb: 2.68, drift: 0.7 },
+    stats: { maxSpeed: 54, accel: 6.5, grip: 8, brake: 13, steer: 0.6, mass: 1300, wb: 2.68, drift: 0.7 },
   },
   {
     id: 'suv', name: 'Kartal SUV', tag: 'Arazi canavarı', desc: 'Ağır ve sağlam. Çarpışmalarda üstün, yağmurda ve karda güvenli.',
@@ -56,7 +56,7 @@ export const CAR_DEFS = [
     grille: { y: 0.82, w: 0.92, h: 0.26 }, plateY: 0.6, plateRY: 0.75,
     rim: 'offroad', rimColor: 0x3d4045, caliper: 0x444444, exhaust: 'dual',
     extras: ['rails', 'cladding'],
-    stats: { maxSpeed: 55, accel: 9.5, grip: 7.6, brake: 20, steer: 0.52, mass: 2100, wb: 2.9, drift: 0.55 },
+    stats: { maxSpeed: 55, accel: 6.8, grip: 7.6, brake: 12.5, steer: 0.52, mass: 2100, wb: 2.9, drift: 0.55 },
   },
   {
     id: 'classic', name: 'Anadolu 74', tag: 'Nostalji', desc: "70'lerin İstanbul sokaklarından. Krom tamponlar, yuvarlak farlar, bol drift.",
@@ -73,7 +73,7 @@ export const CAR_DEFS = [
     grille: { y: 0.7, w: 0.95, h: 0.16 }, plateY: 0.48, plateRY: 0.5,
     rim: 'classic', rimColor: 0xd9dde2, caliper: 0x444444, exhaust: 'single',
     extras: ['chrome'],
-    stats: { maxSpeed: 46, accel: 7, grip: 6.4, brake: 16, steer: 0.62, mass: 1050, wb: 2.5, drift: 1.0 },
+    stats: { maxSpeed: 46, accel: 5.2, grip: 6.4, brake: 10.5, steer: 0.62, mass: 1050, wb: 2.5, drift: 1.0 },
   },
   {
     id: 'hatch', name: 'Turbo Hatch', tag: 'Sıcak hatchback', desc: 'Hafif ve çevik. Dar sokaklarda bıçak gibi, drift için ideal.',
@@ -90,7 +90,7 @@ export const CAR_DEFS = [
     grille: { y: 0.38, w: 1.0, h: 0.2 }, plateY: 0.52, plateRY: 0.62,
     rim: 'spokes', rimColor: 0x1d1f22, caliper: 0x1f6feb, exhaust: 'dual',
     extras: ['roofSpoiler', 'drl'],
-    stats: { maxSpeed: 63, accel: 12, grip: 8.8, brake: 24, steer: 0.64, mass: 1150, wb: 2.55, drift: 0.95 },
+    stats: { maxSpeed: 63, accel: 8.6, grip: 8.8, brake: 15, steer: 0.64, mass: 1150, wb: 2.55, drift: 0.95 },
   },
 ];
 
@@ -109,7 +109,7 @@ function sharedMats() {
   shared.tail = new THREE.MeshStandardMaterial({ color: 0x3a0000, emissive: 0xff1208, emissiveIntensity: 0.7, roughness: 0.2 });
   shared.drl = new THREE.MeshBasicMaterial({ color: 0xf4fbff, toneMapped: false });
   shared.checker = new THREE.MeshStandardMaterial({ map: T.makeChecker(), roughness: 0.4 });
-  shared.plate = new THREE.MeshStandardMaterial({ map: T.makePlate('34 IST 34'), roughness: 0.5 });
+  shared.plate = new THREE.MeshStandardMaterial({ map: T.makePlate('34 IST 34'), roughness: 0.6, color: 0xc8c8c8 });
   const sign = T.makeTaxiSign();
   shared.taxiSign = new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
@@ -409,7 +409,7 @@ export function buildCar(def, opts = {}) {
   }
   if (X.includes('splitter')) {
     const z = L / 2 - 0.12;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(HW * 1.75, 0.03, 0.28), S.black); sp.position.set(0, 0.17, z - 0.06); visual.add(sp);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(HW * 1.5, 0.03, 0.3), S.black); sp.position.set(0, 0.18, z - 0.3); visual.add(sp);
     strip(S.black, 'front', lin(-0.75, 0.75, high ? 10 : 3), [0.24, 0.32], 0.004);
   }
   if (X.includes('diffuser')) strip(S.black, 'rear', lin(-0.7, 0.7, high ? 8 : 3), [0.2, 0.34], 0.004);
@@ -441,16 +441,20 @@ export function buildCar(def, opts = {}) {
     strip(S.chrome, 'rear', lin(-0.82, 0.82, high ? 12 : 4), [0.5, 0.62], 0.012);
     for (const side of ['left', 'right']) strip(S.chrome, side, lin(zOf(0.06), zOf(0.95), high ? 18 : 5), [0.66, 0.685], 0.004);
   }
-  // Yan aynalar
+  // Yan aynalar: gövdeye bağlı sap + yuvarlatılmış kapak + ayna camı
   {
-    const z = zOf(C.a + 0.03);
+    const t = C.a + 0.035, z = zOf(t);
+    const baseY = topY(t) - 0.02;
     for (const sx of [-1, 1]) {
-      const x = sx * (halfW(C.a) * C.wBot + 0.1);
-      const y = topY(C.a + 0.03) + 0.1;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.2), paint);
-      m.position.set(x, y, z); m.rotation.y = sx * 0.15; visual.add(m);
-      const g = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.1, 0.16), S.chrome);
-      g.position.set(x - sx * 0.01, y, z - 0.105); g.rotation.y = Math.PI / 2; visual.add(g);
+      const h0 = hit(sx * 6, baseY, z, -sx, 0, 0);
+      const bx = h0 ? h0.p.x : sx * halfW(t) * 0.95;
+      const x = bx + sx * 0.1, y = baseY + 0.07;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), paint);
+      cap.scale.set(0.075, 0.065, 0.11); cap.position.set(x, y, z); visual.add(cap);
+      const glassM = new THREE.Mesh(new THREE.CircleGeometry(1, 14), S.chrome);
+      glassM.scale.set(0.06, 0.05, 1); glassM.position.set(x, y, z - 0.085); glassM.rotation.y = Math.PI; visual.add(glassM);
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.05), S.black);
+      stalk.position.set(bx + sx * 0.045, y - 0.03, z + 0.01); visual.add(stalk);
     }
   }
   // Kapı çizgileri ve kolları (yüksek detay)
