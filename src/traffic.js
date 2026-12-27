@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CAR_DEFS, trafficCar, paintMaterial, buildCar } from './carmodel.js';
 import { paths, samplePath, projectOnPath } from './map.js';
 import { Vehicle } from './vehicle.js';
+import { buildBus, buildDolmus, bigVehicleMats } from './bigvehicles.js';
 import { clamp, damp, wrapAngle, mulberry32 } from './util.js';
 
 const COLORS = ['#e9ecef', '#1b1d22', '#6c757d', '#9e2a2b', '#355070', '#adb5bd', '#2a9d8f', '#8d6e63', '#0b3d91', '#f1f3f5'];
@@ -20,13 +21,24 @@ export class Traffic {
       for (let i = 0; i < n; i++) {
         k++;
         const r = rnd();
-        const def = r < 0.38 ? defs.taxi : r < 0.55 ? defs.suv : r < 0.72 ? defs.hatch : r < 0.86 ? defs.classic : defs.gt;
+        const s0 = (i / n) * lane.path.len + rnd() * 20;
+        // İstanbul trafiği: İETT otobüsleri, sarı dolmuşlar, bolca sarı taksi
+        if (r < 0.1 || (r < 0.2 && quality !== 'low')) {
+          const big = r < 0.1 ? buildBus(rnd() < 0.6 ? 'red' : 'yellow') : buildDolmus();
+          scene.add(big.group);
+          const isBus = big.kind === 'bus';
+          this.cars.push({
+            lane, s: s0, speed: lane.speed, mesh: big, def: null, L: isBus ? 15.3 : 5.9, len: big.L, radius: isBus ? 1.35 : 1.05,
+            x: 0, z: 0, h: 0, vx: 0, vz: 0, bx: 0, bz: 0, hornT: 0, cruise: lane.speed * (isBus ? 0.72 : 0.95 + rnd() * 0.2), big: big.kind,
+          });
+          continue;
+        }
+        const def = r < 0.5 ? defs.taxi : r < 0.64 ? defs.suv : r < 0.78 ? defs.hatch : r < 0.9 ? defs.classic : defs.gt;
         const hex = def.id === 'taxi' ? def.paints[0] : COLORS[Math.floor(rnd() * COLORS.length)];
         const car = trafficCar(def, paintFor(hex), hex);
         scene.add(car.group);
-        const s0 = (i / n) * lane.path.len + rnd() * 20;
         this.cars.push({
-          lane, s: s0, speed: lane.speed, mesh: car, def, L: def.L, radius: def.Wd / 2 + 0.05,
+          lane, s: s0, speed: lane.speed, mesh: car, def, L: def.L, len: def.L, radius: def.Wd / 2 + 0.05,
           x: 0, z: 0, h: 0, vx: 0, vz: 0, bx: 0, bz: 0, hornT: 0, cruise: lane.speed * (0.85 + rnd() * 0.3),
         });
       }
@@ -38,6 +50,7 @@ export class Traffic {
   }
   setVisible(v) { for (const c of this.cars) c.mesh.group.visible = v; }
   update(dt, obstacles) {
+    if (this.night !== this._night) { this._night = this.night; for (const m of bigVehicleMats()) m.emissiveIntensity = (this.night || 0) * 1.2; }
     for (const [lane, arr] of this.byLane) {
       arr.sort((a, b) => a.s - b.s);
       const L = lane.path.len;
@@ -46,20 +59,20 @@ export class Traffic {
         let target = c.cruise;
         if (arr.length > 1) {
           const ahead = arr[(i + 1) % arr.length];
-          let gap = (ahead.s - c.s + L) % L;
+          let gap = (ahead.s - c.s + L) % L - (ahead.len + c.len) / 2 + 4.4;
           if (gap < 14) target = Math.min(target, Math.max(0, (gap - 6) * 1.2));
         }
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
         for (const o of obstacles) {
           const dx = o.x - c.x, dz = o.z - c.z;
           const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
-          if (along > 0 && along < 20 && side < 2.8) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
+          if (along > 0 && along < 20 + c.len / 2 && side < 2.8 + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
         }
         const a = target > c.speed ? 3 : 9;
         c.speed = Math.max(0, c.speed + clamp(target - c.speed, -a * dt, a * dt));
         c.s = (c.s + c.speed * dt) % L;
         const p = samplePath(lane.path, c.s, lane.lane);
-        const p2 = samplePath(lane.path, c.s + 2.5, lane.lane);
+        const p2 = samplePath(lane.path, c.s + (c.big === 'bus' ? 5 : 2.5), lane.lane);
         c.bx = damp(c.bx, 0, 1.5, dt); c.bz = damp(c.bz, 0, 1.5, dt);
         const nx = p.x + c.bx, nz = p.z + c.bz;
         if (dt > 0) { c.vx = (nx - c.x) / dt; c.vz = (nz - c.z) / dt; }

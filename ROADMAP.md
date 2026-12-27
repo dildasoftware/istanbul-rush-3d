@@ -14,10 +14,11 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Otomatik oyun testi (autopilot): yarış rotasını yapay zekâyla sürüp takılma noktalarını ve hataları bul.
 
 ## Faz 1.5: İstanbul hissi (Dilara'nın 01:24 isteği, öncelikli)
-- [ ] Sahil hayatı: simitçi tezgâhları, çay bahçeleri, banklar, sokak kedileri, martı sürüleri, balıkçılar
-- [ ] Trafikte İETT otobüsleri ve dolmuşlar, sarı taksiler daha sık
-- [ ] Boğaz: yalılar (ahşap, cumbalı, su kenarında), iskeleler, vapur düdüğü, ezan yok (saygı), martı sesleri
-- [ ] Atmosfer: Boğaz sisi, lodos rüzgârı ve dalgası, sokak tabelaları (Türkçe dükkân adları)
+- [x] Sahil hayatı: simitçi arabaları, çay bahçeleri, banklar, sokak kedileri (araç yaklaşınca kaçar), balıkçılar, balık ekmek teknesi
+- [x] Trafikte İETT otobüsleri (yeni kırmızı + sarı-beyaz damalı) ve dolmuşlar, sarı taksiler daha sık
+- [x] Boğaz: 12 yalı (ahşap cephe, cumba, kayıkhane kemerleri, kalça çatı, bağlı kayık), vapur düdüğü
+- [x] Atmosfer: Boğaz sisi (yeni hava durumu), 32 Türkçe dükkân tabelası ve tenteler
+- [ ] Lodos rüzgârı ve dalgası (sonra)
 
 ## Faz 1: Onaylanan 7 özellik
 - [x] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
@@ -56,3 +57,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
 - 2026-12-28 01:45: Faz 0 bitti. `tools/autopilot.mjs` yazıldı; rakip yapay zekâsının yol üstünde ±6 m salındığı ve tabela direklerine çarptığı bulundu. Yarış pisti çakışmayan bir döngüye çevrildi, yapay zekâ fren mesafesine göre hız seçen geometrik takibe geçti, tabela direkleri banket dışına alındı. Sonuç: 5 aracın hepsi 2 turu hiç çarpmadan bitiriyor. Hasar sistemi eklendi: duvara 160 km/s çarpma yaklaşık %47; %100'de "ARAÇ PERT", çekici, ₺120 tamir. Polis modunda pert = yakalanma, yarışta en fazla %90.
 - 2026-12-28 02:20: Hayalet araba (zamana karşı, 10 Hz kayıt, kontrol noktalarında ±sn farkı) ve kokpit kamerası (araca göre ölçülen panel, dönen direksiyon, canlı göstergeler, radyo ekranı, dikiz aynası) eklendi. Kokpit ayrı sahnede, derinlik temizlenerek dünyanın üstüne çiziliyor. Dilara'nın isteğiyle "İstanbul hissi" maddeleri öne alındı.
+- 2026-12-28 03:10: İstanbul hissi paketi eklendi: rıhtımda 61 bank, 86 balıkçı, 21 simit arabası, 3 çay bahçesi (masa, tabure, ince belli bardak, ip ışıklar, çay ocağı), 52 kedi, balık ekmek teknesi; 12 yalı; trafikte İETT otobüsleri ve dolmuşlar; binalarda Türkçe dükkân tabelaları; "Sis" hava durumu ve vapur düdüğü. Artifact sürümü: 1798410681-3db7'den sonra güncellenecek.

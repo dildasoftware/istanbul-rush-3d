@@ -8,6 +8,7 @@ import * as T from './textures.js';
 import { mulberry32, valueNoise, clamp, lerp } from './util.js';
 
 import { mtx, Batch, GB } from './geom.js';
+import { buildIstanbul, inYaliFootprint, makeShopAtlas } from './istanbul.js';
 export { mtx };
 
 const CH = 4, CHS = (M.W * 2) / CH;
@@ -162,11 +163,11 @@ export function createWorld(renderer, scene, quality) {
     world.timeMode = mode;
     const night = mode === 'night';
     world.nightAmt = night ? 1 : 0;
-    const wet = weather === 'rain', snow = weather === 'snow';
-    const turb = wet || snow ? 18 : P.turb;
+    const wet = weather === 'rain', snow = weather === 'snow', fogW = weather === 'fog';
+    const turb = wet || snow ? 18 : fogW ? 12 : P.turb;
     skyU.rayleigh.value = wet || snow ? (night ? 0.3 : 0.9) : P.ray;
     skyU.mieCoefficient.value = P.mie * turb / 2; skyU.mieDirectionalG.value = P.mieG;
-    skyU.cloudCoverage.value = wet || snow ? 0.85 : night ? 0.3 : 0.38;
+    skyU.cloudCoverage.value = wet || snow ? 0.85 : fogW ? 0.7 : night ? 0.3 : 0.38;
     skyU.cloudDensity.value = wet || snow ? 0.75 : 0.4;
     const phi = THREE.MathUtils.degToRad(90 - P.elev), theta = THREE.MathUtils.degToRad(P.azim);
     sunDir.setFromSphericalCoords(1, phi, theta);
@@ -174,13 +175,16 @@ export function createWorld(renderer, scene, quality) {
     // Gece: ay yönünden soğuk ışık
     const lightDir = night ? new THREE.Vector3(0.4, 0.6, -0.5).normalize() : sunDir.clone();
     world.lightDir = lightDir;
-    sun.color.set(P.sunCol); sun.intensity = P.sunI * (wet || snow ? 0.45 : 1);
+    sun.color.set(P.sunCol); sun.intensity = P.sunI * (wet || snow ? 0.45 : fogW ? 0.55 : 1);
     hemi.color.set(P.hemiSky); hemi.groundColor.set(P.hemiG); hemi.intensity = P.hemiI * (wet || snow ? 1.4 : 1);
     let fogC = new THREE.Color(P.fog);
     if (wet) fogC.lerp(new THREE.Color(night ? 0x10141c : 0x737b86), 0.7);
     if (snow) fogC.lerp(new THREE.Color(night ? 0x1a2230 : 0x9aa5b2), 0.75);
+    if (fogW) fogC.lerp(new THREE.Color(night ? 0x1c2330 : mode === 'day' ? 0xbac4cc : 0xc9b4b2), 0.82);
     scene.fog.color.copy(fogC);
-    scene.fog.near = wet || snow ? 80 : P.fogN; scene.fog.far = wet || snow ? 850 : P.fogF;
+    scene.fog.near = wet || snow ? 80 : fogW ? 18 : P.fogN; scene.fog.far = wet || snow ? 850 : fogW ? 330 : P.fogF;
+    if (world.fogLayer) world.fogLayer.visible = fogW;
+    if (world.fogLayerMat) world.fogLayerMat.color.copy(fogC);
     renderer.toneMappingExposure = P.exposure * (snow ? 0.8 : wet ? 0.9 : 1);
     world.exposure = P.exposure;
     // Ortam haritası (araç boyası, cam ve su yansımaları için)
@@ -196,7 +200,7 @@ export function createWorld(renderer, scene, quality) {
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(skyScene, 0.02);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : 1);
+    scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : fogW ? 0.75 : 1);
     sunSprite.visible = !night && !wet && !snow;
     sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x6a4838);
     stars.material.opacity = night && !wet && !snow ? 0.9 : 0;
@@ -207,6 +211,7 @@ export function createWorld(renderer, scene, quality) {
     mats.glass.emissiveIntensity = n * 0.9;
     mats.stone.emissiveIntensity = n * 0.22; mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
     mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
+    if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 4 : wet || snow ? 1.5 : 0.15;
     for (const m of world.ledMeshes) m.visible = night || wet || snow;
     if (world.lampPools) world.lampPools.forEach((m) => { m.visible = night || ((wet || snow) && mode !== 'day'); });
@@ -266,7 +271,7 @@ export function createWorld(renderer, scene, quality) {
           u += L;
           const nearBridge = M.BRIDGES.some((b) => Math.abs(z - b.z) < M.DECK_HALF + 3);
           const nearPier = M.landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) < 6);
-          if (!nearBridge && !nearPier && Math.abs(z) < M.W) posts.push([x - nx * 0.45, z - nz * 0.45]);
+          if (!nearBridge && !nearPier && Math.abs(z) < M.W && !inYaliFootprint(side, z)) posts.push([x - nx * 0.45, z - nz * 0.45]);
         }
         prev = [x, z];
       }
@@ -399,7 +404,10 @@ export function createWorld(renderer, scene, quality) {
 
   // ---------- BİNALAR (parçalara bölünmüş, balkon/cumba/silme detaylı) ----------
   {
-    const KEYS = ['facA', 'facB', 'facOld', 'glass', 'roof', 'tile', 'trim'];
+    const KEYS = ['facA', 'facB', 'facOld', 'glass', 'roof', 'tile', 'trim', 'sign'];
+    const SHOPS = makeShopAtlas();
+    mats.sign = new THREE.MeshStandardMaterial({ map: SHOPS.map, emissiveMap: SHOPS.em, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, metalness: 0.05 });
+    const AWN = [[0.62, 0.1, 0.1], [0.12, 0.38, 0.22], [0.9, 0.88, 0.82], [0.1, 0.25, 0.5], [0.72, 0.45, 0.08]];
     const chunks = Array.from({ length: CH * CH }, () => Object.fromEntries(KEYS.map((k) => [k, new GB()])));
     const roofBoxes = Array.from({ length: CH * CH }, () => new Batch());
     const brnd = mulberry32(99);
@@ -480,6 +488,28 @@ export function createWorld(renderer, scene, quality) {
           const ux = (w[2] - w[0]) / Lw, uz = (w[3] - w[1]) / Lw;
           if (isOld) { for (let f = 1; f < floors; f++) obox(ch.trim, mx + w[4] * 0.06, y0 + f * fh, mz + w[5] * 0.06, ux, uz, w[4], w[5], Lw + 0.12, 0.16, 0.14, darkCol); }
           else obox(ch.trim, mx + w[4] * 0.12, y0 + 3.05, mz + w[5] * 0.12, ux, uz, w[4], w[5], Lw + 0.24, 0.32, 0.24, trimCol);
+        }
+        // Dükkân tabelaları ve tenteler (zemin kat vitrinlerinin üstünde)
+        if (fw) {
+          const [sx0, sz0, ex0, ez0, nlx, nlz] = fw;
+          const Lw = Math.hypot(ex0 - sx0, ez0 - sz0), ux = (ex0 - sx0) / Lw, uz = (ez0 - sz0) / Lw;
+          const nShop = Math.max(1, Math.min(3, Math.floor(Lw / 7)));
+          const [wnx, wnz] = N2W(nlx, nlz), rx = wnz, rz = -wnx; // dışarıdan bakana göre sağ
+          for (let k = 0; k < nShop; k++) {
+            if (brnd() < 0.12) continue;
+            const idx = Math.floor(brnd() * SHOPS.count);
+            const sw = Math.min(Lw / nShop - 1.0, 3.6 + brnd() * 1.4);
+            const t = Lw * (k + 0.5) / nShop;
+            const [cx, cz] = L2W(sx0 + ux * t + nlx * 0.09, sz0 + uz * t + nlz * 0.09);
+            const yA = y0 + 2.4, yB = y0 + 2.9;
+            const u0 = (idx % SHOPS.cols) / SHOPS.cols, u1 = u0 + 1 / SHOPS.cols;
+            const rr = Math.floor(idx / SHOPS.cols), v1 = 1 - rr / SHOPS.rows, v0 = 1 - (rr + 1) / SHOPS.rows;
+            const g = ch.sign, h = sw / 2;
+            const a = g.v(cx - rx * h, yA, cz - rz * h, wnx, 0, wnz, u0, v0), b2 = g.v(cx + rx * h, yA, cz + rz * h, wnx, 0, wnz, u1, v0);
+            const c2 = g.v(cx + rx * h, yB, cz + rz * h, wnx, 0, wnz, u1, v1), d2 = g.v(cx - rx * h, yB, cz - rz * h, wnx, 0, wnz, u0, v1);
+            g.quad(a, b2, c2, d2, wnx, 0, wnz);
+            if (brnd() < 0.55) obox(ch.trim, sx0 + ux * t + nlx * 0.55, y0 + 2.28, sz0 + uz * t + nlz * 0.55, ux, uz, nlx, nlz, sw + 0.3, 0.07, 1.0, AWN[Math.floor(brnd() * AWN.length)]);
+          }
         }
         // Ön cephe: balkonlar veya cumba
         if (fw) {
@@ -587,7 +617,7 @@ export function createWorld(renderer, scene, quality) {
       const ids = base.map((p) => gb.v(p[0], p[1] - 0.02, p[2], 0, -1, 0, 0, 0));
       gb.quad(ids[0], ids[1], ids[2], ids[3], 0, -1, 0);
     }
-    const keyMat = { facA: mats.facA, facB: mats.facB, facOld: mats.facOld, glass: mats.glass, roof: mats.roof, tile: mats.tile, trim: mats.trim };
+    const keyMat = { facA: mats.facA, facB: mats.facB, facOld: mats.facOld, glass: mats.glass, roof: mats.roof, tile: mats.tile, trim: mats.trim, sign: mats.sign };
     chunks.forEach((ch, ci) => {
       for (const k of KEYS) {
         if (ch[k].empty) continue;
@@ -966,6 +996,9 @@ export function createWorld(renderer, scene, quality) {
     bt.build(root); wb.build(root, { cast: false });
   }
 
+  // ---------- İSTANBUL HAYATI (sahil nesneleri, yalılar, kediler) ----------
+  buildIstanbul(root, world, mats, quality);
+
   // ---------- DEV BAYRAK ----------
   if (M.landmarks.bigFlag) addFlag(M.landmarks.bigFlag.x, 0, M.landmarks.bigFlag.z, 22, 14.5, 0.4, 48);
 
@@ -1142,6 +1175,29 @@ export function createWorld(renderer, scene, quality) {
     if (!m.big) g.scale.setScalar(0.8);
   }
 
+  // ---------- BOĞAZ SİSİ (su üstünde alçak, kayan sis katmanları) ----------
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d'); const img = g.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      let v = 0, a = 1, f = 1 / 64;
+      for (let o = 0; o < 4; o++) { v += a * valueNoise(x * f * 4 % 16 + o * 7, y * f * 4 % 16 + o * 3); a *= 0.5; f *= 2; }
+      const k = (y * 256 + x) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = clamp((v / 1.9 - 0.25) * 2.2, 0, 1) * 255;
+    }
+    g.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 10);
+    const fm = new THREE.MeshBasicMaterial({ map: tex, color: 0xcfc6c4, transparent: true, opacity: 0.42, depthWrite: false, fog: true, side: THREE.DoubleSide });
+    const grp = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 1300), fm);
+      m.rotation.x = -Math.PI / 2; m.position.set(M.xc(0), M.WATER_Y + 2 + i * 3.2, 0); m.renderOrder = 3;
+      grp.add(m);
+    }
+    grp.visible = false; root.add(grp);
+    world.fogLayer = grp; world.fogLayerMat = fm;
+    world.updaters.push((dt) => { if (grp.visible) { tex.offset.x += dt * 0.004; tex.offset.y += dt * 0.0016; } });
+  }
+
   // ---------- HAVA DURUMU (yağmur / kar) ----------
   {
     const NP = low ? 1500 : 3500;
@@ -1197,7 +1253,7 @@ export function createWorld(renderer, scene, quality) {
   // ---------- GÜNCELLEME ----------
   const tmp = new THREE.Vector3();
   world.update = (dt, t, cam, focus) => {
-    for (const u of world.updaters) u(dt, t);
+    for (const u of world.updaters) u(dt, t, focus);
     skyU.time.value = t;
     // Gölge kamerası oyuncuyu takip eder (doku hücresine kilitli: titremesiz)
     const ld = world.lightDir || sunDir;

@@ -445,7 +445,7 @@ export async function startGame() {
     applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
     veh.s = tunedStats(def, getTune(def.id));
-    veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : 1;
+    veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : 1;
     const mode = settings.mode;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
@@ -727,6 +727,7 @@ export async function startGame() {
   // ---------- KAMERA ----------
   const tmpV = new THREE.Vector3();
   function updateCamera(dt) {
+    if (cam.override) { camera.position.copy(cam.override.pos); camera.lookAt(cam.override.look); camera.fov = cam.override.fov || 55; camera.updateProjectionMatrix(); return; }
     const v = player.veh;
     const fx = Math.sin(v.h), fz = Math.cos(v.h);
     const sp = v.speed;
@@ -1004,6 +1005,7 @@ export async function startGame() {
       // takılma güvenliği
       if (M.sdfAt(player.veh.x, player.veh.z) < -0.3) { G.stuck += dt; if (G.stuck > 0.6) { respawn(); G.stuck = 0; } } else G.stuck = 0;
       // trafik
+      traffic.night = world.nightAmt;
       traffic.update(dt, [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh)]);
       if (G.mode === 'police') {
         const res = police.update(dt, player.veh, time);
@@ -1026,6 +1028,13 @@ export async function startGame() {
       audio.update(player.veh, inp.throttle, settings.weather, true);
       audio.horn(inp.horn);
       if (Math.random() < dt * 0.05) audio.gull();
+      // Vapur düdüğü: yakındaki vapurdan ara sıra (siste daha sık)
+      G.ferryT = (G.ferryT ?? 8) - dt;
+      if (G.ferryT <= 0 && world.ferries) {
+        let dmin = 1e9; for (const f of world.ferries) dmin = Math.min(dmin, Math.hypot(f.f.position.x - player.veh.x, f.f.position.z - player.veh.z));
+        audio.ferryHorn(clamp(1 - dmin / 450, 0, 1));
+        G.ferryT = (settings.weather === 'fog' ? 18 : 40) + Math.random() * 35;
+      }
       G.t2 = (G.t2 || 0) + dt;
       // rakip görselleri
       for (const r of racers) {
@@ -1112,5 +1121,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, get traffic() { return traffic; }, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }

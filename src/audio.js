@@ -146,4 +146,17 @@ export class GameAudio {
     }
   }
   gull() { this.tone('triangle', 1700, 1100, 0.18, 0.05); this.tone('triangle', 1800, 1200, 0.2, 0.05, 0.25); }
+  // Vapur düdüğü: alçak, kalın, iki tonlu; mesafeye göre kısık
+  ferryHorn(vol = 1) {
+    if (!this.ctx || vol < 0.03) return;
+    const ctx = this.ctx, t = ctx.currentTime, dur = 2.6;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.22 * vol, t + 0.25); g.gain.setValueAtTime(0.22 * vol, t + dur - 0.5); g.gain.linearRampToValueAtTime(0, t + dur);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520 - 220 * (1 - vol); f.Q.value = 0.8;
+    for (const [fr, type] of [[110, 'sawtooth'], [111.4, 'sawtooth'], [165, 'square'], [55, 'sine']]) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(fr * 0.97, t); o.frequency.linearRampToValueAtTime(fr, t + 0.3);
+      o.connect(f); o.start(t); o.stop(t + dur + 0.05);
+    }
+    f.connect(g); g.connect(this.master);
+  }
 }

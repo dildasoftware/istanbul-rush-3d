@@ -713,10 +713,107 @@ export function buildMap(progress = () => {}) {
   placeBuildings(rnd);
   progress(0.3);
   placeStreetside(rnd);
+  placeSahilLife(mulberry32(1923));
   buildSDF();
   buildPaths();
   buildDestinations();
   progress(0.4);
+}
+
+// ---------------- SAHİL HAYATI (İstanbul hissi) ----------------
+// Rıhtım boyunca: banklar, balıkçılar, simitçiler, çay bahçeleri, çöp kutuları, kediler; suyun kıyısında yalılar.
+// Her nesne props dizisine yazılır; çarpışacak olanlar ızgarada katı işaretlenir (SDF'den önce).
+function shoreFrame(side, z, u) {
+  const f = side < 0 ? shoreW : shoreE;
+  const dxdz = (f(z + 1) - f(z - 1)) / 2;
+  let nx = 1, nz = -dxdz; const l = Math.hypot(nx, nz); nx /= l; nz /= l;
+  if (side > 0) { nx = -nx; nz = -nz; }
+  // n: suya bakan normal (karadan suya). Kara içi = -n
+  const sx = f(z), x = sx - nx * u, zz = z - nz * u;
+  return { x, z: zz, nx, nz, tx: dxdz / Math.hypot(dxdz, 1), tz: 1 / Math.hypot(dxdz, 1), faceWater: Math.atan2(nx, nz) };
+}
+export const yaliZones = [
+  { side: -1, z0: -282, z1: -206 }, { side: -1, z0: -150, z1: -62 },
+  { side: 1, z0: -284, z1: -196 }, { side: 1, z0: -146, z1: -64 }, { side: 1, z0: 150, z1: 196 },
+];
+function placeSahilLife(rnd) {
+  const nearBridge = (z, m) => BRIDGES.some((b) => Math.abs(z - b.z) < DECK_HALF + m);
+  const nearPier = (side, z, m) => landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) < m);
+  const inYali = (side, z) => yaliZones.some((y) => y.side === side && z > y.z0 - 3 && z < y.z1 + 3);
+  const nearOrtakoy = (side, z) => side < 0 && Math.abs(z - 4) < 26;
+  const blocked = (side, z) => Math.abs(z) > 500 || nearBridge(z, 4) || nearPier(side, z, 12) || nearOrtakoy(side, z);
+  const free = (x, z) => { const ix = toCell(x), iz = toCell(z); if (!inGrid(ix, iz)) return false; const i = iz * N + ix; return !grid.occ[i] && !isWaterXZ(x, z); };
+  const PALET = ['#7a1f1f', '#e9e2d0', '#d9b98c', '#8fa9b8', '#c96f4a', '#efe6c8', '#5b6e5a'];
+  // Yalılar
+  for (const yz of yaliZones) {
+    let z = yz.z0 + 4;
+    while (z < yz.z1 - 10) {
+      const len = 15 + rnd() * 8;
+      if (z + len > yz.z1) break;
+      const zc = z + len / 2;
+      if (!nearPier(yz.side, zc, 22) && !nearBridge(zc, 12)) {
+        const fr = shoreFrame(yz.side, zc, 0);
+        const floors = 2 + (rnd() < 0.55 ? 1 : 0);
+        props.push({ type: 'yali', x: fr.x, z: fr.z, ang: fr.faceWater, len, depth: 11 + rnd() * 3, floors, color: PALET[Math.floor(rnd() * PALET.length)], seed: rnd(), side: yz.side });
+        // kara tarafı yarım metre katı (su zaten katı)
+        const q = shoreFrame(yz.side, zc, 0.6);
+        reserve(q.x, q.z, len / 2, 0.7, fr.faceWater);
+      }
+      z += len + 3 + rnd() * 7;
+    }
+  }
+  // Çay bahçeleri (sabit, bilinen sahil noktaları)
+  const gardens = [{ side: -1, z: 150, name: 'Beşiktaş' }, { side: -1, z: -180 + 60, name: 'Bebek' }, { side: 1, z: 40, name: 'Üsküdar' }, { side: 1, z: 245, name: 'Moda' }];
+  const gardenAt = [];
+  for (const gd of gardens) {
+    if (blocked(gd.side, gd.z) || inYali(gd.side, gd.z)) continue;
+    const fr = shoreFrame(gd.side, gd.z, 4.6);
+    props.push({ type: 'tea', x: fr.x, z: fr.z, ang: fr.faceWater, len: 26, name: gd.name, side: gd.side, seed: rnd() });
+    gardenAt.push(gd);
+    // masa alanı ve saksılar katı; yaya şeridi (rıhtım ile bahçe arası) açık kalır
+    reserve(fr.x, fr.z, 13.2, 2.9, fr.faceWater);
+  }
+  const inGarden = (side, z) => gardenAt.some((g) => g.side === side && Math.abs(z - g.z) < 16);
+  for (const side of [-1, 1]) {
+    let lastBench = -999, lastCart = -999, lastBin = -999;
+    for (let z = -500; z <= 500; z += 3) {
+      if (blocked(side, z) || inYali(side, z) || inGarden(side, z)) continue;
+      // Balıkçılar: köprü ve iskele yakınında kalabalık, başka yerlerde seyrek
+      const hot = BRIDGES.some((b) => Math.abs(z - b.z) > DECK_HALF + 6 && Math.abs(z - b.z) < 60) || landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) > 14 && Math.abs(z - p.z) < 42);
+      if (rnd() < (hot ? 0.55 : 0.05)) {
+        const fr = shoreFrame(side, z + (rnd() - 0.5), 0.8);
+        if (free(fr.x, fr.z)) {
+          props.push({ type: 'fisher', x: fr.x, z: fr.z, ang: fr.faceWater + (rnd() - 0.5) * 0.4, seed: rnd(), sit: rnd() < 0.5 });
+          reserve(fr.x, fr.z, 0.35, 0.35);
+          if (rnd() < 0.35) props.push({ type: 'cat', x: fr.x - fr.nx * 1.3 + fr.tx * 0.8, z: fr.z - fr.nz * 1.3 + fr.tz * 0.8, ang: rnd() * 6.28, seed: rnd() });
+        }
+        continue;
+      }
+      if (z - lastBench >= 24) {
+        const fr = shoreFrame(side, z, 1.9);
+        if (free(fr.x, fr.z)) { props.push({ type: 'bench', x: fr.x, z: fr.z, ang: fr.faceWater, seed: rnd() }); reserve(fr.x, fr.z, 0.95, 0.35, fr.faceWater); lastBench = z; }
+      }
+      if (z - lastCart >= 75 + rnd() * 50) {
+        const fr = shoreFrame(side, z, 5.0);
+        if (free(fr.x, fr.z)) { props.push({ type: 'cart', x: fr.x, z: fr.z, ang: fr.faceWater + Math.PI / 2 * (rnd() < 0.5 ? 1 : -1), seed: rnd() }); reserve(fr.x, fr.z, 0.6, 1.0, fr.faceWater + Math.PI / 2); lastCart = z; }
+      }
+      if (z - lastBin >= 46) {
+        const fr = shoreFrame(side, z + 1.5, 7.2);
+        if (free(fr.x, fr.z)) { props.push({ type: 'bin', x: fr.x, z: fr.z, ang: fr.faceWater }); reserve(fr.x, fr.z, 0.3, 0.3); lastBin = z; }
+      }
+      if (rnd() < 0.05) {
+        const fr = shoreFrame(side, z, 2.6 + rnd() * 3.4);
+        if (free(fr.x, fr.z)) props.push({ type: 'cat', x: fr.x, z: fr.z, ang: rnd() * 6.28, seed: rnd() });
+      }
+    }
+  }
+  // Çay bahçesi kedileri
+  for (const g of gardenAt) for (let k = 0; k < 3; k++) {
+    const fr = shoreFrame(g.side, g.z + (rnd() - 0.5) * 24, 1.0 + rnd() * 0.6);
+    props.push({ type: 'cat', x: fr.x, z: fr.z, ang: rnd() * 6.28, seed: rnd() });
+  }
+  // Balık ekmek teknesi (Karaköy iskelesi yanı)
+  { const fr = shoreFrame(-1, 247, -3.6); props.push({ type: 'balikEkmek', x: fr.x, z: fr.z, ang: Math.atan2(fr.tx, fr.tz), seed: rnd() }); }
 }
 
 // Oyuncu başlangıç noktaları
