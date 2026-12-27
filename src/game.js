@@ -4,6 +4,33 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+// Sinematik son işlem: hafif kontrast/doygunluk, vinyet, nitroda radyal hız bulanıklığı
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, vig: { value: 0.32 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform float vig; uniform vec3 tint; varying vec2 vUv;
+    void main(){
+      vec2 d = vUv - 0.5;
+      vec4 col = texture2D(tDiffuse, vUv);
+      if (speed > 0.01) {
+        float k = speed * smoothstep(0.22, 0.72, length(d)) * 0.03;
+        vec4 acc = col;
+        for (int i = 1; i < 6; i++) acc += texture2D(tDiffuse, vUv - d * k * float(i));
+        col = acc / 6.0;
+      }
+      vec3 c = col.rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.1);
+      c = (c - 0.5) * 1.07 + 0.5;
+      c *= tint;
+      float v = smoothstep(0.9, 0.28, length(d * vec2(1.0, 0.9)));
+      c *= mix(1.0 - vig, 1.0, v);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), col.a);
+    }`,
+};
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import * as M from './map.js';
@@ -47,7 +74,7 @@ export async function startGame() {
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 9000);
   const scene = new THREE.Scene();
 
-  let composer = null, bloom = null, renderPass = null;
+  let composer = null, bloom = null, renderPass = null, fxaa = null, grade = null;
   const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, bloomOff: false, shadowOff: false };
   function applyQuality() {
     const q = settings.quality;
@@ -66,10 +93,14 @@ export async function startGame() {
         renderPass = new RenderPass(scene, camera);
         bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.5, 0.85);
         composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass());
+        fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
+        grade = new ShaderPass(GradeShader); composer.addPass(grade);
       }
       composer.setPixelRatio(dpr);
       composer.setSize(innerWidth, innerHeight);
-    } else if (composer) { composer.dispose(); composer = null; }
+      fxaa.material.uniforms.resolution.value.set(1 / (innerWidth * dpr), 1 / (innerHeight * dpr));
+      fxaa.enabled = !(composer.renderTarget1.samples > 0);
+    } else if (composer) { composer.dispose(); composer = null; fxaa = grade = null; }
   }
 
   // ---------- yükleme ----------
@@ -300,6 +331,11 @@ export async function startGame() {
       car.lights.head.forEach((m) => (m.material = headM));
       car.optimize();
       const flames = car.lights.exhaust.map((p) => { const f = makeFlame(); f.position.copy(p); f.visible = false; car.visual.add(f); return f; });
+      // Gece far huzmesi (hacimsel ışık hissi)
+      const beamGeo = new THREE.ConeGeometry(3.0, 18, 32, 1, true); beamGeo.translate(0, -9, 0); beamGeo.rotateX(-Math.PI / 2);
+      const beamTex = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 128; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); const t = new THREE.CanvasTexture(c); return t; })();
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0d8, alphaMap: beamTex, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+      const beams = [-1, 1].map((sx) => { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(sx * def.Wd * 0.32, 0.7, def.L / 2 - 0.05); b.rotation.x = 0.07; car.group.add(b); return b; });
       const spot = new THREE.SpotLight(0xfff1dc, 0, 90, 0.5, 0.45, 1.1);
       spot.position.set(0, 0.8, def.L / 2); spot.target.position.set(0, 0, def.L / 2 + 25);
       car.group.add(spot, spot.target);
@@ -307,7 +343,7 @@ export async function startGame() {
       shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; car.group.add(shadowBlob);
       car.group.traverse((o) => { if (o.isMesh && o !== shadowBlob) o.castShadow = true; });
       scene.add(car.group);
-      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot };
+      player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat };
     }
     const veh = player.veh;
     veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : 1;
@@ -561,6 +597,7 @@ export async function startGame() {
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
     player.spot.intensity = settings.time === 'night' ? 180 : settings.weather !== 'clear' ? 60 : 0;
+    player.beamMat.opacity = settings.time === 'night' ? (settings.weather === 'clear' ? 0.05 : 0.1) : settings.weather !== 'clear' ? 0.035 : 0;
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
   }
@@ -790,8 +827,16 @@ export async function startGame() {
   function render(sc, cm) {
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;
-      bloom.strength = sc === garage ? 0.32 : settings.time === 'night' ? 0.7 : settings.time === 'day' ? 0.0 : 0.28;
-      bloom.threshold = sc === garage ? 0.95 : settings.time === 'night' ? 0.75 : 1.05;
+      bloom.strength = sc === garage ? 0.32 : settings.time === 'night' ? 0.55 : settings.time === 'day' ? 0.0 : 0.2;
+      bloom.threshold = sc === garage ? 0.95 : settings.time === 'night' ? 0.85 : 1.25;
+      if (grade) {
+        const v = player && sc !== garage ? player.veh : null;
+        const sp = v ? Math.min(1, Math.max(0, (v.kmh - 150) / 110)) * 0.55 + (v.nitroOn ? 0.55 : 0) : 0;
+        grade.uniforms.speed.value = damp(grade.uniforms.speed.value, sp, 5, 1 / 60);
+        grade.uniforms.vig.value = sc === garage ? 0.4 : 0.3;
+        const tn = settings.time === 'sunset' ? [1.03, 1.0, 0.97] : settings.time === 'night' ? [0.96, 0.99, 1.05] : [1, 1, 1];
+        grade.uniforms.tint.value.set(...tn);
+      }
       composer.render();
     } else renderer.render(sc, cm);
   }

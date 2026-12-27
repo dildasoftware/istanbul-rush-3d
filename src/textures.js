@@ -160,12 +160,20 @@ export function makeFacade(seed, style = 'apt') {
   g.putImageData(im, 0, 0);
   eg.fillStyle = '#000'; eg.fillRect(0, 0, Wd, H);
   rg.fillStyle = '#e6e6e6'; rg.fillRect(0, 0, Wd, H);
+  const [hc, hg] = makeCanvas(Wd, H);
+  hg.fillStyle = 'rgb(128,128,128)'; hg.fillRect(0, 0, Wd, H);
+  // sıva dokusu
+  const hi = hg.getImageData(0, 0, Wd, H);
+  for (let i = 0; i < Wd * H; i++) { const v = 120 + valueNoise((i % Wd) / 3, Math.floor(i / Wd) / 3) * 18; hi.data[i * 4] = hi.data[i * 4 + 1] = hi.data[i * 4 + 2] = v; }
+  hg.putImageData(hi, 0, 0);
 
   for (let f = 0; f < floors; f++) {
     const y0 = H - (f + 1) * fh; // f=0 zemin kat (dokunun altı)
     // Kat ayırıcı bant
     g.fillStyle = 'rgba(0,0,0,0.10)';
     g.fillRect(0, y0 + fh - 4, Wd, 4);
+    hg.fillStyle = 'rgb(175,175,175)'; hg.fillRect(0, y0 + fh - 6, Wd, 6);
+    if (style === 'old') { hg.fillStyle = 'rgba(90,90,90,0.5)'; for (let yy = y0 + 6; yy < y0 + fh - 6; yy += 7) hg.fillRect(0, yy, Wd, 1.5); }
     for (let b = 0; b < bays; b++) {
       const x0 = b * bw;
       if (f === 0) {
@@ -176,12 +184,19 @@ export function makeFacade(seed, style = 'apt') {
         g.fillStyle = awn; g.fillRect(x0 + 2, y0 + 8, bw - 4, 10);
         g.fillStyle = 'rgba(255,255,255,0.5)';
         for (let s = 0; s < bw - 4; s += 8) g.fillRect(x0 + 2 + s, y0 + 8, 4, 10);
-        const lit = rnd() < 0.8;
+        const lit = rnd() < 0.7;
         if (lit) {
-          eg.fillStyle = `rgb(255,${200 + rnd() * 40},${140 + rnd() * 60})`;
+          const b = 0.45 + rnd() * 0.3;
+          eg.fillStyle = `rgb(${255 * b},${(190 + rnd() * 40) * b},${(130 + rnd() * 60) * b})`;
           eg.fillRect(x0 + 6, y0 + 18, bw - 12, fh - 24);
+          // raflar ve ürün siluetleri
+          eg.fillStyle = 'rgba(0,0,0,0.55)';
+          for (let yy = y0 + 26; yy < y0 + fh - 8; yy += 9) eg.fillRect(x0 + 6, yy, bw - 12, 2);
+          for (let k = 0; k < 6; k++) eg.fillRect(x0 + 8 + rnd() * (bw - 20), y0 + 20 + rnd() * (fh - 30), 3 + rnd() * 5, 4 + rnd() * 6);
         }
         rg.fillStyle = '#202020'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        hg.fillStyle = 'rgb(60,60,60)'; hg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        hg.fillStyle = 'rgb(200,200,200)'; hg.fillRect(x0 + 2, y0 + 6, bw - 4, 12);
         continue;
       }
       let wx, wy, ww, wh;
@@ -210,17 +225,32 @@ export function makeFacade(seed, style = 'apt') {
       }
       // Pervaz gölgesi (sahte ambient occlusion)
       g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(wx - 3, wy + wh + 3, ww + 6, 3);
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(wx, wy, ww, 4); g.fillRect(wx, wy, 3, wh);
+      // yükseklik: çerçeve çıkıntılı, cam içeride, denizlik çıkıntılı
+      hg.fillStyle = 'rgb(205,205,205)'; hg.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+      hg.fillStyle = 'rgb(35,35,35)'; hg.fillRect(wx, wy, ww, wh);
+      hg.fillStyle = 'rgb(225,225,225)'; hg.fillRect(wx - 6, wy + wh + 2, ww + 12, 5);
+      hg.fillStyle = 'rgb(150,150,150)'; hg.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
       rg.fillStyle = '#141414'; rg.fillRect(wx, wy, ww, wh);
       const r = rnd();
-      if (r < 0.42) {
-        const warm = rnd();
-        eg.fillStyle = warm < 0.75 ? `rgb(255,${190 + rnd() * 40},${110 + rnd() * 60})` : `rgb(${170 + rnd() * 40},${200 + rnd() * 30},255)`;
-        eg.fillRect(wx, wy, ww, wh);
-        if (rnd() < 0.5) { eg.fillStyle = 'rgba(0,0,0,0.55)'; eg.fillRect(wx, wy, ww * (0.3 + rnd() * 0.4), wh); }
+      if (r < 0.38) {
+        // Gece pencere ışığı: içeriden gelen sıcak/soğuk ışık, perde, kayıt çerçevesi
+        const warm = rnd(), b = 0.55 + rnd() * 0.45;
+        const col = warm < 0.72 ? [255 * b, (175 + rnd() * 45) * b, (95 + rnd() * 50) * b] : [(150 + rnd() * 40) * b, (180 + rnd() * 30) * b, 235 * b];
+        const gr = eg.createLinearGradient(0, wy, 0, wy + wh);
+        gr.addColorStop(0, `rgb(${col[0] * 0.55},${col[1] * 0.55},${col[2] * 0.55})`);
+        gr.addColorStop(0.6, `rgb(${col[0]},${col[1]},${col[2]})`);
+        gr.addColorStop(1, `rgb(${col[0] * 0.8},${col[1] * 0.8},${col[2] * 0.8})`);
+        eg.fillStyle = gr; eg.fillRect(wx + 2, wy + 2, ww - 4, wh - 4);
+        if (rnd() < 0.6) { eg.fillStyle = 'rgba(0,0,0,0.6)'; const cw = ww * (0.2 + rnd() * 0.35); eg.fillRect(rnd() < 0.5 ? wx : wx + ww - cw, wy, cw, wh); }
+        eg.fillStyle = '#000'; eg.fillRect(wx + ww / 2 - 2, wy, 4, wh); eg.fillRect(wx, wy + wh * 0.35, ww, 3);
       }
     }
   }
-  return { map: tex(c), emissiveMap: tex(ec), roughnessMap: tex(rc, { srgb: false }) };
+  const hd = hg.getImageData(0, 0, Wd, H).data;
+  const hArr = new Float32Array(Wd * H);
+  for (let i = 0; i < Wd * H; i++) hArr[i] = hd[i * 4] / 255;
+  return { map: tex(c), emissiveMap: tex(ec), roughnessMap: tex(rc, { srgb: false }), normalMap: heightToNormal(hArr, Wd, H, 5) };
 }
 
 // ---------------- CAM GÖKDELEN ----------------

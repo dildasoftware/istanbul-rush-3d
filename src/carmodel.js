@@ -176,7 +176,7 @@ export function buildCar(def, opts = {}) {
   const L = def.L, HW = def.Wd / 2, R = def.wheelR;
   const zOf = (t) => L / 2 - t * L;
   const zF = zOf(def.axF), zRr = zOf(def.axR);
-  const archR = R + 0.07;
+  const archR = R + 0.045;
   const B = def.body;
   const halfW = (t) => HW * curve(B.width, t);
   const topY = (t) => curve(B.top, t);
@@ -251,7 +251,7 @@ export function buildCar(def, opts = {}) {
   // Renkler: tavan = boya, cam = koyu, B direği
   {
     const col = cabGeo.attributes.color, pos = cabGeo.attributes.position;
-    const roofT0 = C.a + C.ws * 0.92, roofT1 = C.b - C.rw * 0.9;
+    const roofT0 = C.a + C.ws * 0.75, roofT1 = C.b - C.rw * 0.55;
     for (let i = 0; i < pos.count; i++) {
       const z = pos.getZ(i), y = pos.getY(i);
       const t = (L / 2 - z) / L;
@@ -259,7 +259,13 @@ export function buildCar(def, opts = {}) {
       const k = (y - yb) / Math.max(0.001, yt - yb);
       const isRoof = k > 0.8 && t > roofT0 && t < roofT1;
       const isPillar = C.pillar && Math.abs(t - C.pillar) < 0.012 && k < 0.85;
-      roofFlags.push(isRoof ? 1 : isPillar ? 2 : 0);
+      // A ve C direkleri: ön/arka cam rampasında köşe bölgesi
+      const wAt = lerp(halfW(clamp(t, 0, 1)) * C.wBot, halfW(clamp(t, 0, 1)) * C.wTop, clamp(k, 0, 1));
+      const cx = Math.abs(pos.getX(i)) / Math.max(0.01, wAt);
+      const ramp = t < C.a + C.ws * 0.95 || t > C.b - C.rw * 0.95;
+      const isAPillar = ramp && cx > 0.6 && cx < 0.97 && k > 0.3 && k < 0.97;
+      const isSeal = k < 0.1;
+      roofFlags.push(isRoof || isAPillar ? 1 : isPillar || isSeal ? 2 : 0);
     }
   }
   const setCabColors = (hex) => {
@@ -306,7 +312,7 @@ export function buildCar(def, opts = {}) {
     const grid = [];
     for (const u of us) {
       const col = [];
-      for (const v of vs) {
+      for (const v of (typeof vs === 'function' ? vs(u) : vs)) {
         let h;
         if (dir === 'front') h = hit(u, v, 6, 0, 0, -1);
         else if (dir === 'rear') h = hit(u, v, -6, 0, 0, 1);
@@ -316,8 +322,9 @@ export function buildCar(def, opts = {}) {
       }
       grid.push(col);
     }
-    const ids = grid.map((col, i) => col.map((h, j) => h ? gb.v(h.p.x + h.n.x * off, h.p.y + h.n.y * off, h.p.z + h.n.z * off, h.n.x, h.n.y, h.n.z, uvU ? uvU(us[i]) : i / (us.length - 1), j / (vs.length - 1)) : -1));
-    for (let i = 1; i < us.length; i++) for (let j = 1; j < vs.length; j++) {
+    const ids = grid.map((col, i) => col.map((h, j) => h ? gb.v(h.p.x + h.n.x * off, h.p.y + h.n.y * off, h.p.z + h.n.z * off, h.n.x, h.n.y, h.n.z, uvU ? uvU(us[i]) : i / (us.length - 1), j / Math.max(1, col.length - 1)) : -1));
+    const nv = typeof vs === 'function' ? vs(us[0]).length : vs.length;
+    for (let i = 1; i < us.length; i++) for (let j = 1; j < nv; j++) {
       const a = ids[i - 1][j - 1], b = ids[i][j - 1], c = ids[i][j], d = ids[i - 1][j];
       if (a < 0 || b < 0 || c < 0 || d < 0) continue;
       const h = grid[i][j];
@@ -350,6 +357,17 @@ export function buildCar(def, opts = {}) {
       strip(S.housing, 'front', lin(sx * (H.xs[0] - 0.02), sx * (H.xs[1] + 0.02), high ? 6 : 3), [H.y - hh / 2 - 0.02, H.y + hh / 2 + 0.02], 0.004);
       const m = strip(S.head, 'front', xs, [H.y - hh / 2 + slant, H.y + hh / 2], 0.009);
       if (m) lights.head.push(m);
+      if (high) {
+        for (const f of [0.3, 0.7]) {
+          const px = sx * lerp(H.xs[0], H.xs[1], f);
+          const h2 = hit(px, H.y + slant / 2, 6, 0, 0, -1);
+          if (!h2) continue;
+          const lens = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.045, hh * 0.42), 16), S.chrome);
+          lens.position.copy(h2.p).addScaledVector(h2.n, 0.012);
+          lens.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h2.n);
+          visual.add(lens);
+        }
+      }
       if (def.extras.includes('drl') && high) strip(S.drl, 'front', xs, [H.y - hh / 2 - 0.012, H.y - hh / 2 - 0.002], 0.011);
     }
   }
@@ -388,6 +406,11 @@ export function buildCar(def, opts = {}) {
     m.position.set(0, B.bottom + 0.04, (zF + zRr) / 2); visual.add(m);
   }
 
+  // Marşpiyel (koyu alt şerit) ve cam altı fitil çizgisi
+  for (const side of ['left', 'right']) {
+    strip(S.plastic, side, lin(zF - archR - 0.04, zRr + archR + 0.04, high ? 10 : 4), [B.bottom + 0.04, B.bottom + 0.15], 0.004);
+    if (high) strip(def.extras.includes('chrome') ? S.chrome : S.black, side, lin(zOf(C.a + 0.01), zOf(C.b - 0.01), 16), (z) => { const t = (L / 2 - z) / L; const y = topY(t); return [y - 0.055, y - 0.03]; }, 0.003);
+  }
   // Ekstralar
   const X = def.extras;
   const rearDeckY = (z) => { const h = hit(0, 4, z, 0, -1, 0); return h ? h.p.y : topY((L / 2 - z) / L); };

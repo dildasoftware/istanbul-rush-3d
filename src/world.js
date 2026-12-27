@@ -11,6 +11,7 @@ import { mtx, Batch, GB } from './geom.js';
 export { mtx };
 
 const CH = 4, CHS = (M.W * 2) / CH;
+const PALETTE_FAR = [[0.95, 0.9, 0.82], [0.9, 0.84, 0.76], [0.98, 0.95, 0.9], [0.86, 0.78, 0.7], [0.95, 0.86, 0.78], [0.82, 0.84, 0.86]];
 const chunkOf = (x, z) => clamp(Math.floor((x + M.W) / CHS), 0, CH - 1) + CH * clamp(Math.floor((z + M.W) / CHS), 0, CH - 1);
 
 // ======================================================================
@@ -74,7 +75,9 @@ export function createWorld(renderer, scene, quality) {
   waterN.repeat.set(60, 60);
   mats.quay = new THREE.MeshStandardMaterial({ map: quayT.map, normalMap: quayT.normalMap, roughness: 0.9 });
   mats.coping = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.8 });
-  const facadeMat = (f) => new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: 0.05, vertexColors: true });
+  const facadeMat = (f) => new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: 0.05, vertexColors: true, normalMap: f.normalMap, normalScale: new THREE.Vector2(1.2, 1.2) });
+  mats.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  mats.solar = new THREE.MeshStandardMaterial({ color: 0x1d2a44, roughness: 0.25, metalness: 0.6 });
   mats.facA = facadeMat(facA); mats.facB = facadeMat(facB); mats.facOld = facadeMat(facOld);
   mats.glass = new THREE.MeshStandardMaterial({ map: glassT.map, emissiveMap: glassT.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.12, metalness: 0.75, vertexColors: true, envMapIntensity: 1.2 });
   mats.roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -117,7 +120,7 @@ export function createWorld(renderer, scene, quality) {
   sun.castShadow = !low;
   const sm = hi ? 2048 : 1024;
   sun.shadow.mapSize.set(sm, sm);
-  const SC = hi ? 90 : 70;
+  const SC = hi ? 115 : 85;
   Object.assign(sun.shadow.camera, { left: -SC, right: SC, top: SC, bottom: -SC, near: 1, far: 600 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
   scene.add(sun); scene.add(sun.target);
@@ -152,7 +155,7 @@ export function createWorld(renderer, scene, quality) {
   const PRESETS = {
     sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc39a, sunI: 2.7, hemiSky: 0xffc0d4, hemiG: 0x30283a, hemiI: 0.42, fog: 0xd99aa6, fogN: 140, fogF: 1450, exposure: 0.56, env: 0.9 },
     day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xfff1e0, sunI: 2.4, hemiSky: 0xbcd6ff, hemiG: 0x4a4636, hemiI: 0.25, fog: 0x9fb3c6, fogN: 300, fogF: 1900, exposure: 0.3, env: 0.3 },
-    night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.55, hemiSky: 0x3a4a78, hemiG: 0x0d0f16, hemiI: 0.32, fog: 0x141b2e, fogN: 120, fogF: 1100, exposure: 0.85, env: 0.35 },
+    night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x4a5a8a, hemiG: 0x1a1612, hemiI: 0.5, fog: 0x141b2e, fogN: 120, fogF: 1100, exposure: 0.85, env: 0.35 },
   };
   world.applyTime = (mode, weather = world.weather) => {
     const P = PRESETS[mode];
@@ -195,12 +198,12 @@ export function createWorld(renderer, scene, quality) {
     scene.environment = envRT.texture;
     scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : 1);
     sunSprite.visible = !night && !wet && !snow;
-    sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x9a6a50);
+    sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x6a4838);
     stars.material.opacity = night && !wet && !snow ? 0.9 : 0;
     moon.visible = night && !wet && !snow;
     // Gece ışıkları
     const n = world.nightAmt;
-    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 1.15;
+    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 0.75;
     mats.glass.emissiveIntensity = n * 0.9;
     mats.stone.emissiveIntensity = n * 0.22; mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
     mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
@@ -208,17 +211,18 @@ export function createWorld(renderer, scene, quality) {
     for (const m of world.ledMeshes) m.visible = night || wet || snow;
     if (world.lampPools) world.lampPools.forEach((m) => { m.visible = night || ((wet || snow) && mode !== 'day'); });
     if (world.farLights) world.farLights.material.opacity = n;
+    if (mats.farCity) mats.farCity.emissiveIntensity = n * 0.9;
     world.setWeather(weather);
   };
 
   // ---------- ZEMİN ----------
   function landShape(side) {
     const sh = new THREE.Shape();
-    const E = M.W + 260; // dünya sınırının ötesine taşsın
+    const E = M.W - 3; // dış arazi ayrı ızgara
     const f = side < 0 ? M.shoreW : M.shoreE;
     sh.moveTo(side * E, E); // shape y = -z
     sh.lineTo(side * E, -E);
-    for (let z = -E; z <= E; z += 4) sh.lineTo(f(clamp(z, -M.W - 10, M.W + 10)), -z);
+    for (let z = -E; z <= E; z += 4) sh.lineTo(f(z), -z);
     sh.lineTo(side * E, E);
     const g = new THREE.ShapeGeometry(sh, 1);
     g.rotateX(-Math.PI / 2);
@@ -393,70 +397,160 @@ export function createWorld(renderer, scene, quality) {
     const cm = new THREE.Mesh(gc.build(false), mats.curb); cm.receiveShadow = true; root.add(cm);
   }
 
-  // ---------- BİNALAR (parçalara bölünmüş) ----------
+  // ---------- BİNALAR (parçalara bölünmüş, balkon/cumba/silme detaylı) ----------
   {
-    const chunks = Array.from({ length: CH * CH }, () => ({ facA: new GB(), facB: new GB(), facOld: new GB(), glass: new GB(), roof: new GB(), tile: new GB() }));
+    const KEYS = ['facA', 'facB', 'facOld', 'glass', 'roof', 'tile', 'trim'];
+    const chunks = Array.from({ length: CH * CH }, () => Object.fromEntries(KEYS.map((k) => [k, new GB()])));
     const roofBoxes = Array.from({ length: CH * CH }, () => new Batch());
+    const brnd = mulberry32(99);
+    const panelGeo = new THREE.BoxGeometry(2.0, 0.06, 1.1);
+    const tankGeo = new THREE.CylinderGeometry(0.32, 0.32, 1.9, 10); tankGeo.rotateZ(Math.PI / 2);
+    const dishGeo = new THREE.SphereGeometry(0.45, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3);
     for (const b of M.buildings) {
-      const ch = chunks[chunkOf(b.x, b.z)];
-      const gbw = b.style === 'glass' ? ch.glass : b.style === 'old' ? ch.facOld : (b.facade ? ch.facB : ch.facA);
-      const uS = b.style === 'glass' ? 28 : b.style === 'old' ? 24 : 32, vS = b.style === 'glass' ? 57.6 : b.style === 'old' ? 51.2 : 48;
+      const ci = chunkOf(b.x, b.z), ch = chunks[ci];
+      const isGlass = b.style === 'glass', isOld = b.style === 'old';
+      const gbw = isGlass ? ch.glass : isOld ? ch.facOld : (b.facade ? ch.facB : ch.facA);
+      const uS = isGlass ? 28 : isOld ? 24 : 32, vS = isGlass ? 57.6 : isOld ? 51.2 : 48;
+      const bay = uS / 8, fh = vS / 16;
       const c = Math.cos(b.ang), s = Math.sin(b.ang);
+      const y0 = b.y0 || 0, top = y0 + b.h;
       const W2 = b.w / 2, D2 = b.d / 2;
-      const loc = [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]];
-      const P = loc.map(([lx, lz]) => [b.x + lx * c + lz * s, b.z - lx * s + lz * c]);
-      const levels = (h) => (h > 3.2 ? [0, 3, h] : [0, h]);
-      const addWalls = (gb, P, y0, h, tint, uOff) => {
-        const ys = levels(h).map((y) => y + y0);
-        for (let k = 0; k < 4; k++) {
-          const a = P[k], bb = P[(k + 1) % 4];
-          const L = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
-          let nx = bb[1] - a[1], nz = -(bb[0] - a[0]); const l = Math.hypot(nx, nz); nx /= l; nz /= l;
-          // dışa bakmalı
-          const mx = (a[0] + bb[0]) / 2 - (P[0][0] + P[2][0]) / 2, mz = (a[1] + bb[1]) / 2 - (P[0][1] + P[2][1]) / 2;
-          if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
-          const u0 = uOff + k * 0.37, u1 = u0 + L / uS;
-          for (let j = 1; j < ys.length; j++) {
-            const ya = ys[j - 1], yb = ys[j];
-            const ao0 = j === 1 && ys.length > 2 ? 0.55 : 1, ao1 = 1;
-            const va = (ya - y0) / vS, vb = (yb - y0) / vS;
-            const i0 = gb.v(a[0], ya, a[1], nx, 0, nz, u0, va, tint[0] * ao0, tint[1] * ao0, tint[2] * ao0);
-            const i1 = gb.v(bb[0], ya, bb[1], nx, 0, nz, u1, va, tint[0] * ao0, tint[1] * ao0, tint[2] * ao0);
-            const i2 = gb.v(bb[0], yb, bb[1], nx, 0, nz, u1, vb, tint[0] * ao1, tint[1] * ao1, tint[2] * ao1);
-            const i3 = gb.v(a[0], yb, a[1], nx, 0, nz, u0, vb, tint[0] * ao1, tint[1] * ao1, tint[2] * ao1);
-            gb.quad(i0, i1, i2, i3, nx, 0, nz);
-          }
+      const L2W = (lx, lz) => [b.x + lx * c + lz * s, b.z - lx * s + lz * c];
+      const N2W = (nlx, nlz) => [nlx * c + nlz * s, -nlx * s + nlz * c];
+      const uOff = Math.floor(brnd() * 8) / 8;
+      const tint = b.color;
+      const trimCol = tint.map((q) => Math.min(1, q * 0.85 + 0.16));
+      const darkCol = isOld ? tint.map((q) => q * 0.55) : [0.32, 0.31, 0.3];
+      // Duvar (yerel uçlar arası), pencereler köşeden yarım pencere aralığında başlar
+      const wall = (gb, ax, az, bx, bz, nlx, nlz, ya, yb, u0) => {
+        const [pax, paz] = L2W(ax, az), [pbx, pbz] = L2W(bx, bz), [nx, nz] = N2W(nlx, nlz);
+        const Lw = Math.hypot(bx - ax, bz - az), u1 = u0 + Lw / uS;
+        const cuts = [ya]; if (ya < y0 + 2.9 && yb > y0 + 3.3) cuts.push(y0 + 3); cuts.push(yb);
+        for (let j = 1; j < cuts.length; j++) {
+          const ya2 = cuts[j - 1], yb2 = cuts[j];
+          const ao = ya2 <= y0 + 0.01 && !b.outer ? 0.55 : 1;
+          const va = (ya2 - y0) / vS, vb = (yb2 - y0) / vS;
+          const i0 = gb.v(pax, ya2, paz, nx, 0, nz, u0, va, tint[0] * ao, tint[1] * ao, tint[2] * ao);
+          const i1 = gb.v(pbx, ya2, pbz, nx, 0, nz, u1, va, tint[0] * ao, tint[1] * ao, tint[2] * ao);
+          const i2 = gb.v(pbx, yb2, pbz, nx, 0, nz, u1, vb, tint[0], tint[1], tint[2]);
+          const i3 = gb.v(pax, yb2, paz, nx, 0, nz, u0, vb, tint[0], tint[1], tint[2]);
+          gb.quad(i0, i1, i2, i3, nx, 0, nz);
         }
       };
-      const uOff = Math.floor(rnd() * 8) / 8;
-      if (b.style === 'glass' && b.h > 95) {
-        // Kademeli gökdelen: üst kısım daha dar
-        const h1 = b.h * 0.72;
-        addWalls(gbw, P, 0, h1, b.color, uOff);
-        const P2 = loc.map(([lx, lz]) => [b.x + lx * 0.7 * c + lz * 0.7 * s, b.z - lx * 0.7 * s + lz * 0.7 * c]);
-        addWalls(gbw, P2, h1, b.h - h1, b.color, uOff);
-        roofQuad(ch.roof, P, h1, [0.35, 0.36, 0.38]);
-        roofQuad(ch.roof, P2, b.h, [0.3, 0.31, 0.33]);
-        // anten
-        roofBoxes[chunkOf(b.x, b.z)].add(mats.pole, new THREE.CylinderGeometry(0.25, 0.4, 14, 6), mtx(b.x, b.h + 7, b.z));
-      } else {
-        addWalls(gbw, P, 0, b.h, b.color, uOff);
-        if (b.roof === 'pitched') hipRoof(ch.tile, b, P);
-        else {
-          const g = 0.38 + rnd() * 0.12;
-          roofQuad(ch.roof, P, b.h, [g, g, g * 1.03]);
-          // Çatı parapeti ve küçük çatı yapıları (asansör dairesi, su deposu)
-          if (b.style === 'apt') {
-            const rb = roofBoxes[chunkOf(b.x, b.z)];
-            const k = 1 + Math.floor(rnd() * 2);
-            for (let q = 0; q < k; q++) {
-              const lx = (rnd() - 0.5) * (b.w - 4), lz = (rnd() - 0.5) * (b.d - 4);
-              const sx = 2 + rnd() * 2.5, sz = 2 + rnd() * 2.5, sy = 1.6 + rnd() * 1.6;
-              rb.add(mats.curb, new THREE.BoxGeometry(sx, sy, sz), mtx(b.x + lx * c + lz * s, b.h + sy / 2, b.z - lx * s + lz * c, b.ang));
+      // Yönlendirilmiş kutu: merkez (yerel), u ekseni duvar boyunca, n ekseni dışarı
+      const obox = (gb, lcx, cy, lcz, lux, luz, lnx, lnz, su, sy, sn, col) => {
+        const [cx, cz] = L2W(lcx, lcz), [ux, uz] = N2W(lux, luz), [nx, nz] = N2W(lnx, lnz);
+        const hu = su / 2, hy = sy / 2, hn = sn / 2;
+        const P = (a, bb, k) => [cx + ux * a * hu + nx * k * hn, cy + bb * hy, cz + uz * a * hu + nz * k * hn];
+        const F = [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], nx, 0, nz], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], -nx, 0, -nz],
+          [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1], ux, 0, uz], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], -ux, 0, -uz],
+          [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1], 0, 1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], 0, -1, 0]];
+        for (const f of F) {
+          const ids = f.slice(0, 4).map(([a, bb, k]) => { const p = P(a, bb, k); return gb.v(p[0], p[1], p[2], f[4], f[5], f[6], 0, 0, col[0], col[1], col[2]); });
+          gb.quad(ids[0], ids[1], ids[2], ids[3], f[4], f[5], f[6]);
+        }
+      };
+      // Dört duvar: [başlangıç, bitiş, normal]
+      const walls = [
+        [-W2, -D2, W2, -D2, 0, -1], [W2, -D2, W2, D2, 1, 0], [W2, D2, -W2, D2, 0, 1], [-W2, D2, -W2, -D2, -1, 0],
+      ];
+      const glassTop = isGlass && b.h > 95 ? b.h * 0.72 : b.h;
+      for (const w of walls) wall(gbw, w[0], w[1], w[2], w[3], w[4], w[5], y0, y0 + glassTop, uOff);
+      if (isGlass) {
+        const k = 0.7, ht = y0 + glassTop;
+        for (const w of walls) wall(gbw, w[0] * k, w[1] * k, w[2] * k, w[3] * k, w[4], w[5], ht, top, uOff);
+        roofQuad(ch.roof, [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([a, bb]) => L2W(a, bb)), ht, [0.35, 0.36, 0.38]);
+        if (b.h > 95) roofQuad(ch.roof, [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([a, bb]) => L2W(a * k, bb * k)), top, [0.3, 0.31, 0.33]);
+        // metal taç
+        const kk = b.h > 95 ? k : 1;
+        for (const w of walls) {
+          const mx = (w[0] + w[2]) / 2 * kk, mz = (w[1] + w[3]) / 2 * kk, Lw = Math.hypot(w[2] - w[0], w[3] - w[1]) * kk;
+          obox(ch.trim, mx + w[4] * 0.15, top - 0.6, mz + w[5] * 0.15, -w[5], w[4], w[4], w[5], Lw + 0.3, 1.2, 0.3, [0.55, 0.58, 0.62]);
+        }
+        roofBoxes[ci].add(mats.pole, new THREE.CylinderGeometry(0.25, 0.4, 14, 6), mtx(b.x, top + 7, b.z));
+        continue;
+      }
+      // Ön yüz bilgisi
+      const fw = b.front ? walls[b.front < 0 ? 0 : 2] : null;
+      const floors = Math.max(1, Math.round(b.h / fh));
+      if (!b.outer) {
+        // Kat silmeleri (eski evlerde her katta), apartmanlarda zemin kat bandı
+        for (const w of walls) {
+          const mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2, Lw = Math.hypot(w[2] - w[0], w[3] - w[1]);
+          const ux = (w[2] - w[0]) / Lw, uz = (w[3] - w[1]) / Lw;
+          if (isOld) { for (let f = 1; f < floors; f++) obox(ch.trim, mx + w[4] * 0.06, y0 + f * fh, mz + w[5] * 0.06, ux, uz, w[4], w[5], Lw + 0.12, 0.16, 0.14, darkCol); }
+          else obox(ch.trim, mx + w[4] * 0.12, y0 + 3.05, mz + w[5] * 0.12, ux, uz, w[4], w[5], Lw + 0.24, 0.32, 0.24, trimCol);
+        }
+        // Ön cephe: balkonlar veya cumba
+        if (fw) {
+          const [sx0, sz0, ex0, ez0, nlx, nlz] = fw;
+          const Lw = Math.hypot(ex0 - sx0, ez0 - sz0), ux = (ex0 - sx0) / Lw, uz = (ez0 - sz0) / Lw;
+          const nb = Math.floor(Lw / bay);
+          const r = brnd();
+          if (isOld || r < 0.3) {
+            // Cumba: ortadaki pencere aralığında, birinci kattan yukarı taşan kapalı çıkma
+            if (floors >= 2 && nb >= 1) {
+              const k = Math.floor((nb - 1) / 2), dep = isOld ? 0.85 : 0.9, half = bay / 2;
+              const cx = sx0 + ux * (half + k * bay), cz = sz0 + uz * (half + k * bay);
+              const ax = cx - ux * half + nlx * dep, az = cz - uz * half + nlz * dep;
+              const bx = cx + ux * half + nlx * dep, bz = cz + uz * half + nlz * dep;
+              const ya = y0 + fh, yb = top - (isOld ? 0.25 : 0.05);
+              wall(gbw, ax, az, bx, bz, nlx, nlz, ya, yb, uOff + k * bay / uS);
+              wall(gbw, cx - ux * half, cz - uz * half, ax, az, -ux, -uz, ya, yb, uOff + 0.06);
+              wall(gbw, bx, bz, cx + ux * half, cz + uz * half, ux, uz, ya, yb, uOff + 0.06);
+              obox(ch.trim, cx + nlx * dep / 2, ya - 0.12, cz + nlz * dep / 2, ux, uz, nlx, nlz, bay + 0.1, 0.24, dep + 0.08, isOld ? darkCol : trimCol);
+              obox(ch.trim, cx + nlx * dep / 2, yb + 0.08, cz + nlz * dep / 2, ux, uz, nlx, nlz, bay + 0.25, 0.16, dep + 0.2, isOld ? darkCol : trimCol);
             }
-            // parapet
-            rb.add(mats.curb, new THREE.BoxGeometry(b.w + 0.3, 0.6, 0.3), mtx(b.x + D2 * s, b.h + 0.3, b.z + D2 * c, b.ang));
-            rb.add(mats.curb, new THREE.BoxGeometry(b.w + 0.3, 0.6, 0.3), mtx(b.x - D2 * s, b.h + 0.3, b.z - D2 * c, b.ang));
+          } else if (r < 0.85 && floors >= 3) {
+            // Balkonlar: sütunlar halinde üst üste
+            const every = r < 0.6 ? 2 : 1, off = Math.floor(brnd() * 2);
+            const solid = brnd() < 0.55;
+            const pc = solid ? trimCol : [0.16, 0.17, 0.18];
+            for (let k = off; k < nb; k += every) {
+              const t = bay / 2 + k * bay;
+              if (t + bay * 0.45 > Lw) break;
+              const cx = sx0 + ux * t, cz = sz0 + uz * t;
+              for (let f = 1; f < floors; f++) {
+                const yb = y0 + f * fh;
+                obox(ch.trim, cx + nlx * 0.55, yb + 0.06, cz + nlz * 0.55, ux, uz, nlx, nlz, bay * 0.86, 0.16, 1.1, trimCol);
+                obox(ch.trim, cx + nlx * 1.07, yb + (solid ? 0.6 : 0.62), cz + nlz * 1.07, ux, uz, nlx, nlz, bay * 0.86, solid ? 0.95 : 0.06, 0.06, pc);
+                if (!solid) for (const e of [-1, 1]) obox(ch.trim, cx + ux * e * bay * 0.42 + nlx * 0.56, yb + 0.6, cz + uz * e * bay * 0.42 + nlz * 0.56, ux, uz, nlx, nlz, 0.05, 1.0, 1.05, pc);
+                else for (const e of [-1, 1]) obox(ch.trim, cx + ux * e * bay * 0.42 + nlx * 0.56, yb + 0.6, cz + uz * e * bay * 0.42 + nlz * 0.56, ux, uz, nlx, nlz, 0.08, 0.95, 1.05, pc);
+              }
+            }
+          }
+        }
+      }
+      // Çatı
+      const P = [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([a, bb]) => L2W(a, bb));
+      if (b.roof === 'pitched') hipRoof(ch.tile, b, top);
+      else {
+        const g = 0.36 + brnd() * 0.12;
+        roofQuad(ch.roof, P, top, [g, g, g * 1.03]);
+        // saçak/korniş
+        for (const w of walls) {
+          const mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2, Lw = Math.hypot(w[2] - w[0], w[3] - w[1]);
+          obox(ch.trim, mx + w[4] * 0.18, top - 0.05, mz + w[5] * 0.18, (w[2] - w[0]) / Lw, (w[3] - w[1]) / Lw, w[4], w[5], Lw + 0.7, b.outer ? 0.5 : 0.7, 0.55, trimCol);
+        }
+        if (!b.outer) {
+          const rb = roofBoxes[ci];
+          const k = 1 + Math.floor(brnd() * 2);
+          for (let q = 0; q < k; q++) {
+            const lx = (brnd() - 0.5) * (b.w - 4), lz = (brnd() - 0.5) * (b.d - 4);
+            const sx = 2 + brnd() * 2.5, sz = 2 + brnd() * 2.5, sy = 1.6 + brnd() * 1.6;
+            const [wx, wz] = L2W(lx, lz);
+            rb.add(mats.curb, new THREE.BoxGeometry(sx, sy, sz), mtx(wx, top + sy / 2, wz, b.ang));
+          }
+          // Güneş enerjisi paneli + su deposu (İstanbul çatılarının klasiği)
+          if (brnd() < 0.55) {
+            const lx = (brnd() - 0.5) * (b.w - 5), lz = (brnd() - 0.5) * (b.d - 5);
+            const [wx, wz] = L2W(lx, lz);
+            rb.add(mats.solar, panelGeo, mtx(wx, top + 0.9, wz, b.ang, 1, 1, 1, -0.65));
+            rb.add(mats.paintWhite, tankGeo, mtx(wx - Math.sin(b.ang) * 0.0, top + 1.55, wz + Math.cos(b.ang) * 0.55, b.ang));
+          }
+          if (brnd() < 0.35) {
+            const [wx, wz] = L2W((brnd() - 0.5) * (b.w - 3), (brnd() - 0.5) * (b.d - 3));
+            rb.add(mats.paintWhite, dishGeo, mtx(wx, top + 0.9, wz, brnd() * 6, 1, 1, 1, -1.1));
           }
         }
       }
@@ -465,41 +559,37 @@ export function createWorld(renderer, scene, quality) {
       const i = P.map(([x, z]) => gb.v(x, y, z, 0, 1, 0, 0, 0, ...col));
       gb.quad(i[0], i[1], i[2], i[3], 0, 1, 0);
     }
-    function hipRoof(gb, b, P) {
-      // Kırma çatı: uzun kenar boyunca mahya
+    function hipRoof(gb, b, top) {
       const c = Math.cos(b.ang), s = Math.sin(b.ang);
-      const ov = 0.45;
+      const ov = 0.55;
       const W2 = b.w / 2 + ov, D2 = b.d / 2 + ov;
       const longX = b.w >= b.d;
-      const rh = Math.min(b.w, b.d) * 0.32;
+      const rh = Math.min(b.w, b.d) * 0.3;
       const toW = (lx, lz, y) => [b.x + lx * c + lz * s, y, b.z - lx * s + lz * c];
-      const base = [toW(-W2, -D2, b.h), toW(W2, -D2, b.h), toW(W2, D2, b.h), toW(-W2, D2, b.h)];
-      const r1 = longX ? toW(-W2 + D2, 0, b.h + rh) : toW(0, -D2 + W2, b.h + rh);
-      const r2 = longX ? toW(W2 - D2, 0, b.h + rh) : toW(0, D2 - W2, b.h + rh);
-      const ctr = [b.x, b.h, b.z];
+      const ey = top - 0.15;
+      const base = [toW(-W2, -D2, ey), toW(W2, -D2, ey), toW(W2, D2, ey), toW(-W2, D2, ey)];
+      const r1 = longX ? toW(-W2 + D2, 0, top + rh) : toW(0, -D2 + W2, top + rh);
+      const r2 = longX ? toW(W2 - D2, 0, top + rh) : toW(0, D2 - W2, top + rh);
       const face = (pts) => {
-        // normal hesapla, dışa doğru
         const [a, bb, cc] = pts;
         const ux = bb[0] - a[0], uy = bb[1] - a[1], uz = bb[2] - a[2], wx = cc[0] - a[0], wy = cc[1] - a[1], wz = cc[2] - a[2];
         let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
         const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
         if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-        const idx = pts.map((p) => gb.v(p[0], p[1], p[2], nx, ny, nz, (p[0] * c - p[2] * s) / 4 + p[1] * 0.0, (p[0] * s + p[2] * c) / 4 + p[1] / 3));
+        // eğim boyunca UV: kiremit sıraları yatay
+        const tx = -nz, tz = nx, tl = Math.hypot(tx, tz) || 1;
+        const idx = pts.map((p) => gb.v(p[0], p[1], p[2], nx, ny, nz, (p[0] * tx + p[2] * tz) / tl / 3.2, (p[1] - ey) / 1.6 / Math.max(0.3, Math.sqrt(1 - ny * ny))));
         if (idx.length === 3) gb.tri(idx[0], idx[1], idx[2], nx, ny, nz); else gb.quad(idx[0], idx[1], idx[2], idx[3], nx, ny, nz);
       };
-      if (longX) {
-        face([base[0], base[1], r2, r1]); face([base[2], base[3], r1, r2]);
-        face([base[1], base[2], r2]); face([base[3], base[0], r1]);
-      } else {
-        face([base[1], base[2], r2, r1]); face([base[3], base[0], r1, r2]);
-        face([base[0], base[1], r1]); face([base[2], base[3], r2]);
-      }
-      // saçak altı (alttan görünüm için koyu)
-      void ctr;
+      if (longX) { face([base[0], base[1], r2, r1]); face([base[2], base[3], r1, r2]); face([base[1], base[2], r2]); face([base[3], base[0], r1]); }
+      else { face([base[1], base[2], r2, r1]); face([base[3], base[0], r1, r2]); face([base[0], base[1], r1]); face([base[2], base[3], r2]); }
+      // saçak altı
+      const ids = base.map((p) => gb.v(p[0], p[1] - 0.02, p[2], 0, -1, 0, 0, 0));
+      gb.quad(ids[0], ids[1], ids[2], ids[3], 0, -1, 0);
     }
-    const keyMat = { facA: mats.facA, facB: mats.facB, facOld: mats.facOld, glass: mats.glass, roof: mats.roof, tile: mats.tile };
+    const keyMat = { facA: mats.facA, facB: mats.facB, facOld: mats.facOld, glass: mats.glass, roof: mats.roof, tile: mats.tile, trim: mats.trim };
     chunks.forEach((ch, ci) => {
-      for (const k of Object.keys(ch)) {
+      for (const k of KEYS) {
         if (ch[k].empty) continue;
         const mesh = new THREE.Mesh(ch[k].build(k !== 'tile'), keyMat[k]);
         mesh.castShadow = true; mesh.receiveShadow = true;
@@ -575,9 +665,9 @@ export function createWorld(renderer, scene, quality) {
     const head = new THREE.BoxGeometry(0.42, 0.16, 0.75); head.translate(0, 7.35, 1.75); parts.push(head.toNonIndexed());
     const lampGeo = mergeGeometries(parts);
     const glowGeo = new THREE.BoxGeometry(0.34, 0.05, 0.62); glowGeo.translate(0, 7.25, 1.75);
-    const poolTex = T.makeRadial('rgba(255,200,130,0.32)', 'rgba(255,170,90,0)');
+    const poolTex = T.makeRadial('rgba(255,200,130,0.5)', 'rgba(255,170,90,0)');
     const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    const poolGeo = new THREE.PlaneGeometry(11, 11); poolGeo.rotateX(-Math.PI / 2);
+    const poolGeo = new THREE.PlaneGeometry(14, 14); poolGeo.rotateX(-Math.PI / 2);
     const byChunk = Array.from({ length: CH * CH }, () => []);
     for (const l of M.lamps) byChunk[chunkOf(l.x, l.z)].push(l);
     world.lampPools = [];
@@ -764,7 +854,7 @@ export function createWorld(renderer, scene, quality) {
     bt.add(mats.lead, new THREE.SphereGeometry(2.7 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mtx(0, 3 * s, cz));
     // Minareler
     const MH = (opts.small ? 50 : 60);
-    const mins = [[-HW - 0.5, hz - HW - 0.5], [HW + 0.5, hz - HW - 0.5], [-HW - 0.5, hz + HW + 0.5], [HW + 0.5, hz + HW + 0.5]];
+    const mins = opts.minarets === 2 ? [[-HW - 0.5, hz - HW - 0.5], [HW + 0.5, hz - HW - 0.5]] : [[-HW - 0.5, hz - HW - 0.5], [HW + 0.5, hz - HW - 0.5], [-HW - 0.5, hz + HW + 0.5], [HW + 0.5, hz + HW + 0.5]];
     if (opts.minarets >= 6) mins.push([-CW - 0.5, cz - CD - 0.5], [CW + 0.5, cz - CD - 0.5]);
     for (const [mx, mz] of mins) {
       bt.add(mats.stone, new THREE.BoxGeometry(3.4, 7, 3.4), mtx(mx, 3.5, mz));
@@ -952,49 +1042,104 @@ export function createWorld(renderer, scene, quality) {
     });
   }
 
-  // ---------- UZAK TEPELER + UZAK ŞEHİR ----------
+  // ---------- TEPELER (oyun alanı dışı arazi) + UZAK ŞEHİR ----------
   {
+    const axis = [];
+    for (let v = -2800; v < -1200; v += 100) axis.push(v);
+    for (let v = -1200; v <= 1200; v += 24) axis.push(v);
+    for (let v = 1300; v <= 2800; v += 100) axis.push(v);
+    const n = axis.length;
     const gb = new GB();
-    const R0 = 640, R1 = 1700, NA = 160, NR = 6;
-    const ring = [];
-    for (let j = 0; j <= NR; j++) {
+    const ids = [];
+    const col = (x, z, y) => {
+      const k = clamp(y / 90, 0, 1);
+      const nz = valueNoise(x / 70, z / 70);
+      // şehirli tepeler: gri-kahve doku, yer yer yeşil
+      const green = nz > 0.62 ? 1 : 0;
+      return green ? [0.16, 0.22 + k * 0.05, 0.12] : [0.36 + nz * 0.1, 0.33 + nz * 0.08, 0.3 + nz * 0.06];
+    };
+    for (let j = 0; j < n; j++) {
       const row = [];
-      for (let i = 0; i <= NA; i++) {
-        const a = (i / NA) * Math.PI * 2, r = lerp(R0, R1, j / NR);
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        // Boğaz'ın kuzey ve güney ağızlarında tepe olmasın
-        const inStrait = Math.abs(x - M.xc(clamp(z, -600, 600))) < (z > 0 ? 340 + (z - 400) * 0.9 : 160);
-        let h = (valueNoise(a * 6, j * 0.7) * 70 + valueNoise(a * 18, j) * 25) * Math.sin((j / NR) * Math.PI * 0.85 + 0.15);
-        if (inStrait) h = -10;
-        const c = 0.12 + valueNoise(a * 9, j * 2) * 0.06;
-        row.push(gb.v(x, h, z, 0, 1, 0, 0, 0, c * 0.8, c, c * 0.9));
+      for (let i = 0; i < n; i++) {
+        const x = axis[i], z = axis[j];
+        const y = M.terrainY(x, z);
+        row.push(gb.v(x, y, z, 0, 1, 0, x / 40, z / 40, ...col(x, z, y)));
       }
-      ring.push(row);
+      ids.push(row);
     }
-    for (let j = 1; j <= NR; j++) for (let i = 1; i <= NA; i++) gb.quad(ring[j - 1][i - 1], ring[j - 1][i], ring[j][i], ring[j][i - 1], 0, 1, 0);
-    const geo = gb.build(true); geo.computeVertexNormals();
-    root.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
-    // uzak şehir: tepelere serpiştirilmiş kutular + gece ışıkları
-    const NB = low ? 500 : 1400;
+    for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) {
+      const xs = [axis[i - 1], axis[i]], zs = [axis[j - 1], axis[j]];
+      // oyun alanının içi düz zemine ait
+      if (Math.max(Math.abs(xs[0]), Math.abs(xs[1])) <= 516 && Math.max(Math.abs(zs[0]), Math.abs(zs[1])) <= 516) continue;
+      gb.quad(ids[j - 1][i - 1], ids[j - 1][i], ids[j][i], ids[j][i - 1], 0, 1, 0);
+    }
+    const tg = gb.build(true); tg.computeVertexNormals();
+    const terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: pave.map });
+    const terr = new THREE.Mesh(tg, terrMat); terr.receiveShadow = true; root.add(terr);
+
+    // Uzak şehir: tepelere yayılmış binalar (pencereli cephe), kiremit çatılar, kubbe ve minareler
+    const far = [];
+    const frnd = mulberry32(555);
+    for (let tries = 0; tries < 14000 && far.length < (low ? 1400 : 3200); tries++) {
+      const x = (frnd() - 0.5) * 3000, z = (frnd() - 0.5) * 3000;
+      const m = Math.max(Math.abs(x), Math.abs(z));
+      if (m < 760 || m > 1450) continue;
+      const y = M.terrainY(x, z);
+      if (y < 0.5) continue;
+      far.push({ x, z, y, w: 10 + frnd() * 10, d: 10 + frnd() * 8, h: 7 + Math.pow(frnd(), 1.6) * 26, a: frnd() < 0.5 ? 0 : 1.57 + (frnd() - 0.5) * 0.3, t: frnd(), roof: frnd() < 0.55 });
+    }
     const boxG = new THREE.BoxGeometry(1, 1, 1); boxG.translate(0, 0.5, 0);
-    const im = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ color: 0xc9bfb4, roughness: 0.9 }), NB);
-    const lightsP = [];
-    let k = 0;
-    for (let tries = 0; tries < NB * 4 && k < NB; tries++) {
-      const a = rnd() * Math.PI * 2, r = lerp(R0 + 20, R0 + 600, Math.pow(rnd(), 0.8));
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const inStrait = Math.abs(x - M.xc(clamp(z, -600, 600))) < (z > 0 ? 360 + (z - 400) * 0.9 : 180);
-      if (inStrait) continue;
-      const j = (r - R0) / (R1 - R0) * NR;
-      const h0 = (valueNoise(a * 6, j * 0.7) * 70 + valueNoise(a * 18, j) * 25) * Math.sin((j / NR) * Math.PI * 0.85 + 0.15);
-      const w = 10 + rnd() * 18, hh = 8 + rnd() * (r < 900 ? 40 : 20);
-      im.setMatrixAt(k++, mtx(x, h0 - 2, z, a, w, hh, w));
-      for (let q = 0; q < 3; q++) lightsP.push(x + (rnd() - 0.5) * w, h0 + rnd() * hh, z + (rnd() - 0.5) * w);
+    const farTex = facA.map.clone(); farTex.repeat.set(0.5, 0.5); farTex.needsUpdate = true;
+    const farEm = facA.emissiveMap.clone(); farEm.repeat.set(0.5, 0.5); farEm.needsUpdate = true;
+    mats.farCity = new THREE.MeshStandardMaterial({ map: farTex, emissiveMap: farEm, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.95 });
+    const fb = new THREE.InstancedMesh(boxG, mats.farCity, far.length);
+    const roofG = new THREE.ConeGeometry(0.75, 0.35, 4); roofG.rotateY(Math.PI / 4); roofG.translate(0, 0.175, 0);
+    const roofs = far.filter((f) => f.roof);
+    const fr = new THREE.InstancedMesh(roofG, mats.tile, roofs.length);
+    const cc = new THREE.Color();
+    far.forEach((f, i) => {
+      fb.setMatrixAt(i, mtx(f.x, f.y - 3, f.z, f.a, f.w, f.h + 3, f.d));
+      const P = PALETTE_FAR[Math.floor(f.t * PALETTE_FAR.length)];
+      cc.setRGB(P[0], P[1], P[2]); fb.setColorAt(i, cc);
+    });
+    roofs.forEach((f, i) => fr.setMatrixAt(i, mtx(f.x, f.y + f.h, f.z, f.a, f.w * 1.05, Math.min(f.w, f.d) * 1.1, f.d * 1.05)));
+    fb.receiveShadow = true; root.add(fb, fr);
+    // Uzak camiler (kubbe + 2 minare), tepelerin sırtlarında
+    const mq = new Batch();
+    mq.add(mats.whiteStone, new THREE.BoxGeometry(14, 8, 14), mtx(0, 4, 0));
+    mq.add(mats.whiteStone, new THREE.CylinderGeometry(6, 6.4, 2.4, 16), mtx(0, 9.2, 0));
+    mq.add(mats.lead, new THREE.SphereGeometry(6.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mtx(0, 10.4, 0));
+    for (const sx of [-1, 1]) {
+      mq.add(mats.whiteStone, new THREE.CylinderGeometry(0.7, 0.8, 30, 8), mtx(sx * 9, 15, -6));
+      mq.add(mats.whiteStone, new THREE.CylinderGeometry(1.2, 0.8, 0.6, 8), mtx(sx * 9, 21, -6));
+      mq.add(mats.lead, new THREE.ConeGeometry(0.85, 5, 8), mtx(sx * 9, 32.5, -6));
     }
-    im.count = k; root.add(im);
+    const mqHolder = new THREE.Group(); mq.build(mqHolder, { cast: false });
+    const mqSpots = [];
+    for (let tries = 0; tries < 400 && mqSpots.length < 26; tries++) {
+      const a = frnd() * Math.PI * 2, r = 800 + frnd() * 600;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, y = M.terrainY(x, z);
+      if (y < 15 || mqSpots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 160)) continue;
+      mqSpots.push([x, z, y, frnd() * 6]);
+    }
+    for (const part of mqHolder.children) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, mqSpots.length);
+      mqSpots.forEach(([x, z, y, r], i) => im.setMatrixAt(i, mtx(x, y - 1, z, r, 1.3, 1.3, 1.3)));
+      root.add(im);
+    }
+    // gece pencere ışıkları (noktalar)
+    const lightsP = [];
+    for (const f of far) for (let q = 0; q < 2; q++) lightsP.push(f.x + (frnd() - 0.5) * f.w, f.y + frnd() * f.h, f.z + (frnd() - 0.5) * f.d);
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lightsP, 3));
-    world.farLights = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0xffcf8a, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, toneMapped: false }));
+    world.farLights = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0xffcf8a, size: 2.0, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, toneMapped: false }));
     root.add(world.farLights);
+  }
+
+  // ---------- TEPELERDEKİ BÜYÜK CAMİLER ----------
+  for (const m of M.landmarks.outerMosques || []) {
+    const g = buildMosque({ x: m.x, z: m.z }, { minarets: m.big ? 4 : 2, small: !m.big });
+    g.position.y = m.y - 0.5;
+    if (!m.big) g.scale.setScalar(0.8);
   }
 
   // ---------- HAVA DURUMU (yağmur / kar) ----------

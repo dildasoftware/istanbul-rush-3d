@@ -20,6 +20,18 @@ export const sahilW = (z) => shoreW(z) - SAHIL_OFF;
 export const sahilE = (z) => shoreE(z) + SAHIL_OFF;
 export const isWaterXZ = (x, z) => x > shoreW(z) && x < shoreE(z);
 
+// Oyun alanı dışında Boğaz'dan yükselen tepeler (sadece görüntü)
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export function terrainY(x, z) {
+  const m = Math.max(Math.abs(x), Math.abs(z));
+  if (m < 516) return -0.35;
+  const sd = x < xc(z) ? shoreW(z) - x : x - shoreE(z);
+  if (sd < 0) return WATER_Y - 4;
+  const k = sstep(516, 860, m) * sstep(0, 170, sd);
+  const far = sstep(800, 1500, m);
+  return -0.35 + k * (62 + valueNoise(x / 260, z / 260) * 60 + valueNoise(x / 90, z / 90) * 14) + far * 40;
+}
+
 export const BRIDGES = [
   { z: -300, name: 'Fatih Sultan Mehmet Köprüsü' },
   { z: -40, name: '15 Temmuz Şehitler Köprüsü' },
@@ -225,9 +237,10 @@ export function nearestRoadPoint(x, z, filter) {
 
 // ---------------- SİMGE YAPILAR ----------------
 export const landmarks = {};
-function areaClear(cx, cz, hx, hz, ang, margin) {
+function areaClear(cx, cz, hx, hz, ang, margin, minRoad = 0) {
   return forRect(cx, cz, hx + margin, hz + margin, ang, (i) => {
     if (grid.road[i] || grid.occ[i] || grid.solid[i]) return false;
+    if (minRoad > 0 && grid.roadDist[i] < minRoad) return false;
   });
 }
 function findSpot(cx, cz, hx, hz, margin, maxR = 90) {
@@ -294,6 +307,9 @@ function placeLandmarks() {
     { side: -1, z: -170, name: 'Bebek İskelesi' }, { side: 1, z: -170, name: 'Kandilli İskelesi' },
   ].map((q) => ({ ...q, x: (q.side < 0 ? shoreW(q.z) + 8 : shoreE(q.z) - 8) }));
   landmarks.ferryRoutes = [[0, 1], [2, 3], [4, 5]];
+  // Tepelerdeki camiler (siluet)
+  const cand = [[-640, 200, true, 'Süleymaniye'], [-610, -230, false], [-620, 470, false], [-300, -650, false], [640, -330, false], [655, 70, true, 'Mihrimah'], [610, 400, false], [300, -660, false], [-660, -470, false]];
+  landmarks.outerMosques = cand.filter(([x, z]) => !(x > shoreW(z) - 40 && x < shoreE(z) + 40)).map(([x, z, big, name]) => ({ x, z, big, name, y: terrainY(x, z) }));
 }
 
 // ---------------- BİNALAR, AĞAÇLAR, LAMBALAR ----------------
@@ -314,42 +330,94 @@ function shoreTangentAngle(side, z) {
 export function sideOf(x, z) { return x < xc(z) ? -1 : 1; }
 function inlandDist(x, z) { return sideOf(x, z) < 0 ? shoreW(z) - x : x - shoreE(z); }
 
+function styleFor(x, z, rnd, front) {
+  const side = sideOf(x, z), dist = inlandDist(x, z);
+  const historic = (side < 0 && z > 150) || (side > 0 && z > 170);
+  if (dist < 70 || (historic && rnd() < 0.5)) {
+    const fl = 2 + Math.floor(rnd() * 3);
+    return { style: 'old', h: fl * 3.2, roof: 'pitched', color: PALETTE_OLD[Math.floor(rnd() * PALETTE_OLD.length)] };
+  }
+  const fl = historic ? 3 + Math.floor(rnd() * 4) : (front ? 5 : 4) + Math.floor(Math.pow(rnd(), 1.5) * 6);
+  return { style: 'apt', h: fl * 3, roof: rnd() < (fl <= 6 ? 0.5 : 0.32) ? 'pitched' : 'flat', color: PALETTE_APT[Math.floor(rnd() * PALETTE_APT.length)] };
+}
+
+function pushBuilding(rnd, x, z, w, d, ang, st, front, extra = {}) {
+  reserve(x, z, w / 2, d / 2, ang, true);
+  buildings.push({ x, z, w, d, ang, front, facade: Math.floor(rnd() * 2), seed: rnd(), y0: 0, ...st, ...extra });
+}
+
 function placeBuildings(rnd) {
-  const step = 15;
+  // a) Levent gökdelenleri
+  for (let gz = -470; gz <= -160; gz += 28) for (let gx = -505; gx <= -295; gx += 28) {
+    if (rnd() < 0.25) continue;
+    const x = gx + (rnd() - 0.5) * 8, z = gz + (rnd() - 0.5) * 8;
+    const w = 18 + rnd() * 9, d = 18 + rnd() * 9;
+    if (!areaClear(x, z, w / 2, d / 2, 0, 1, 4)) continue;
+    pushBuilding(rnd, x, z, w, d, 0, { style: 'glass', h: 55 + Math.pow(rnd(), 1.4) * 125, roof: 'flat', color: [0.85 + rnd() * 0.15, 0.92 + rnd() * 0.08, 1] }, 0);
+  }
+  // b) Sokak duvarları: binalar yola dizilir, bitişik nizam
+  for (const r of roads) {
+    if (r.kind === 'bridge') continue;
+    for (const sd of [-1, 1]) {
+      let s = 3 + rnd() * 4;
+      while (s < r.len - 3) {
+        const w0 = 9 + rnd() * 7;
+        const p = pointAt(r, s + w0 / 2);
+        const nx = p.nx * sd, nz = p.nz * sd;
+        const towardWater = r.kind === 'sahil' && Math.abs(p.x + nx * 10 - xc(p.z)) < Math.abs(p.x - xc(p.z));
+        if (towardWater || valueNoise(p.x / 85 + 7, p.z / 85 + 3) > 0.7) { s += w0; continue; }
+        const setback = r.w / 2 + 3.6;
+        const ang = Math.atan2(-p.dz, p.dx);
+        const front = sd > 0 ? -1 : 1; // binanın yerel z ekseninde ön yüz
+        let ok = false, w = w0, d = 11 + rnd() * 7;
+        for (let t = 0; t < 3 && !ok; t++) {
+          const cx = p.x + nx * (setback + d / 2), cz = p.z + nz * (setback + d / 2);
+          if (areaClear(cx, cz, w / 2, d / 2, ang, 0.25, 3.2)) {
+            const st = styleFor(cx, cz, rnd, true);
+            if (st.style === 'old') { w = Math.min(w, 8 + rnd() * 4); }
+            pushBuilding(rnd, cx, cz, w, d, ang, st, front);
+            ok = true;
+          } else { d *= 0.72; if (t === 1) w *= 0.75; }
+        }
+        s += w + (rnd() < 0.12 ? 2 + rnd() * 3 : 0.35);
+      }
+    }
+  }
+  // c) Ada içleri: kalan boşluklara daha alçak binalar
+  const step = 13;
   for (let gz = -510; gz <= 510; gz += step) {
     for (let gx = -510; gx <= 510; gx += step) {
-      const x = gx + (rnd() - 0.5) * 5, z = gz + (rnd() - 0.5) * 5;
-      if (isWaterXZ(x, z)) continue;
-      const side = sideOf(x, z);
-      const dist = inlandDist(x, z);
-      if (dist < 24) continue;
-      // Park alanları
-      const park = valueNoise(x / 85 + 7, z / 85 + 3) > 0.7;
-      if (park) continue;
-      let style = 'apt', w, d, h, roof = 'flat', color, facade = Math.floor(rnd() * 2);
-      const levent = side < 0 && z < -150 && x < -290;
-      const historic = (side < 0 && z > 150) || (side > 0 && z > 170);
-      if (levent && rnd() < 0.55) {
-        style = 'glass'; w = 18 + rnd() * 10; d = 18 + rnd() * 10; h = 50 + Math.pow(rnd(), 1.5) * 130;
-        color = [0.85 + rnd() * 0.15, 0.9 + rnd() * 0.1, 1];
-      } else if (dist < 75 || (historic && rnd() < 0.55)) {
-        style = 'old'; w = 8 + rnd() * 6; d = 8 + rnd() * 5; h = (2 + Math.floor(rnd() * 3)) * 3.2;
-        roof = 'pitched'; color = PALETTE_OLD[Math.floor(rnd() * PALETTE_OLD.length)];
-      } else {
-        w = 12 + rnd() * 10; d = 10 + rnd() * 8;
-        const fl = historic ? 3 + Math.floor(rnd() * 4) : 4 + Math.floor(Math.pow(rnd(), 1.6) * 11);
-        h = fl * 3; color = PALETTE_APT[Math.floor(rnd() * PALETTE_APT.length)];
-        if (fl <= 5 && rnd() < 0.5) roof = 'pitched';
-      }
-      const ang = dist < 110 ? shoreTangentAngle(side, z) : 0;
+      const x = gx + (rnd() - 0.5) * 4, z = gz + (rnd() - 0.5) * 4;
+      if (isWaterXZ(x, z) || inlandDist(x, z) < 24) continue;
+      if (valueNoise(x / 85 + 7, z / 85 + 3) > 0.7) continue;
+      let w = 10 + rnd() * 6, d = 9 + rnd() * 6;
+      const near = nearestRoadPoint(x, z);
+      const ang = near ? Math.atan2(-near.dirz, near.dirx) : 0;
       let ok = false;
-      for (let tries = 0; tries < 3 && !ok; tries++) {
-        if (areaClear(x, z, w / 2, d / 2, ang, 2.6)) ok = true;
-        else { w *= 0.72; d *= 0.72; }
+      for (let t = 0; t < 2 && !ok; t++) {
+        if (areaClear(x, z, w / 2, d / 2, ang, 0.6, 3.2)) ok = true; else { w *= 0.75; d *= 0.75; }
       }
       if (!ok || w < 6 || d < 6) continue;
-      reserve(x, z, w / 2, d / 2, ang, true);
-      buildings.push({ x, z, w, d, h, ang, style, roof, color, facade });
+      const st = styleFor(x, z, rnd, false);
+      // ön yüz: yola bakan taraf
+      let front = 0;
+      if (near) { const lz = (near.x - x) * Math.sin(ang) + (near.z - z) * Math.cos(ang); front = lz < 0 ? -1 : 1; }
+      pushBuilding(rnd, x, z, w, d, ang, st, front);
+    }
+  }
+  // d) Oyun alanı dışı: tepelere tırmanan şehir (çarpışmasız)
+  const mq = landmarks.outerMosques || [];
+  for (let gz = -740; gz <= 740; gz += 19) {
+    for (let gx = -740; gx <= 740; gx += 19) {
+      if (Math.max(Math.abs(gx), Math.abs(gz)) < 532) continue;
+      const x = gx + (rnd() - 0.5) * 4, z = gz + (rnd() - 0.5) * 4;
+      if (x > shoreW(z) - 22 && x < shoreE(z) + 22) continue;
+      if (mq.some((m) => Math.hypot(m.x - x, m.z - z) < (m.big ? 52 : 36))) continue;
+      const w = 10 + rnd() * 5, d = 9 + rnd() * 5;
+      const ys = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => terrainY(x + a, z + b));
+      const y0 = Math.min(...ys) - 0.5, rise = Math.max(...ys) - y0;
+      const st = styleFor(x, z, rnd, false);
+      buildings.push({ x, z, w, d, ang: 0, front: 0, facade: Math.floor(rnd() * 2), seed: rnd(), y0, ...st, h: st.h + rise, outer: true });
     }
   }
 }
@@ -383,7 +451,7 @@ function placeStreetside(rnd) {
       const treeHere = Math.round(s / 14) % 3 !== 1; // her üç noktadan ikisine ağaç
       for (const sd of [-1, 1]) {
         // sahil: su tarafını belirle
-        const ox = p.x + p.nx * sd * (r.w / 2 + 2.4), oz = p.z + p.nz * sd * (r.w / 2 + 2.4);
+        const ox = p.x + p.nx * sd * (r.w / 2 + 1.7), oz = p.z + p.nz * sd * (r.w / 2 + 1.7);
         const towardWater = isSahil && Math.abs(ox - xc(oz)) < Math.abs(p.x - xc(p.z));
         if (towardWater) {
           // Sahil yürüyüş yolu (promenad): lamba ve ağaç
