@@ -734,7 +734,7 @@ export function buildMap(progress = () => {}) {
 // ---------------- SAHİL HAYATI (İstanbul hissi) ----------------
 // Rıhtım boyunca: banklar, balıkçılar, simitçiler, çay bahçeleri, çöp kutuları, kediler; suyun kıyısında yalılar.
 // Her nesne props dizisine yazılır; çarpışacak olanlar ızgarada katı işaretlenir (SDF'den önce).
-function shoreFrame(side, z, u) {
+export function shoreFrame(side, z, u) {
   const f = side < 0 ? shoreW : shoreE;
   const dxdz = (f(z + 1) - f(z - 1)) / 2;
   let nx = 1, nz = -dxdz; const l = Math.hypot(nx, nz); nx /= l; nz /= l;
@@ -818,6 +818,15 @@ function placeSahilLife(rnd) {
       }
     }
   }
+  // Yürüyüş şeritleri: banklar (u≈1.9) ile tezgâhlar (u≈5) arası boş; iskele, köprü, yalı ve çay bahçesi hariç
+  for (const side of [-1, 1]) {
+    let z0 = null;
+    for (let z = -500; z <= 503; z += 3) {
+      const ok = z <= 500 && !blocked(side, z) && !inYali(side, z) && !inGarden(side, z);
+      if (ok && z0 == null) z0 = z;
+      if (!ok && z0 != null) { if (z - 3 - z0 >= 24) promenade.push({ side, z0: z0 + 2, z1: z - 5 }); z0 = null; }
+    }
+  }
   // Çay bahçesi kedileri
   for (const g of gardenAt) for (let k = 0; k < 3; k++) {
     const fr = shoreFrame(g.side, g.z + (rnd() - 0.5) * 24, 1.0 + rnd() * 0.6);
@@ -875,6 +884,7 @@ function placeStations() {
 // ---------------- T1 TRAMVAYI (Divanyolu) ----------------
 // Gerçek T1 hattı Sultanahmet'ten Çemberlitaş ve Beyazıt'a Divanyolu'ndan geçer. Haritadaki Divanyolu Caddesi'nin
 // ortasına ray, kenarlarına katener direkleri, kaldırımlara durak sundurmaları yerleştirilir.
+export const promenade = [];
 export const tram = { ok: false, z: 0, x0: 0, x1: 0, stops: [], poles: [], shelters: [] };
 function placeTram() {
   const r = roads.find((q) => q.name === 'Divanyolu Caddesi');

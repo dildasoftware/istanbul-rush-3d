@@ -21,6 +21,7 @@
 - **Hedefler:** Haftalık 5 görev ve sandık, 24 caddede sokak rekorları, skor tablosu (isteğe bağlı çevrimiçi sunucu).
 - **Ayarlar:** Otomatik gaz, eğerek sürüş, direksiyon hassasiyeti, dokunmatik tuş boyutu, ABS, denge kontrolü, drift yardımı, ses seviyesi. İlk sürüşte adım adım rehber.
 - **Tarihi Yarımada:** Ayasofya ve Sultanahmet Camii karşı karşıya; Çemberlitaş Sütunu ve Dikilitaş.
+- **Canlı sahil:** Yürüyen yayalar (yağmurda şemsiyeli), kestaneci ve mısırcı tezgâhları.
 - **T1 tramvayı:** Divanyolu'nda raylar, katener ve duraklar; tramvay duraklarda bekler, ışığa uyar, önüne çıkınca zil çalar.
 - **Lodos:** Köpüklü dalgalar, rıhtımı aşan sıçramalar, savrulan toz ve köprüde yan rüzgâr.
 - **Radyo ve hasar görselleri:** Ses dosyası olmadan çalan 4 istasyon (Boğaz FM'de hicaz makamı ve darbuka). Çarpma yönüne göre göçük, ağır hasarda çatlak ön cam.
