@@ -236,6 +236,8 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
   .smallOnly{display:block}
 }
 .credits{margin-top:12px;font-size:11px;line-height:1.5;color:#8b90a0;text-align:center}.credits b{color:#d7dae2}.credits a{color:#ffc531}
+.tprev{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:6px;padding:4px;border-radius:12px;background:rgba(0,0,0,.25)}.tprev canvas{width:100%;max-width:220px;height:auto}.tprev small{font-size:10px;color:#a6abb8;letter-spacing:.06em}
+@media (max-height:520px){.tprev canvas{max-width:150px}}
 </style>
 </head>
 <body>
@@ -255,7 +257,7 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
     <button class="setBtn smallOnly" id="recBtn">📋 Rekorlar ve görevler</button>
     <h4>Oyun modu</h4>
     <div class="modes" id="modes"></div>
-    <div id="trackBox" class="hidden"><h4>Pist</h4><div class="seg" id="segTrack"></div></div>
+    <div id="trackBox" class="hidden"><h4>Pist</h4><div class="seg" id="segTrack"></div><div class="tprev"><canvas id="trackPrev" width="220" height="110"></canvas><small id="trackInfo"></small></div></div>
     <h4>Zaman</h4>
     <div class="seg" id="segTime"></div>
     <h4>Hava</h4>

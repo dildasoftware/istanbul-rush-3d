@@ -43,9 +43,29 @@ export function buildMenu(defs, settings, cb) {
       el.appendChild(b);
     }
   };
-  seg($('segTrack'), TRACKS, 'track', cb.track);
+  // pist önizlemesi: seçili pistin çizgisi, kıyı çizgisi ve başlangıç noktası
+  const drawTrack = () => {
+    const c = $('trackPrev'); if (!c || !M.paths.tracks) return;
+    const t = M.paths.tracks[settings.track] || M.paths.tracks.bogaz, P = t.path;
+    const g = c.getContext('2d'), W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let s2 = 0; s2 < P.len; s2 += 8) { const p = M.samplePath(P, s2); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    const pad = 10, sc = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (z1 - z0 || 1));
+    const ox = (W - (x1 - x0) * sc) / 2, oz = (H - (z1 - z0) * sc) / 2;
+    const X = (x) => ox + (x - x0) * sc, Z = (z) => oz + (z - z0) * sc;
+    // Boğaz kıyıları
+    g.strokeStyle = 'rgba(56,189,248,.45)'; g.lineWidth = 2;
+    for (const f of [M.shoreW, M.shoreE]) { g.beginPath(); for (let z = z0 - 40; z <= z1 + 40; z += 6) { const x = f(z); z === z0 - 40 ? g.moveTo(X(x), Z(z)) : g.lineTo(X(x), Z(z)); } g.stroke(); }
+    g.strokeStyle = '#ffc531'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+    for (let s2 = 0; s2 <= P.len; s2 += 6) { const p = M.samplePath(P, s2 % P.len); s2 === 0 ? g.moveTo(X(p.x), Z(p.z)) : g.lineTo(X(p.x), Z(p.z)); }
+    g.closePath(); g.stroke();
+    const p0 = M.samplePath(P, 0); g.fillStyle = '#e11d48'; g.beginPath(); g.arc(X(p0.x), Z(p0.z), 4, 0, Math.PI * 2); g.fill();
+    $('trackInfo').textContent = `${t.name} · ${(P.len / 1000).toFixed(2)} km`;
+  };
+  seg($('segTrack'), TRACKS, 'track', (id) => { drawTrack(); cb.track && cb.track(id); });
   const trackVis = () => $('trackBox').classList.toggle('hidden', !(settings.mode === 'race' || settings.mode === 'time'));
-  trackVis();
+  trackVis(); drawTrack();
   seg($('segTime'), TIMES, 'time', cb.time);
   seg($('segWeather'), WEATHERS, 'weather', cb.weather);
   seg($('segQuality'), QUALITIES, 'quality', cb.quality);
