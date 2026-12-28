@@ -258,6 +258,7 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
   body.showModes .mleft{display:flex}
   body.showModes #menu::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,.55);pointer-events:auto}
   .mleft .setBtn{display:none}
+  #modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#modes .mode{margin:0}.mleft #modes .mode span{display:none}
   .modesDone{display:block;margin-top:6px;font-size:17px;padding:12px}
   .mode span{display:block}
   /* araç kartı: tam genişlik, ok tuşları iki yanda, alt satırlar tam genişlik */
@@ -322,6 +323,29 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
   #tut,#delta{top:calc(84px + env(safe-area-inset-top))}#tut{padding:6px 14px;gap:1px;max-width:46vw}#tut b{font-size:14px}#tut span{font-size:12px}#tut i{font-size:9px;letter-spacing:.06em}
   #toast{font-size:14px;max-width:40vw;bottom:auto;top:calc(146px + env(safe-area-inset-top))}
 }
+/* ---------- Yol seçici ---------- */
+.road{margin-top:6px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.road canvas{display:block;width:100%;height:auto}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px;text-align:center}
+.rrow .arrow{width:42px;height:42px;font-size:15px}
+.rrow b{display:block;font-size:15px;font-style:italic;font-weight:900;line-height:1.25}
+.rrow small{display:block;font-size:11px;color:var(--dim);line-height:1.3}.rrow small:first-child{color:var(--gold)}
+#segWeather{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+/* ---------- Garajda araç inceleme ---------- */
+#carBar{position:absolute;left:50%;bottom:calc(240px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100vw - 20px)}
+#carBar button{min-height:42px;padding:0 15px;border-radius:21px;background:rgba(20,22,28,.72);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:800;font-size:13px;white-space:nowrap;touch-action:manipulation}
+#carBar button.on{background:var(--gold);border-color:var(--gold);color:#111}
+#carBar button.hidden{display:none}
+#carBar small{display:none;flex-basis:100%;text-align:center;color:rgba(255,255,255,.72);font-size:12px;order:-1}
+body.inspect #menu>*:not(#carBar){display:none}
+body.inspect #carBar{left:50%;bottom:calc(20px + env(safe-area-inset-bottom))}
+body.inspect #carBar small{display:block}
+@media (max-width:380px){#carBar{gap:6px}#carBar button{padding:0 11px;font-size:12px}}
+@media (orientation:landscape) and (max-height:520px){
+  body:not(.inspect) #carBar{left:auto;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:none;flex-direction:row}
+  #carBar button{min-height:38px;padding:0 12px;font-size:12px}
+  body.inspect #carBar{bottom:calc(8px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -342,7 +366,7 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
     <button class="setBtn smallOnly" id="recBtn">📋 Rekorlar ve görevler</button>
     <h4>Oyun modu</h4>
     <div class="modes" id="modes"></div>
-    <div id="trackBox" class="hidden"><h4>Pist</h4><div class="seg" id="segTrack"></div><div class="tprev"><canvas id="trackPrev" width="220" height="110"></canvas><small id="trackInfo"></small></div></div>
+    <div id="trackBox"><h4>Yol</h4><div class="road"><canvas id="trackPrev" width="300" height="140" aria-hidden="true"></canvas><div class="rrow"><button class="arrow" id="prevRoad" aria-label="Önceki yol">◀</button><div><small id="roadTag"></small><b id="roadName"></b><small id="trackInfo"></small></div><button class="arrow" id="nextRoad" aria-label="Sonraki yol">▶</button></div></div></div>
     <h4>Zaman</h4>
     <div class="seg" id="segTime"></div>
     <h4>Hava</h4>
@@ -352,6 +376,7 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
     <button class="go modesDone" id="modesDone">Tamam</button>
   </div>
   <div class="mright panel" id="records"></div>
+  <div id="carBar" role="toolbar" aria-label="Aracı incele"><button id="cbDoor">Kapılar</button><button id="cbHood">Kaput</button><button id="cbTrunk">Bagaj</button><button id="cbView">⤢ İncele</button><small>Sürükle: çevir · Dokun: aç, kapat · İki parmak: yakınlaş</small></div>
   <div class="mbottom panel">
     <button class="modeToggle" id="modeToggle"><span id="mtMode">Serbest Sürüş</span><small id="mtSub"></small><i>▾</i></button>
     <button class="arrow" id="prevCar">◀</button>

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { GB, Batch, mtx } from './geom.js';
 import { curve, lerp, clamp } from './util.js';
 import * as T from './textures.js';
+import { buildOpenings } from './carparts.js';
+import { lampLit } from './atmos.js';
 
 export const CAR_DEFS = [
   {
@@ -111,7 +113,7 @@ export const CAR_DEFS = [
   },
   {
     id: 'dolmus', name: 'Sarı Dolmuş', tag: 'Efsane', desc: 'İstanbul’un efsane sarı dolmuşu. Ağır, uzun ama bir o kadar eğlenceli. Kariyerde Beşiktaş kulübünü yen.',
-    L: 5.4, Wd: 2.0, wheelR: 0.36, wheelW: 0.26, axF: 0.15, axR: 0.82, unlock: 'besiktas',
+    L: 5.4, Wd: 2.0, wheelR: 0.36, wheelW: 0.26, axF: 0.15, axR: 0.82, unlock: 'besiktas', doorR: 0.42,
     paints: ['#f5c400', '#f4f4f0', '#2b6e4f', '#1d3557', '#c8102e', '#f5c400'],
     body: {
       top: [[0, 0.74], [0.03, 0.86], [0.08, 0.98], [0.13, 1.06], [0.2, 1.08], [0.9, 1.1], [0.97, 1.08], [1, 1.0]],
@@ -168,6 +170,7 @@ function sharedMats() {
   shared.dolmusSign = new THREE.MeshStandardMaterial({ map: dsign, emissive: 0xffffff, emissiveMap: dsign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
+  for (const k of ['tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
   return shared;
 }
 // Metalik boya pulu: nesne uzayında sabit, bakış açısına göre parlayan küçük benekler (UV gerektirmez)
@@ -192,7 +195,7 @@ function addFlake(m) {
   return m;
 }
 export function paintMaterial(hex) {
-  return addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }));
+  return lampLit(addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 })), { k: 0.9 });
 }
 export function carMaterials() { return sharedMats(); }
 
@@ -344,17 +347,21 @@ export function buildCar(def, opts = {}) {
     }
   }
   let tintLevel = opts.tint ?? 1;
+  let cabParts = [{ mesh: { geometry: cabGeo }, flags: roofFlags }], open = null;
   const setCabColors = (hex) => {
     const c = new THREE.Color(hex);
     const roofC = C.roofBlack ? new THREE.Color(0x0e0f11) : c;
     const glass = new THREE.Color([0x1c262e, 0x07090b, 0x020203][tintLevel]);
-    const col = cabGeo.attributes.color;
-    for (let i = 0; i < col.count; i++) {
-      const f = roofFlags[i];
-      const cc = f === 1 ? roofC : f === 2 ? new THREE.Color(0x0a0a0a) : glass;
-      col.setXYZ(i, cc.r, cc.g, cc.b);
+    const seal = new THREE.Color(0x0a0a0a);
+    for (const { mesh, flags } of cabParts) {
+      const col = mesh.geometry.attributes.color;
+      for (let i = 0; i < col.count; i++) {
+        const f = flags[i];
+        const cc = f === 1 ? roofC : f === 2 ? seal : glass;
+        col.setXYZ(i, cc.r, cc.g, cc.b);
+      }
+      col.needsUpdate = true;
     }
-    col.needsUpdate = true;
   };
   setCabColors(paintHex);
 
@@ -407,7 +414,7 @@ export function buildCar(def, opts = {}) {
       gb.quad(a, b, c, d, h.n.x, h.n.y, h.n.z);
     }
     if (gb.empty) return null;
-    const m = new THREE.Mesh(gb.build(false), mat);
+    const m = new THREE.Mesh(gb.build(false), mat); m.userData.strip = dir;
     visual.add(m);
     return m;
   }
@@ -472,9 +479,12 @@ export function buildCar(def, opts = {}) {
   // Teker yuvaları (içeriden görünmesin)
   for (const zw of [zF, zRr]) {
     const ww = HW * 2 - def.wheelW * 2 - 0.1;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(ww, archR + R - 0.15, archR * 2), S.well);
-    m.position.set(0, 0.15 + (archR + R - 0.15) / 2, zw);
-    visual.add(m);
+    // açılan parçalı araçta yuvalar iki yana ayrılır: ortada motor ve bagaj yeri kalır
+    for (const sx of opts.openings ? [-1, 1] : [0]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx ? 0.24 : ww, archR + R - 0.15, archR * 2), S.well);
+      m.position.set(sx * (ww / 2 - 0.12), 0.15 + (archR + R - 0.15) / 2, zw);
+      visual.add(m);
+    }
   }
   // Alt gövde
   {
@@ -619,15 +629,21 @@ export function buildCar(def, opts = {}) {
   }
 
   group.userData = { def };
+  if (opts.openings) {
+    open = buildOpenings({ def, visual, S, paint, bodyMesh, cabMesh, bodyGeo, cabGeo, roofFlags, zOf, topY, halfW, cabTop, zF, zRr, archR, lights });
+    cabParts = open.cabMeshes; cabGeo.dispose(); setCabColors(paintHex);
+  }
   // Gövde parçalarını birleştir (ışıklar kendi malzemesinde kalır), tekerlek içlerini birleştir
   const optimize = (keepList = []) => {
-    flattenInto(visual, { keep: (o) => o === cabMesh || keepList.includes(o) });
+    const keep = (o) => o === cabMesh || keepList.includes(o) || (open && open.cabMeshes.some((c) => c.mesh === o));
+    flattenInto(visual, { keep });
+    if (open) for (const p of open.parts) flattenInto(p.group, { keep });
     for (const w of wheels) { w.spin.userData.flatten = true; flattenInto(w.spin); }
   };
   return {
-    optimize,
+    optimize, open,
     group, visual, wheels, lights, bodyMesh, cabMesh, paint,
-    setPaint(hex) { paint.color.set(hex); setCabColors(hex); this.paintHex = hex; },
+    setPaint(hex) { paint.color.set(hex); if (open) open.jamb.color.set(hex); setCabColors(hex); this.paintHex = hex; },
     paintHex: paintHex,
     setTint(level) { tintLevel = level; setCabColors(this.paintHex); },
     setRim(hex) { const m = wheelMats.get(opts.uniqueWheels || def.id); if (m) m.rim.color.set(hex ?? def.rimColor); },

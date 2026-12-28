@@ -55,6 +55,7 @@ import { createLeaderboard } from './leaderboard.js';
 import { createWeekly } from './weekly.js';
 import { CLUBS, findEvent, carUnlocked, unlockText, timeTarget, renderCareer } from './career.js';
 import * as T from './textures.js';
+import { lampU, wetU, lampLit } from './atmos.js';
 import { store, clamp, damp, dampAngle, lerp, isTouchDevice, wrapAngle } from './util.js';
 
 const $ = UI.$;
@@ -181,6 +182,7 @@ export async function startGame() {
     audio.tone('sine', 1320, 1310, 0.35, vol, 0); audio.tone('sine', 1320, 1310, 0.35, vol, 0.28);
     if (warn) audio.tone('sine', 1320, 1310, 0.35, vol, 0.56);
   };
+  scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.emissiveMap) lampLit(o.material); });
   setLoad(0.7, 'Garaj ışıkları yakılıyor…');
   await nextFrame();
 
@@ -219,7 +221,41 @@ export async function startGame() {
   const garageShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: T.makeRadial('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
   garageShadow.rotation.x = -Math.PI / 2; garageShadow.position.y = 0.09;
   const garageCarHolder = new THREE.Group(); garage.add(garageCarHolder); garageCarHolder.add(garageShadow);
-  let garageCar = null, garageRot = 0.6, dragX = null;
+  let garageCar = null, garageRot = 0.6, garageHold = null;
+  // Garaj görünümü: tek parmak çevirir (bırakınca süzülerek durur), iki parmak yakınlaştırır, dokununca parça açılır
+  const PART_BTN = { cbDoor: ['doorL', 'doorR'], cbHood: ['hood'], cbTrunk: ['trunk'] };
+  const gRay = new THREE.Raycaster();
+  const gv = {
+    vel: 0, el: 0, zoom: 1, idle: 9, aim: null, inspect: false, k: 0, pts: new Map(), moved: 0, pinch: 0,
+    down(e) { this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (this.pts.size === 1) { this.moved = 0; this.vel = 0; } else { this.moved = 99; this.pinch = 0; } this.idle = 0; this.aim = null; },
+    move(e) {
+      const p = this.pts.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y, now = performance.now(), dt = Math.max(0.004, (now - p.t) / 1000);
+      p.x = e.clientX; p.y = e.clientY; p.t = now; this.idle = 0;
+      if (this.pts.size === 1) {
+        this.moved += Math.abs(dx) + Math.abs(dy);
+        const r = dx * Math.min(0.012, 5.2 / innerWidth); // ekranı boydan boya çekmek yaklaşık bir tam tura yakın
+        garageRot += r; this.vel = lerp(this.vel, clamp(r / dt, -9, 9), 0.5);
+        if (this.inspect) this.el = clamp(this.el + dy * 0.004, -0.06, 0.75);
+      } else if (this.pts.size === 2) {
+        const [a, b] = [...this.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this.pinch) this.zoom = clamp(this.zoom * this.pinch / Math.max(20, d), 0.55, 1.35);
+        this.pinch = d;
+      }
+    },
+    up(e, ok) {
+      const p = this.pts.get(e.pointerId); if (!p) return;
+      this.pts.delete(e.pointerId); this.pinch = 0;
+      if (performance.now() - p.t > 90) this.vel = 0; // parmak durup kalktıysa savrulma yok
+      if (ok && state === 'menu' && this.moved < 9 && !this.pts.size) { this.vel = 0; tapCar(e.clientX, e.clientY); }
+    },
+  };
+  function tapCar(x, y) {
+    if (!garageCar || !garageCar.open) return;
+    gRay.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), gCam);
+    const h = gRay.intersectObject(garageCar.group, true).find((q) => q.object.visible && !q.object.material.transparent);
+    for (let o = h && h.object; o; o = o.parent) if (o.userData.part) { partToggle([o.userData.part], undefined, false); return; }
+  }
 
   // Neon alt ışık: araç altında renkli parıltı + zemine düşen ışık
   const neonTex = T.makeRadial('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
@@ -239,7 +275,7 @@ export async function startGame() {
     const def = CAR_DEFS[settings.car];
     const pi = settings.paints[def.id] ?? 0;
     if (garageCar) { garageCarHolder.remove(garageCar.group); disposeCar(garageCar); }
-    garageCar = buildCar(def, { paint: def.paints[pi], uniqueWheels: 'player-' + def.id, tint: getTune(def.id).tint });
+    garageCar = buildCar(def, { openings: true, paint: def.paints[pi], uniqueWheels: 'player-' + def.id, tint: getTune(def.id).tint });
     garageCar.optimize();
     garageNeon = addNeon(garageCar, def);
     applyLook(garageCar, def, garageNeon);
@@ -251,11 +287,13 @@ export async function startGame() {
     garageCar.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
     if (garageCar.lights.head) garageCar.lights.head.forEach((m) => (m.material = m.material));
     garageCarHolder.add(garageCar.group);
+    carBarSync();
     UI.showCar(def, pi, (i) => { settings.paints[def.id] = i; garageCar.setPaint(def.paints[i]); save(); }, getTune(def.id));
     const locked = !carUnlocked(records, def);
     if (locked) { $('carTag').textContent = '🔒 ' + def.tag; $('carDesc').textContent = unlockText(def); }
     $('goBtn').textContent = locked && settings.mode !== 'career' ? 'KİLİTLİ 🔒' : settings.mode === 'career' ? 'KARİYER ▸' : 'SÜR ▸';
   }
+  const gIns = new THREE.Vector3();
   function disposeCar(c) {
     c.group.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   }
@@ -273,6 +311,7 @@ export async function startGame() {
   let racers = [];
   let state = 'loading';
   const G = {};
+  const TKEY = { bogaz: '', yarimada: '_y', kopru: '_k', anadolu: '_a' }; // pist başına ayrı rekor
   const cam = { mode: Math.max(0, Math.min(4, settings.cam | 0)), pos: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, shake: 0, orbit: 0 };
 
   // Kontrol noktası kapısı
@@ -459,9 +498,50 @@ export async function startGame() {
   input.on('mute', () => $('muteBtn').click());
   // Garajda sürükleyerek aracı döndür
   canvas.setAttribute('tabindex', '-1');
-  canvas.addEventListener('pointerdown', (e) => { try { canvas.focus({ preventScroll: true }); } catch (_) {} if (state === 'menu') dragX = e.clientX; });
-  addEventListener('pointermove', (e) => { if (state === 'menu' && dragX != null) { garageRot += (e.clientX - dragX) * 0.01; dragX = e.clientX; } });
-  addEventListener('pointerup', () => { dragX = null; });
+  canvas.addEventListener('pointerdown', (e) => { try { canvas.focus({ preventScroll: true }); } catch (_) {} if (state === 'menu') gv.down(e); });
+  addEventListener('pointermove', (e) => { if (state === 'menu') gv.move(e); });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => gv.up(e, ev === 'pointerup'));
+  canvas.addEventListener('wheel', (e) => { if (state === 'menu') { gv.zoom = clamp(gv.zoom * (1 + Math.sign(e.deltaY) * 0.07), 0.55, 1.35); gv.idle = 0; } }, { passive: true });
+  addEventListener('keydown', (e) => {
+    if (state !== 'menu' || !gv.inspect) return;
+    if (e.code === 'Escape') setInspect(false);
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') gv.vel = -2.2; if (e.code === 'ArrowRight' || e.code === 'KeyD') gv.vel = 2.2;
+    gv.idle = 0; gv.aim = null;
+  });
+
+  // ---------- Garajda inceleme: parmakla çevir, yakınlaş, kapı/kaput/bagaj aç ----------
+  // parça açılınca araç o tarafını kameraya döner
+  const PART_AIM = { doorL: -0.42, doorR: 1.52, hood: 0.95, trunk: 3.2 };
+  function carBarSync() {
+    const o = garageCar && garageCar.open; if (!o) return;
+    for (const [id, list] of Object.entries(PART_BTN)) {
+      const have = list.some((p) => o.has(p)), on = list.some((p) => o.isOpen(p));
+      $(id).classList.toggle('hidden', !have); $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on);
+    }
+  }
+  function partToggle(list, on, aim = true) {
+    const o = garageCar && garageCar.open; if (!o) return;
+    audio.init();
+    list = list.filter((p) => o.has(p));
+    const v = on ?? !list.some((p) => o.isOpen(p));
+    let ch = false;
+    for (const p of list) if (o.isOpen(p) !== v) { o.toggle(p, v); ch = true; }
+    if (ch && v) { audio.doorOpen(); if (aim) gv.aim = PART_AIM[list[0]]; }
+    gv.vel = 0; gv.idle = 0; carBarSync();
+  }
+  function setInspect(on) {
+    gv.inspect = on; document.body.classList.toggle('inspect', on); gv.zoom = 1; gv.idle = 0; if (!on) gv.el = 0;
+    $('cbView').textContent = on ? '✕ Kapat' : '⤢ İncele'; placeCarBar();
+  }
+  function placeCarBar() {
+    const b = document.querySelector('.mbottom').getBoundingClientRect(), bar = $('carBar');
+    if (gv.inspect || !b.height || innerHeight <= 520) { bar.style.left = bar.style.bottom = ''; return; }
+    bar.style.left = b.left + b.width / 2 + 'px'; bar.style.bottom = innerHeight - b.top + 10 + 'px';
+  }
+  for (const [id, list] of Object.entries(PART_BTN)) $(id).onclick = () => partToggle(list);
+  $('cbView').onclick = () => setInspect(!gv.inspect);
+  if (window.ResizeObserver) new ResizeObserver(placeCarBar).observe(document.querySelector('.mbottom'));
+  addEventListener('resize', placeCarBar);
 
   const CAM_NAMES = ['Takip kamerası', 'Uzak kamera', 'Kokpit kamerası', 'Kaput kamerası', 'Sinematik kamera'];
   function cycleCam() { cam.mode = (cam.mode + 1) % CAM_NAMES.length; settings.cam = cam.mode; save(); UI.toast(CAM_NAMES[cam.mode], 900); }
@@ -570,7 +650,7 @@ export async function startGame() {
     applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
     veh.s = tunedStats(def, getTune(def.id));
-    veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : settings.weather === 'lodos' ? 0.97 : 1;
+    veh.gripMul = settings.weather === 'storm' ? 0.74 : settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : settings.weather === 'lodos' ? 0.97 : 1;
     const mode = evInfo ? evInfo.ev.type : settings.mode === 'career' ? 'free' : settings.mode;
     const ev = evInfo ? evInfo.ev : null;
     // pist: kariyer etkinliği kendi pistini, diğerleri menüdeki seçimi kullanır
@@ -579,9 +659,9 @@ export async function startGame() {
     if (ev && (ev.weather || ev.time)) { world.applyTime(ev.time || (settings.time === 'cycle' ? 'sunset' : settings.time), ev.weather || settings.weather); G0.envOverride = true; }
     else if (G0.envOverride) { G0.envOverride = false; applyTimeSetting(true); }
     const wx = (ev && ev.weather) || settings.weather;
-    veh.gripMul = wx === 'rain' ? 0.8 : wx === 'snow' ? 0.6 : wx === 'fog' ? 0.95 : wx === 'lodos' ? 0.97 : 1;
+    veh.gripMul = wx === 'storm' ? 0.74 : wx === 'rain' ? 0.8 : wx === 'snow' ? 0.6 : wx === 'fog' ? 0.95 : wx === 'lodos' ? 0.97 : 1;
     if (wx === 'lodos') setTimeout(() => UI.toast('🌬️ Lodos esiyor: köprülerde yan rüzgâr, sahilde dalga', 2600), 900);
-    G.laps = (ev && ev.laps) || (G.track === 'yarimada' && mode === 'race' ? 4 : LAPS[mode]) || 1;
+    G.laps = (ev && ev.laps) || (mode === 'race' && G.track === 'yarimada' ? 4 : LAPS[mode]) || 1;
     G.taxiRides = 0;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
@@ -620,7 +700,7 @@ export async function startGame() {
       G.countdown = 3.6;
       input.enabled = false;
     } else {
-      const sp = M.spawnPoint('free');
+      const sp = M.routeSpawn(ev ? 'sahil' : settings.route || 'sahil');
       veh.reset(sp.x, sp.z, sp.heading);
       input.enabled = true;
       if (mode === 'taxi') newPassenger();
@@ -633,6 +713,7 @@ export async function startGame() {
     }
     cam.h = veh.h;
     cam.pos.set(veh.x - Math.sin(veh.h) * 8, 4, veh.z - Math.cos(veh.h) * 8);
+    if (gv.inspect) setInspect(false);
     $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
     $('touch').classList.toggle('hidden', !touch);
     document.body.classList.add('playing');
@@ -1049,7 +1130,7 @@ export async function startGame() {
     let title, body;
     if (G.mode === 'race') {
       const pos = G.pos;
-      const rk = G.track === 'yarimada' ? 'race_y' : 'race';
+      const rk = 'race' + TKEY[G.track];
       if (pos === 1) { lb.submit(rk, t, player.def.id); weekly.add('raceWin', 1); }
       const best = records[rk] == null || t < records[rk];
       if (pos === 1 && best) records[rk] = t;
@@ -1058,7 +1139,7 @@ export async function startGame() {
       title = pos === 1 ? 'Birincisin! 🏆' : `${pos}. oldun`;
       body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records[rk])}<br>Ödül: <b>₺${prize}</b>`;
     } else {
-      const tk = G.track === 'yarimada' ? 'time_y' : 'time';
+      const tk = 'time' + TKEY[G.track];
       const prevBest = records[tk];
       const best = records[tk] == null || t < records[tk];
       if (best) records[tk] = t;
@@ -1208,8 +1289,8 @@ export async function startGame() {
     const night = tmode() === 'night' || world.weather !== 'clear';
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
-    player.spot.intensity = tmode() === 'night' ? 180 : world.weather !== 'clear' ? 60 : 0;
-    player.beamMat.opacity = tmode() === 'night' ? (world.weather === 'clear' ? 0.05 : 0.1) : world.weather !== 'clear' ? 0.035 : 0;
+    player.spot.intensity = tmode() === 'night' ? 180 : tmode() !== 'day' && world.weather !== 'clear' ? 60 : 0;
+    player.beamMat.opacity = tmode() === 'night' ? (world.weather === 'clear' ? 0.03 : 0.045) : tmode() !== 'day' && world.weather !== 'clear' ? 0.02 : 0;
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
   }
@@ -1226,7 +1307,7 @@ export async function startGame() {
     const wheelsList = [[track, zr, 'rl'], [-track, zr, 'rr']];
     if (front) wheelsList.push([track, zf, 'fl'], [-track, zf, 'fr']);
     else { skid.add('fl', 0, 0, 0, 0, 0); skid.add('fr', 0, 0, 0, 0, 0); }
-    const wet = world.weather === 'rain', snow = world.weather === 'snow';
+    const wet = world.weather === 'rain' || world.weather === 'storm', snow = world.weather === 'snow';
     for (const [lx, lz, id] of wheelsList) {
       const [x, z] = w2w(lx, lz);
       skid.add(id, x, z, fx, fz, snow ? v.skid * 0.5 : wet ? v.skid * 0.3 : v.skid);
@@ -1264,11 +1345,11 @@ export async function startGame() {
       }
     }
     v.impact = 0;
-    // Hasar dumanı: kaputtan gri, ağır hasarda siyah duman ve kıvılcım
-    if (v.damage > 0.45 && Math.random() < dt * (8 + v.damage * 26)) {
+    // Hasar: kaputtan hafif tütme
+    if (v.damage > 0.6 && Math.random() < dt * 7) { // ince, hemen dağılan tütme: aracı ve yolu kapatmaz
       const [x, z] = w2w((Math.random() - 0.5) * 0.6, d.L * 0.32);
-      const heavy = v.damage > 0.75, lum = (heavy ? 0.16 : 0.5) * (tmode() === 'night' ? 0.6 : 1);
-      parts.emit(x, 1.0, z, -v.vx * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random(), -v.vz * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 0.8, heavy ? 0.9 : 0.6, 1.6, lum, lum, lum, heavy ? 0.5 : 0.32);
+      const lum = 0.42 * (tmode() === 'night' ? 0.5 : 1);
+      parts.emit(x, 1.0, z, -v.vx * 0.25 + (Math.random() - 0.5) * 0.6, 1.2 + Math.random(), -v.vz * 0.25 + (Math.random() - 0.5) * 0.6, 0.7 + Math.random() * 0.4, 0.22, 0.55, lum, lum, lum, 0.05);
     }
     parts.update(dt, renderer.domElement.height);
   }
@@ -1371,7 +1452,17 @@ export async function startGame() {
     const dt = Math.min(rawDt, 0.2);
     const time = timer.getElapsed();
     if (state === 'menu' || state === 'loading') {
-      garageRot += dt * 0.25;
+      gv.idle += dt;
+      if (garageHold != null) garageRot = garageHold;
+      else if (gv.aim != null) { // en kısa yoldan hedef açıya dön
+        const d = Math.atan2(Math.sin(gv.aim - garageRot), Math.cos(gv.aim - garageRot));
+        garageRot += d * (1 - Math.exp(-dt * 4)); if (Math.abs(d) < 0.01) gv.aim = null;
+      } else if (!gv.pts.size) {
+        garageRot += gv.vel * dt; gv.vel *= Math.exp(-dt * 3.2);
+        if (gv.idle > 6) garageRot += dt * 0.25 * Math.min(1, (gv.idle - 6) / 1.5);
+      }
+      if (garageCar && garageCar.open && garageCar.open.update(dt).length) audio.doorShut();
+      gv.k = damp(gv.k, gv.inspect ? 1 : 0, 6, dt);
       garageCarHolder.rotation.y = garageRot;
       const asp = innerWidth / innerHeight;
       gCam.aspect = asp;
@@ -1384,13 +1475,22 @@ export async function startGame() {
         gCam.position.set(Math.sin(0.55) * r, 2.0 + (big - 1) * 0.8, Math.cos(0.55) * r);
         gCam.lookAt(0, 0.55 + (big - 1) * 0.6, 0);
         const H = innerHeight, Wd = innerWidth;
-        gCam.setViewOffset(Wd, H, 0, H * 0.15, Wd, H);
+        gCam.setViewOffset(Wd, H, 0, H * lerp(0.15, 0.03, gv.k), Wd, H);
       } else {
         const r = 9.2 * big;
         gCam.fov = 32;
         gCam.position.set(Math.sin(0.55) * r, 1.6 * (0.6 + 0.4 * big) + (big - 1) * 0.8, Math.cos(0.55) * r);
         gCam.lookAt(-0.9 * big, 0.05 + (big - 1) * 0.9, 0);
-        if (gCam.view && gCam.view.enabled) gCam.clearViewOffset();
+        // alçak yan ekran: araç, alttaki kartın üstünde kalan boşluğa sığsın
+        if (innerHeight <= 520 && gv.k < 0.98) { gCam.position.multiplyScalar(lerp(1.42, 1, gv.k)); gCam.setViewOffset(innerWidth, innerHeight, innerWidth * -0.07 * (1 - gv.k), innerHeight * 0.17 * (1 - gv.k), innerWidth, innerHeight); }
+        else if (gCam.view && gCam.view.enabled) gCam.clearViewOffset();
+      }
+      if (gv.k > 0.001 || gv.zoom !== 1) { // inceleme: araç ortada, yükseklik ve yakınlık parmakla
+        const r = (asp < 1 ? 9.0 * clamp(0.98 / asp, 1, 2.4) : 8.6) * big * gv.zoom, el = 0.17 + gv.el, fv = gCam.fov, zm = lerp(gv.zoom, 1, gv.k);
+        gCam.position.multiplyScalar(zm);
+        gCam.position.lerp(gIns.set(Math.sin(0.55) * Math.cos(el) * r, 0.65 + Math.sin(el) * r, Math.cos(0.55) * Math.cos(el) * r), gv.k);
+        gCam.fov = lerp(fv, asp < 1 ? 40 : 34, gv.k);
+        gCam.lookAt(asp < 1 ? 0 : -0.9 * big * (1 - gv.k), lerp(asp < 1 ? 0.55 : 0.05 + (big - 1) * 0.9, 0.62 * big, gv.k), 0);
       }
       gCam.updateProjectionMatrix();
       render(garage, gCam);
@@ -1519,6 +1619,7 @@ export async function startGame() {
         G.hinted = true;
         UI.toast(touch ? 'Sürmek için sağ alttaki GAZ düğmesine basılı tut' : 'Klavye çalışmıyorsa oyunun üstüne bir kez tıkla, sonra W ya da ↑ tuşuna bas', 4200);
       }
+      stormUpdate(dt);
       audio.windG = world.wind ? world.wind.g : 0;
       audio.update(player.veh, inp.throttle, world.weather, true);
       audio.horn(inp.horn);
@@ -1581,13 +1682,24 @@ export async function startGame() {
       go: () => goPressed(),
     };
   }
+  // Fırtına: şimşek ve gök gürültüsü
+  const bolt = { t: 4, f: 0 };
+  function stormUpdate(dt) {
+    if (world.weather !== 'storm') { bolt.f = 0; return; }
+    bolt.t -= dt; bolt.f = Math.max(0, bolt.f - dt * 3.6);
+    if (bolt.t <= 0) { bolt.t = 5 + Math.random() * 11; bolt.f = 1; const d = Math.random(); if (audio.ctx) setTimeout(() => audio.thunder(d), 300 + d * 2200); }
+  }
   function render(sc, cm) {
-    renderer.toneMappingExposure = sc === garage ? 0.95 : (world.exposure || 0.6);
+    // garajda sokak lambası ve ıslaklık yok
+    lampU.lampI.value = sc === garage ? 0 : world.lampOn || 0;
+    world.viewH = renderer.domElement.height;
+    if (sc === scene && state !== 'menu') { world.reflect.allowed = settings.quality !== 'low' && !perf.bloomOff; world.reflect.quality = settings.quality; world.reflect.render(cm); }
+    renderer.toneMappingExposure = sc === garage ? 0.95 : (world.exposure || 0.6) * (1 + bolt.f * bolt.f * 1.3);
     const useCockpit = sc === scene && cam.mode === 2 && player && state !== 'menu' && state !== 'loading' && state !== 'photo';
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;
       if (cockpitPass) cockpitPass.enabled = useCockpit;
-      bloom.strength = sc === garage ? 0.06 : tmode() === 'night' ? 0.55 : tmode() === 'day' ? 0.0 : 0.2;
+      bloom.strength = sc === garage ? 0.06 : tmode() === 'night' ? 0.62 : tmode() === 'day' ? 0.0 : 0.2;
       bloom.threshold = sc === garage ? 1.6 : tmode() === 'night' ? 0.85 : 1.25;
       if (grade) {
         const v = player && sc !== garage ? player.veh : null;
@@ -1627,5 +1739,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, tramway, walkers, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
+  window.__irush = { gv, setInspect, get garageRot() { return garageRot; }, get garageCar() { return garageCar; }, setGarage: (r) => { garageHold = r; }, showGarageCar, police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, tramway, walkers, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }

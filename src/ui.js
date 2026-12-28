@@ -8,15 +8,18 @@ export { $ };
 export const MODES = [
   { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 20 nazar boncuğu' },
-  { id: 'race', name: 'Yarış', desc: '3 rakip · Boğaz Turu ya da Tarihi Yarımada' },
+  { id: 'race', name: 'Yarış', desc: '3 rakip · 4 farklı pist' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
-const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
+const WEATHERS = [['clear', 'Açık'], ['cloudy', 'Kapalı'], ['rain', 'Yağmur'], ['storm', 'Fırtına'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
-const TRACKS = [['bogaz', 'Boğaz Turu'], ['yarimada', 'Tarihi Yarımada']];
+const TRACKS = [['bogaz', 'Boğaz Turu'], ['kopru', 'İki Köprü'], ['yarimada', 'Tarihi Yarımada'], ['anadolu', 'Anadolu Yakası']];
+const isLap = (s) => s.mode === 'race' || s.mode === 'time';
+// yarışta pist, diğer modlarda çıkış yolu seçilir
+const roadOf = (s) => (isLap(s) ? TRACKS : M.ROUTES.map((r) => [r.id, r.name])).find((x) => x[0] === (isLap(s) ? s.track || 'bogaz' : s.route || 'sahil')) || TRACKS[0];
 
 export function fmtTime(t) {
   if (t == null || !isFinite(t)) return '--:--.--';
@@ -31,7 +34,7 @@ export function buildMenu(defs, settings, cb) {
     const m = MODES.find((x) => x.id === settings.mode);
     if ($('mtMode')) $('mtMode').textContent = m ? m.name : '';
     const parts = [];
-    if (settings.mode === 'race' || settings.mode === 'time') parts.push(lab(TRACKS, settings.track || 'bogaz'));
+    if (settings.mode !== 'career') parts.push(roadOf(settings)[1]);
     parts.push(lab(TIMES, settings.time), lab(WEATHERS, settings.weather));
     if ($('mtSub')) $('mtSub').textContent = parts.join(' · ');
   };
@@ -62,29 +65,45 @@ export function buildMenu(defs, settings, cb) {
       el.appendChild(b);
     }
   };
-  // pist önizlemesi: seçili pistin çizgisi, kıyı çizgisi ve başlangıç noktası
-  const drawTrack = () => {
+  // Yol seçici: araç seçer gibi ◀ ▶ ile gezilir. Yarışta pist, diğer modlarda çıkış yolu; harita üzerinde gösterilir
+  const drawRoad = () => {
     const c = $('trackPrev'); if (!c || !M.paths.tracks) return;
-    const t = M.paths.tracks[settings.track] || M.paths.tracks.bogaz, P = t.path;
+    const lap = isLap(settings), t = lap ? M.paths.tracks[settings.track] || M.paths.tracks.bogaz : null, P = t && t.path;
+    const rt = lap ? null : M.ROUTES.find((r) => r.id === settings.route) || M.ROUTES[0], sp = rt && M.routeSpawn(rt.id);
     const g = c.getContext('2d'), W = c.width, H = c.height;
-    g.clearRect(0, 0, W, H);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (let s2 = 0; s2 < P.len; s2 += 8) { const p = M.samplePath(P, s2); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
-    const pad = 10, sc = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (z1 - z0 || 1));
+    if (P) for (let s2 = 0; s2 < P.len; s2 += 8) { const p = M.samplePath(P, s2); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    else { x0 = sp.x - 210; x1 = sp.x + 210; z0 = sp.z - 105; z1 = sp.z + 105; }
+    const pad = P ? 14 : 0, sc = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (z1 - z0 || 1));
     const ox = (W - (x1 - x0) * sc) / 2, oz = (H - (z1 - z0) * sc) / 2;
     const X = (x) => ox + (x - x0) * sc, Z = (z) => oz + (z - z0) * sc;
-    // Boğaz kıyıları
-    g.strokeStyle = 'rgba(56,189,248,.45)'; g.lineWidth = 2;
-    for (const f of [M.shoreW, M.shoreE]) { g.beginPath(); for (let z = z0 - 40; z <= z1 + 40; z += 6) { const x = f(z); z === z0 - 40 ? g.moveTo(X(x), Z(z)) : g.lineTo(X(x), Z(z)); } g.stroke(); }
-    g.strokeStyle = '#ffc531'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
-    for (let s2 = 0; s2 <= P.len; s2 += 6) { const p = M.samplePath(P, s2 % P.len); s2 === 0 ? g.moveTo(X(p.x), Z(p.z)) : g.lineTo(X(p.x), Z(p.z)); }
-    g.closePath(); g.stroke();
-    const p0 = M.samplePath(P, 0); g.fillStyle = '#e11d48'; g.beginPath(); g.arc(X(p0.x), Z(p0.z), 4, 0, Math.PI * 2); g.fill();
-    $('trackInfo').textContent = `${t.name} · ${(P.len / 1000).toFixed(2)} km`;
+    g.fillStyle = '#2b2f36'; g.fillRect(0, 0, W, H);
+    // Boğaz
+    const za = z0 - oz / sc - 10, zb = z1 + oz / sc + 10;
+    g.fillStyle = '#123a4d'; g.beginPath();
+    for (let z = za; z <= zb; z += 5) g[z === za ? 'moveTo' : 'lineTo'](X(M.shoreW(z)), Z(z));
+    for (let z = zb; z >= za; z -= 5) g.lineTo(X(M.shoreE(z)), Z(z));
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.26)'; g.lineCap = 'round';
+    for (const r of M.roads) { g.lineWidth = Math.max(1, r.w * sc * 0.8); g.beginPath(); r.pts.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](X(p[0]), Z(p[1]))); g.stroke(); }
+    if (P) {
+      g.strokeStyle = '#ffc531'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.beginPath();
+      for (let s2 = 0; s2 <= P.len; s2 += 6) { const p = M.samplePath(P, s2 % P.len); s2 === 0 ? g.moveTo(X(p.x), Z(p.z)) : g.lineTo(X(p.x), Z(p.z)); }
+      g.closePath(); g.stroke();
+    }
+    const q = P ? M.samplePath(P, 0) : sp, h = P ? Math.atan2(q.dx, q.dz) : sp.heading;
+    g.save(); g.translate(X(q.x), Z(q.z)); g.rotate(-h); g.fillStyle = '#ff2d3d'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 11); g.lineTo(6.5, -7); g.lineTo(0, -3); g.lineTo(-6.5, -7); g.closePath(); g.fill(); g.stroke(); g.restore();
+    $('roadTag').textContent = P ? 'Yarış pisti' : rt.tag; $('roadName').textContent = P ? t.name : rt.name;
+    $('trackInfo').textContent = P ? `Tur ${(P.len / 1000).toFixed(2).replace('.', ',')} km` : rt.desc;
   };
-  seg($('segTrack'), TRACKS, 'track', (id) => { drawTrack(); cb.track && cb.track(id); });
-  const trackVis = () => $('trackBox').classList.toggle('hidden', !(settings.mode === 'race' || settings.mode === 'time'));
-  trackVis(); drawTrack();
+  const roadStep = (d) => {
+    const lap = isLap(settings), ids = lap ? TRACKS.map((x) => x[0]) : M.ROUTES.map((r) => r.id), key = lap ? 'track' : 'route';
+    settings[key] = ids[(Math.max(0, ids.indexOf(settings[key])) + d + ids.length) % ids.length];
+    drawRoad(); if (lap && cb.track) cb.track(settings.track); cb.change();
+  };
+  $('prevRoad').onclick = () => roadStep(-1); $('nextRoad').onclick = () => roadStep(1);
+  const trackVis = () => { $('trackBox').classList.toggle('hidden', settings.mode === 'career'); drawRoad(); };
+  trackVis();
   seg($('segTime'), TIMES, 'time', cb.time);
   seg($('segWeather'), WEATHERS, 'weather', cb.weather);
   seg($('segQuality'), QUALITIES, 'quality', cb.quality);
@@ -121,6 +140,8 @@ export function showRecords(rec, extra = '') {
     <div class="row">Yarış en iyi <b>${fmtTime(rec.race)}</b></div>
     <div class="row">Zamana karşı <b>${fmtTime(rec.time)}</b></div>
     ${rec.race_y != null || rec.time_y != null ? `<div class="row">Yarımada yarış · tur <b>${fmtTime(rec.race_y)} · ${fmtTime(rec.time_y)}</b></div>` : ''}
+    ${rec.race_k != null || rec.time_k != null ? `<div class="row">İki Köprü yarış · tur <b>${fmtTime(rec.race_k)} · ${fmtTime(rec.time_k)}</b></div>` : ''}
+    ${rec.race_a != null || rec.time_a != null ? `<div class="row">Anadolu yarış · tur <b>${fmtTime(rec.race_a)} · ${fmtTime(rec.time_a)}</b></div>` : ''}
     <div class="row">Bakiye <b style="color:#ffc531">₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
     <div class="row">Taksi yolcusu <b>${rec.rides || 0}</b></div>
     <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/20</b></div>

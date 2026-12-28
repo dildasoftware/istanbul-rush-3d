@@ -2,6 +2,7 @@
 // köprüler, camiler, Galata, Kız Kulesi, vapurlar, martılar, gökyüzü ve hava durumu.
 import * as THREE from 'three';
 import { createLodos } from './lodos.js';
+import { lampU, wetU, lampLit, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import * as M from './map.js';
@@ -17,6 +18,7 @@ const PALETTE_FAR = [[0.95, 0.9, 0.82], [0.9, 0.84, 0.76], [0.98, 0.95, 0.9], [0
 const chunkOf = (x, z) => clamp(Math.floor((x + M.W) / CHS), 0, CH - 1) + CH * clamp(Math.floor((z + M.W) / CHS), 0, CH - 1);
 
 // ======================================================================
+export const isWet = (w) => w === 'rain' || w === 'storm';
 export function createWorld(renderer, scene, quality) {
   const rnd = mulberry32(2026);
   const world = { scene, nightAmt: 0, weather: 'clear', updaters: [], ledMeshes: [], flags: [] };
@@ -50,6 +52,8 @@ export function createWorld(renderer, scene, quality) {
         v = clamp((n - 0.66) / 0.06, 0, 1) * clamp((inl - 20) / 6, 0, 1);
         // rıhtım boyunca ince yeşil şerit (sahil parkı hissi)
         if (inl > 16 && inl < 20 && valueNoise(wz / 30, 1) > 0.45) v = Math.max(v, 0.85);
+        // yolun iki yanı her zaman kaldırım: çimen bina önüne taşmasın
+        if (v > 0) for (const [ox, oz] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 3], [-3, 3], [3, -3], [-3, -3]]) { const ix = M.toCell(wx + ox), iz = M.toCell(wz + oz); if (M.inGrid(ix, iz) && M.grid.cover[iz * M.N + ix]) { v = 0; break; } }
       }
       const i = (y * 512 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255; img.data[i + 3] = 255;
     }
@@ -58,7 +62,7 @@ export function createWorld(renderer, scene, quality) {
   const parkTex = new THREE.CanvasTexture(parkCanvas); parkTex.colorSpace = THREE.NoColorSpace;
   pave.map.repeat.set(1 / 5, 1 / 5); pave.normalMap.repeat.set(1 / 5, 1 / 5);
   const groundUniforms = { parkMask: { value: parkTex }, grassMap: { value: grass.map }, snowAmt: { value: 0 } };
-  mats.ground = new THREE.MeshStandardMaterial({ map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, color: 0xd6d0c4 });
+  mats.ground = new THREE.MeshStandardMaterial({ map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(0.42, 0.42), roughness: 0.92, color: 0xd6d0c4 });
   mats.ground.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, groundUniforms);
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
@@ -70,18 +74,18 @@ export function createWorld(renderer, scene, quality) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.95,1.0), snowAmt);`);
   };
   asphalt.map.repeat.set(1 / 4, 1 / 4); asphalt.normalMap.repeat.set(1 / 4, 1 / 4); asphalt.roughnessMap.repeat.set(1 / 9, 1 / 9);
-  mats.road = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  mats.road = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, normalScale: new THREE.Vector2(0.38, 0.38), roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   mats.mark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   mats.curb = new THREE.MeshStandardMaterial({ color: 0xb8b3a8, roughness: 0.85 });
   mats.water = new THREE.MeshStandardMaterial({ color: 0x0b3346, roughness: 0.07, metalness: 0.2, normalMap: waterN, normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 1.25 });
   waterN.repeat.set(60, 60);
   mats.quay = new THREE.MeshStandardMaterial({ map: quayT.map, normalMap: quayT.normalMap, roughness: 0.9 });
   mats.coping = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.8 });
-  const facadeMat = (f) => new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: 0.05, vertexColors: true, normalMap: f.normalMap, normalScale: new THREE.Vector2(1.2, 1.2) });
+  const facadeMat = (f) => new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: 0.05, vertexColors: true, normalMap: f.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) });
   mats.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
   mats.solar = new THREE.MeshStandardMaterial({ color: 0x1d2a44, roughness: 0.25, metalness: 0.6 });
   mats.facA = facadeMat(facA); mats.facB = facadeMat(facB); mats.facOld = facadeMat(facOld);
-  mats.glass = new THREE.MeshStandardMaterial({ map: glassT.map, emissiveMap: glassT.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.12, metalness: 0.75, vertexColors: true, envMapIntensity: 1.2 });
+  mats.glass = new THREE.MeshStandardMaterial({ map: glassT.map, emissiveMap: glassT.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.45, vertexColors: true, envMapIntensity: 0.9 });
   mats.roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   mats.tile = new THREE.MeshStandardMaterial({ map: tiles.map, normalMap: tiles.normalMap, roughness: 0.8 });
   mats.stone = new THREE.MeshStandardMaterial({ map: stoneT.map, normalMap: stoneT.normalMap, roughness: 0.85, emissive: 0xffc58a, emissiveIntensity: 0 });
@@ -106,8 +110,10 @@ export function createWorld(renderer, scene, quality) {
     for (let i = 0; i < 900; i++) { const v = 90 + rnd() * 165; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(rnd() * 128, rnd() * 128, 2 + rnd() * 3, 1 + rnd() * 2, rnd() * 3, 0, 6.3); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
   })();
-  mats.leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: leafTex });
-  mats.cypress = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: leafTex });
+  mats.leaf = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, map: makeLeafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), { k: 1.3 });
+  // kartın arka yüzünde de küresel normal kalsın
+  { const p = mats.leaf.onBeforeCompile; mats.leaf.onBeforeCompile = (sh, r) => { p(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; }
+  mats.cypress = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: leafTex }));
   mats.pole = new THREE.MeshStandardMaterial({ color: 0x2f3439, roughness: 0.5, metalness: 0.6 });
   mats.glow = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd08a, emissiveIntensity: 0.15, roughness: 0.4 });
   mats.steel = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.45, metalness: 0.55 });
@@ -121,6 +127,10 @@ export function createWorld(renderer, scene, quality) {
   mats.green = new THREE.MeshStandardMaterial({ color: 0x2f6b4e, roughness: 0.6 });
   mats.rock = new THREE.MeshStandardMaterial({ color: 0x6b645b, roughness: 1, flatShading: true });
   world.mats = mats;
+  // sokak lambası ışığını alan yüzeyler
+  buildLampMap();
+  lampLit(mats.ground, { wet: 0.8 }); lampLit(mats.road, { wet: 1 }); lampLit(mats.mark, { k: 0.8, wet: 0.6 });
+  for (const k of ['curb', 'quay', 'coping', 'trim', 'facA', 'facB', 'facOld', 'tile', 'stone', 'whiteStone', 'ochre', 'brick', 'trunk', 'steel', 'concrete', 'paintWhite', 'red', 'green', 'pole', 'black', 'roof']) lampLit(mats[k]);
 
   const root = new THREE.Group(); scene.add(root);
 
@@ -164,37 +174,39 @@ export function createWorld(renderer, scene, quality) {
   const moon = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 12), new THREE.MeshBasicMaterial({ color: 0xf4f1e6, fog: false }));
   moon.visible = false; scene.add(moon);
 
+  world.reflect = createReflection(renderer, scene, quality);
   const PRESETS = {
-    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc39a, sunI: 2.7, hemiSky: 0xffc0d4, hemiG: 0x30283a, hemiI: 0.42, fog: 0xd99aa6, fogN: 140, fogF: 1450, exposure: 0.56, env: 0.9 },
-    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xfff1e0, sunI: 2.4, hemiSky: 0xbcd6ff, hemiG: 0x4a4636, hemiI: 0.25, fog: 0x9fb3c6, fogN: 300, fogF: 1900, exposure: 0.3, env: 0.3 },
-    night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x4a5a8a, hemiG: 0x1a1612, hemiI: 0.5, fog: 0x141b2e, fogN: 120, fogF: 1100, exposure: 0.85, env: 0.35 },
+    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc08e, sunI: 3.0, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 1.15, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.64, env: 0.95 },
+    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xfff1e0, sunI: 2.4, hemiSky: 0xbcd6ff, hemiG: 0x4a4636, hemiI: 1.0, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
+    night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x6a6490, hemiG: 0x2a2018, hemiI: 0.62, fog: 0x2a2232, fogN: 90, fogF: 950, exposure: 0.92, env: 0.5 },
   };
   let lastEnvElev = -999, lastEnvKey = '';
   // P: ön ayar benzeri parametreler; night: gece mantığı (ay ışığı, yıldızlar); n: 0..1 gece ışıkları
   const applyParams = (P, mode, night, n0, weather, forceEnv) => {
     world.timeMode = mode;
     world.nightAmt = n0;
-    const wet = weather === 'rain', snow = weather === 'snow', fogW = weather === 'fog', lod = weather === 'lodos';
-    const turb = wet || snow ? 18 : fogW ? 12 : lod ? 14 : P.turb;
+    const wet = isWet(weather), storm = weather === 'storm', over = weather === 'cloudy', snow = weather === 'snow', fogW = weather === 'fog', lod = weather === 'lodos';
+    const turb = wet || snow ? 18 : over ? 12 : fogW ? 12 : lod ? 14 : P.turb;
     skyU.rayleigh.value = wet || snow ? (night ? 0.3 : 0.9) : P.ray;
     skyU.mieCoefficient.value = P.mie * turb / 2; skyU.mieDirectionalG.value = P.mieG;
-    skyU.cloudCoverage.value = wet || snow ? 0.85 : fogW ? 0.7 : lod ? 0.72 : night ? 0.3 : 0.38;
-    skyU.cloudDensity.value = wet || snow ? 0.75 : lod ? 0.6 : 0.4;
+    skyU.cloudCoverage.value = wet || snow ? 0.85 : over ? 0.8 : fogW ? 0.7 : lod ? 0.72 : night ? 0.3 : 0.38;
+    skyU.cloudDensity.value = storm ? 0.95 : wet || snow ? 0.75 : over ? 0.7 : lod ? 0.6 : 0.4;
     const phi = THREE.MathUtils.degToRad(90 - P.elev), theta = THREE.MathUtils.degToRad(P.azim);
     sunDir.setFromSphericalCoords(1, phi, theta);
     skyU.sunPosition.value.copy(sunDir);
     // Gece: ay yönünden soğuk ışık
     const lightDir = night ? new THREE.Vector3(0.4, 0.6, -0.5).normalize() : sunDir.clone();
     world.lightDir = lightDir;
-    sun.color.set(P.sunCol); sun.intensity = P.sunI * (wet || snow ? 0.45 : fogW ? 0.55 : lod ? 0.72 : 1);
-    hemi.color.set(P.hemiSky); hemi.groundColor.set(P.hemiG); hemi.intensity = P.hemiI * (wet || snow ? 1.4 : 1);
+    sun.color.set(P.sunCol); sun.intensity = P.sunI * (storm ? 0.22 : wet || snow ? 0.4 : over ? 0.45 : fogW ? 0.55 : lod ? 0.72 : 1);
+    hemi.color.set(P.hemiSky); hemi.groundColor.set(P.hemiG); hemi.intensity = P.hemiI * (wet || snow || over ? 1.45 : 1);
     let fogC = new THREE.Color(P.fog);
-    if (wet) fogC.lerp(new THREE.Color(night ? 0x10141c : 0x737b86), 0.7);
+    if (wet) fogC.lerp(new THREE.Color(night ? 0x352a34 : storm ? 0x4d545e : 0x737b86), 0.75);
+    if (over) fogC.lerp(new THREE.Color(night ? 0x2c2733 : 0x949ca6), 0.6);
     if (snow) fogC.lerp(new THREE.Color(night ? 0x1a2230 : 0x9aa5b2), 0.75);
     if (fogW) fogC.lerp(new THREE.Color(night ? 0x1c2330 : mode === 'day' ? 0xbac4cc : 0xc9b4b2), 0.82);
     if (lod) fogC.lerp(new THREE.Color(night ? 0x1d1a1c : mode === 'day' ? 0xa79c8c : 0xa78a74), 0.6); // lodosun tozlu, ılık pusu
     scene.fog.color.copy(fogC);
-    scene.fog.near = wet || snow ? 80 : fogW ? 18 : lod ? 60 : P.fogN; scene.fog.far = wet || snow ? 850 : fogW ? 330 : lod ? 720 : P.fogF;
+    scene.fog.near = storm ? 40 : wet || snow ? 70 : fogW ? 18 : lod ? 60 : P.fogN; scene.fog.far = storm ? 560 : wet || snow ? 760 : fogW ? 330 : lod ? 720 : P.fogF;
     if (world.fogLayer) world.fogLayer.visible = fogW;
     if (world.fogLayerMat) world.fogLayerMat.color.copy(fogC);
     renderer.toneMappingExposure = P.exposure * (snow ? 0.8 : wet ? 0.9 : 1);
@@ -210,28 +222,39 @@ export function createWorld(renderer, scene, quality) {
     }
     s2.material.uniforms.showSunDisc.value = 0;
     skyScene.add(s2);
-    if (night) { const m = new THREE.Mesh(new THREE.SphereGeometry(40, 8, 8), new THREE.MeshBasicMaterial({ color: 0x8090c0 })); m.position.set(400, 300, -400); skyScene.add(m); }
+    if (n0 > 0.3) { // gece: boya ve camlarda sokak lambası sıraları ile şehir ufku yansır
+      const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.4, 2.6).multiplyScalar(n0) });
+      for (let k = -6; k <= 6; k++) for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(16, 8, 6), lm); m.position.set(sx * 170, 130, k * 150); skyScene.add(m); }
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(700, 700, 120, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.42, 0.25, 0.2).multiplyScalar(n0), side: THREE.BackSide })); band.position.y = 40; skyScene.add(band);
+    }
     skyScene.background = null;
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(skyScene, 0.02);
     scene.environment = envRT.texture;
     }
     scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : fogW ? 0.75 : lod ? 0.85 : 1);
-    sunSprite.visible = !night && !wet && !snow && !lod;
+    sunSprite.visible = !night && !wet && !snow && !lod && !over;
     sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x6a4838);
     sunSprite.visible = sunSprite.visible && P.elev > -1.5;
-    stars.material.opacity = !wet && !snow ? 0.9 * clamp((n0 - 0.4) / 0.5, 0, 1) : 0;
-    moon.visible = night && !wet && !snow;
+    stars.material.opacity = !wet && !snow && !over && !fogW ? 0.9 * clamp((n0 - 0.4) / 0.5, 0, 1) : 0;
+    moon.visible = night && !wet && !snow && !over && !fogW;
     // Gece ışıkları
     const n = world.nightAmt;
-    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 0.75;
-    mats.glass.emissiveIntensity = n * 0.9;
+    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 1.05;
+    mats.glass.emissiveIntensity = n * 0.8;
     mats.stone.emissiveIntensity = n * 0.22; mats.ochre.emissiveIntensity = n * 0.2; mats.brick.emissiveIntensity = n * 0.2; if (world.towerMat) world.towerMat.emissiveIntensity = n * 0.32; // Galata Kulesi gece projektörle aydınlanır mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
     mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
-    mats.glow.emissiveIntensity = night ? 4 : wet || snow ? 1.5 : 0.15;
-    for (const m of world.ledMeshes) m.visible = night || wet || snow;
-    if (world.lampPools) world.lampPools.forEach((m) => { m.visible = night || ((wet || snow) && mode !== 'day'); });
+    mats.glow.emissiveIntensity = night ? 7 : wet || snow ? 2.5 : 0.15;
+    // sokak lambaları: gece tam, karanlık havada kısık
+    const lampOn = Math.max(n, (wet || snow || fogW) && mode !== 'day' ? 0.55 : storm ? 0.4 : 0);
+    world.lampOn = lampU.lampI.value = lampOn * 2.1;
+    world.glow.set(lampOn, storm ? 1 : wet ? 0.85 : fogW ? 1.2 : snow ? 0.8 : over ? 0.4 : 0.28);
+    const cg = world.cityGlow, thick = wet || snow || fogW || over;
+    cg.U.op.value = n; cg.mesh.visible = n > 0.02;
+    cg.U.hor.value.setRGB(...(thick ? [0.115, 0.078, 0.085] : [0.1, 0.06, 0.075])); cg.U.zen.value.setRGB(...(thick ? [0.05, 0.034, 0.05] : [0.012, 0.012, 0.03]));
+    wetU.wetAmt.value = wet ? 1 : 0; world.reflect.sky.copy(fogC).multiplyScalar(night ? 1 : 0.9);
+    for (const m of world.ledMeshes) m.visible = night || ((wet || snow || fogW) && mode !== 'day');
     if (world.farLights) world.farLights.material.opacity = n;
     if (mats.farCity) mats.farCity.emissiveIntensity = n * 0.9;
     world.setWeather(weather);
@@ -278,13 +301,13 @@ export function createWorld(renderer, scene, quality) {
   }
   for (const side of [-1, 1]) {
     const m = new THREE.Mesh(landShape(side), mats.ground);
-    m.receiveShadow = true; root.add(m);
+    m.receiveShadow = true; root.add(m); world.reflect.hide.push(m);
   }
 
   // ---------- SU ----------
   const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), mats.water);
   water.rotation.x = -Math.PI / 2; water.position.y = M.WATER_Y; water.receiveShadow = true;
-  root.add(water);
+  root.add(water); world.reflect.hide.push(water, sky, stars, sunSprite);
   world.waterSpeed = 1; let wT = 0;
   world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; waterN.offset.set(wT * 0.0035, wT * 0.0022); });
   world.lodos = createLodos(world, quality);
@@ -443,7 +466,7 @@ export function createWorld(renderer, scene, quality) {
       }
     }
     const rm = new THREE.Mesh(gr.build(false), mats.road); rm.receiveShadow = true; root.add(rm);
-    const mm = new THREE.Mesh(gm.build(true), mats.mark); mm.receiveShadow = true; root.add(mm);
+    const mm = new THREE.Mesh(gm.build(true), mats.mark); mm.receiveShadow = true; root.add(mm); world.reflect.hide.push(rm, mm);
     const cm = new THREE.Mesh(gc.build(false), mats.curb); cm.receiveShadow = true; root.add(cm);
   }
 
@@ -676,29 +699,13 @@ export function createWorld(renderer, scene, quality) {
 
   // ---------- AĞAÇLAR ----------
   {
-    // Çınar tacı: 3 bozulmuş ikosahedron birleşimi
-    const crownParts = [];
-    for (let k = 0; k < 2; k++) {
-      const g = new THREE.IcosahedronGeometry(2.1 - k * 0.3, 1);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
-        v.multiplyScalar(0.85 + valueNoise(v.x * 2 + k * 5, v.y * 2 + v.z) * 0.35);
-        pos.setXYZ(i, v.x, v.y, v.z);
-      }
-      const ctr = new THREE.Vector3((k - 1) * 1.1, 4.4 + (k === 1 ? 0.8 : 0), (k === 2 ? 0.7 : -0.4));
-      g.translate(ctr.x, ctr.y, ctr.z);
-      const ng = g.index ? g.toNonIndexed() : g;
-      // Küresel normaller: yumuşak, dolgun yaprak kütlesi görünümü
-      const np = ng.attributes.position, nn = ng.attributes.normal;
-      for (let i = 0; i < np.count; i++) {
-        const v = new THREE.Vector3(np.getX(i), np.getY(i), np.getZ(i)).sub(ctr).normalize();
-        nn.setXYZ(i, v.x, v.y, v.z);
-      }
-      crownParts.push(ng);
-    }
-    const crownGeo = mergeGeometries(crownParts);
-    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 4, 6); trunkGeo.translate(0, 2, 0);
+    // Çınar/ıhlamur: dallı gövde + yaprak kümeleri (kenarı kesik yaprak dokulu kartlar, küresel normallerle yumuşak ışık)
+    const crownGeo = makeCrown(mulberry32(77), low ? 34 : 64);
+    const limbs = [];
+    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 7, 1, true); g.translate(0, a.distanceTo(b) / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate(x0, y0, z0); limbs.push(g); };
+    limb(0, 0, 0, 0.06, 2.6, 0.03, 0.25, 0.17); limb(0.06, 2.5, 0.03, 0, 5.6, 0, 0.16, 0.05); limb(0.05, 2.5, 0.02, 1.2, 4.7, 0.4, 0.12, 0.04); limb(0.05, 2.7, 0.02, -1.1, 4.8, -0.5, 0.12, 0.04); limb(0.05, 2.6, 0.02, 0.3, 4.6, -1.2, 0.1, 0.035); limb(0.05, 2.4, 0.02, -0.3, 4.5, 1.2, 0.1, 0.035);
+    const trunkGeo = mergeGeometries(limbs);
+    const cypTrunk = new THREE.CylinderGeometry(0.12, 0.2, 2, 7); cypTrunk.translate(0, 1, 0);
     const cypGeo = new THREE.LatheGeometry([...Array(9)].map((_, i) => { const t = i / 8; return new THREE.Vector2(Math.max(0.02, Math.sin(Math.PI * Math.pow(t, 0.75)) * 1.15 * (1 - t * 0.35)), 1.5 + t * 9); }), 8);
     const byChunk = Array.from({ length: CH * CH }, () => ({ d: [], c: [] }));
     for (const t of M.trees) {
@@ -708,16 +715,17 @@ export function createWorld(renderer, scene, quality) {
     const leafCol = new THREE.Color();
     world.treeMeshes = [];
     for (const b of byChunk) {
-      const all = [...b.d, ...b.c];
-      if (!all.length) continue;
-      const tr = new THREE.InstancedMesh(trunkGeo, mats.trunk, all.length);
-      all.forEach((t, i) => tr.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (t.type === 1 ? 0.5 : 1), t.s)));
-      tr.castShadow = hi; root.add(tr);
+      for (const [arr, geo] of [[b.d, trunkGeo], [b.c, cypTrunk]]) {
+        if (!arr.length) continue;
+        const tr = new THREE.InstancedMesh(geo, mats.trunk, arr.length);
+        arr.forEach((t, i) => tr.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s, t.s)));
+        tr.castShadow = hi; root.add(tr);
+      }
       if (b.d.length) {
         const cm = new THREE.InstancedMesh(crownGeo, mats.leaf, b.d.length);
         b.d.forEach((t, i) => {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (0.9 + t.tint * 0.2), t.s));
-          leafCol.setHSL(0.22 + t.tint * 0.08, 0.5, 0.3 + t.tint * 0.1); cm.setColorAt(i, leafCol);
+          leafCol.setHSL(0.2 + t.tint * 0.09, 0.42 + t.tint * 0.12, 0.36 + t.tint * 0.12); cm.setColorAt(i, leafCol);
         });
         cm.castShadow = hi; cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
       }
@@ -745,7 +753,6 @@ export function createWorld(renderer, scene, quality) {
     const poolGeo = new THREE.PlaneGeometry(14, 14); poolGeo.rotateX(-Math.PI / 2);
     const byChunk = Array.from({ length: CH * CH }, () => []);
     for (const l of M.lamps) byChunk[chunkOf(l.x, l.z)].push(l);
-    world.lampPools = [];
     for (const arr of byChunk) {
       if (!arr.length) continue;
       const a = new THREE.InstancedMesh(lampGeo, mats.pole, arr.length);
@@ -757,11 +764,12 @@ export function createWorld(renderer, scene, quality) {
         p.setMatrixAt(i, mtx(l.x + Math.sin(l.ang) * 1.75, 0.06, l.z + Math.cos(l.ang) * 1.75));
       });
       a.castShadow = hi;
-      p.visible = false; p.renderOrder = 2;
-      root.add(a); root.add(g); root.add(p);
-      world.lampPools.push(p);
+      root.add(a); root.add(g); void p;
     }
   }
+
+  world.glow = createLampGlow(root);
+  world.cityGlow = createCityGlow(scene);
 
   // ---------- ISLAK YOL IŞIK ŞERİTLERİ (yağmurda lamba yansımaları kameraya doğru uzar) ----------
   {
@@ -782,7 +790,7 @@ export function createWorld(renderer, scene, quality) {
     const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const near = [];
     world.updaters.push((dt, t, focus) => {
-      const on = world.weather === 'rain' && (world.timeMode !== 'day') && world.camera;
+      const on = isWet(world.weather) && !wetU.reflOn.value && (world.timeMode !== 'day') && world.camera;
       im.visible = !!on;
       if (!on) return;
       const cam = world.camera.position;
@@ -878,7 +886,11 @@ export function createWorld(renderer, scene, quality) {
     // Gece LED ışıkları (renk dalgası)
     const ledM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 6, 4), mats.led, leds.length);
     leds.forEach((p, i) => { ledM.setMatrixAt(i, mtx(p[0], p[1], p[2])); ledM.setColorAt(i, new THREE.Color(1, 1, 1)); });
-    ledM.visible = false; root.add(ledM); world.ledMeshes.push(ledM);
+    ledM.visible = false; ledM.dispose();
+    const lp = leds.filter((_, i) => !low || i % 2 === 0).map((q) => [q[0], q[1], q[2], q[0] * 0.006]);
+    for (const x of tx) for (const dz of [-11, 11]) for (let y = 3; y < H; y += low ? 3.4 : 1.9) lp.push([x + (x < xmid ? -1.7 : 1.7), y, z + dz, y * 0.012 + 0.3]);
+    for (let x = x0 + 4; x < x1 - 4; x += low ? 5 : 2.6) for (const dz of [-11.7, 11.7]) lp.push([x, -0.6, z + dz, x * 0.006 + 0.5]);
+    const ledP = createLedPoints(root, lp); world.ledMeshes.push(ledP); world.updaters.push((dt, t) => { ledP.userData.U.t.value = t; ledP.userData.U.vh.value = world.viewH || 700; });
     const col = new THREE.Color();
     world.updaters.push((dt, t) => {
       if (!ledM.visible) return;
@@ -1438,11 +1450,12 @@ export function createWorld(renderer, scene, quality) {
     const lgeo = new THREE.BufferGeometry(); lgeo.setAttribute('position', new THREE.BufferAttribute(lpos, 3));
     const lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ color: 0xb8c6d8, transparent: true, opacity: 0.45 }));
     lines.frustumCulled = false; lines.visible = false; scene.add(lines);
+    world.reflect.hide.push(pts, lines);
     world.precip = { pts, lines, pos, lpos, NP };
     let t2 = 0;
     world.setWeather = (w) => {
       world.weather = w;
-      pts.visible = w === 'snow' || w === 'lodos'; lines.visible = w === 'rain';
+      pts.visible = w === 'snow' || w === 'lodos'; lines.visible = isWet(w); lines.material.opacity = w === 'storm' ? 0.6 : 0.42;
       pts.material = w === 'lodos' ? dustMat : snowMat;
       // Lodos: dalgalı, köpüklü, yeşile çalan Boğaz suyu
       const lod = w === 'lodos';
@@ -1451,8 +1464,8 @@ export function createWorld(renderer, scene, quality) {
       world.waterSpeed = lod ? 4.2 : 1;
       const snow = w === 'snow' ? 1 : 0;
       groundUniforms.snowAmt.value = snow * 0.8;
-      mats.road.roughness = w === 'rain' ? 0.38 : w === 'snow' ? 0.7 : 1;
-      mats.road.color.set(w === 'rain' ? 0xb8b8b8 : w === 'snow' ? 0xd8dbe0 : 0xffffff);
+      mats.road.roughness = w === 'snow' ? 0.7 : 1;
+      mats.road.color.set(w === 'snow' ? 0xd8dbe0 : 0xffffff);
       mats.roof.color.set(snow ? 0xf2f4f8 : 0xffffff);
       mats.tile.color.set(snow ? 0xeef0f6 : 0xffffff);
       mats.lead.color.set(snow ? 0xe8ecf2 : 0x5f6b77);
@@ -1477,7 +1490,7 @@ export function createWorld(renderer, scene, quality) {
         if (rx > 60) x -= 120; else if (rx < -60) x += 120;
         if (rz > 60) z -= 120; else if (rz < -60) z += 120;
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-        if (rain) { lpos[i * 6] = x; lpos[i * 6 + 1] = y; lpos[i * 6 + 2] = z; lpos[i * 6 + 3] = x + 0.05; lpos[i * 6 + 4] = y + 0.9; lpos[i * 6 + 5] = z; }
+        if (rain) { lpos[i * 6] = x; lpos[i * 6 + 1] = y; lpos[i * 6 + 2] = z; const st = world.weather === 'storm'; lpos[i * 6 + 3] = x + (st ? 0.42 : 0.07); lpos[i * 6 + 4] = y + (st ? 1.35 : 1.0); lpos[i * 6 + 5] = z + (st ? 0.2 : 0.02); }
       }
       if (rain) lines.geometry.attributes.position.needsUpdate = true;
       else pts.geometry.attributes.position.needsUpdate = true;
@@ -1498,7 +1511,7 @@ export function createWorld(renderer, scene, quality) {
     sun.target.updateMatrixWorld();
     sunSprite.position.copy(cam.position).addScaledVector(tmp.copy(sunDir).normalize(), 3000);
     sky.position.copy(cam.position);
-    stars.position.copy(cam.position);
+    stars.position.copy(cam.position); world.cityGlow.mesh.position.copy(cam.position); world.glow.U.vh.value = world.viewH || 700;
     moon.position.copy(cam.position).add(tmp.set(1400, 1100, -1600));
     world.updatePrecip(dt, cam);
     world.lodos.update(dt, cam);

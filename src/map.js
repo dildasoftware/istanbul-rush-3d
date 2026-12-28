@@ -688,8 +688,19 @@ function buildPaths() {
     bogaz: { id: 'bogaz', name: 'Boğaz Turu', path: paths.race },
     yarimada: { id: 'yarimada', name: 'Tarihi Yarımada', path: makePath(resample(chaikin(resample(yar, 10, true), 3, true), 3, true), true) },
   };
+  // İki Köprü: iki yakayı iki köprüyle bağlayan hızlı tur. Anadolu Yakası: Üsküdar–Kadıköy sahili ve arka caddeler
+  paths.tracks.kopru = { id: 'kopru', name: 'İki Köprü', path: makePath(resample(chaikin(resample(loopA, 10, true), 3, true), 3, true), true) };
+  paths.tracks.anadolu = { id: 'anadolu', name: 'Anadolu Yakası', path: makePath(resample(chaikin(resample(loopC, 10, true), 3, true), 3, true), true) };
   paths.trackId = 'bogaz';
 }
+// Serbest sürüş, taksi ve polis modunda çıkış yolu
+export const ROUTES = [
+  { id: 'sahil', name: 'Boğaz Sahili', tag: 'Ortaköy · Beşiktaş', desc: 'Köprünün altından, deniz kenarından.' },
+  { id: 'kopru', name: 'Boğaz Köprüsü', tag: '15 Temmuz Şehitler', desc: 'Avrupa’dan Asya’ya, suyun üstünden.' },
+  { id: 'yarimada', name: 'Tarihi Yarımada', tag: 'Karaköy · Sultanahmet', desc: 'Ayasofya, Sultanahmet ve tramvay.' },
+  { id: 'uskudar', name: 'Üsküdar Sahili', tag: 'Kız Kulesi manzarası', desc: 'Kız Kulesi’ne bakan sahil yolu.' },
+  { id: 'levent', name: 'Levent', tag: 'Gökdelenler', desc: 'Kulelerin arasındaki geniş caddeler.' },
+];
 export function setTrack(id) {
   const t = paths.tracks[id] || paths.tracks.bogaz;
   paths.race = t.path; paths.trackId = t.id;
@@ -1016,6 +1027,19 @@ export function signalState(sg, axis, t) {
 }
 
 // Oyuncu başlangıç noktaları
+export function routeSpawn(id) {
+  if (id === 'kopru') { const z = BRIDGES[1].z; return { x: shoreW(z) + 10, z: z + 3.5, heading: Math.PI / 2 }; }
+  if (id === 'levent') {
+    const p = nearestRoadPoint(-380, -300, (r) => r.kind !== 'bridge'), off = Math.min(3.5, p.road.w / 4);
+    return { x: p.x - p.dirz * off, z: p.z + p.dirx * off, heading: Math.atan2(p.dirx, p.dirz) };
+  }
+  if (id === 'yarimada' || id === 'uskudar') { // yarımada: güneye, Üsküdar: kuzeye, ikisi de kendi sağ şeridinde
+    const f = id === 'yarimada' ? sahilW : sahilE, z = id === 'yarimada' ? 236 : 282, d = id === 'yarimada' ? 1 : -1;
+    const dx = (f(z + d) - f(z - d)) / 2, l = Math.hypot(dx, 1), tx = dx / l, tz = d / l;
+    return { x: f(z) - tz * 3.5, z: z + tx * 3.5, heading: Math.atan2(tx, tz) };
+  }
+  return spawnPoint('free');
+}
 export function spawnPoint(kind = 'free') {
   if (kind === 'race') {
     const p = samplePath(paths.race, 0);

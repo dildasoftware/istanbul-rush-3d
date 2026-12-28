@@ -77,7 +77,7 @@ export class GameAudio {
     const gust = weather === 'lodos' && this.windG != null ? this.windG : 0;
     this.wind.g.gain.setTargetAtTime(Math.min(0.42, sp * sp * 0.4 + gust * 0.22), t, 0.15);
     if (gust) this.wind.f.frequency.setTargetAtTime(380 + gust * 420, t, 0.3);
-    this.rain.g.gain.setTargetAtTime(weather === 'rain' ? 0.12 : 0, t, 0.3);
+    this.rain.g.gain.setTargetAtTime(weather === 'storm' ? 0.2 : weather === 'rain' ? 0.12 : 0, t, 0.3);
     // Vites değişiminde turbo tıslaması
     if (v.gear > this.lastGear && v.gear > 1 && thr > 0.6) this.blowoff();
     this.lastGear = v.gear;
@@ -107,6 +107,9 @@ export class GameAudio {
   }
   blowoff() { this.burst('highpass', 3200, 0.22, 0.12, 0.7); }
   nitroStart() { this.burst('bandpass', 700, 0.6, 0.35, 0.6); }
+  doorOpen() { this.burst('bandpass', 2400, 0.05, 0.3, 3); this.burst('lowpass', 420, 0.16, 0.22, 0.8); }
+  doorShut() { this.burst('lowpass', 170, 0.2, 0.75, 1); this.burst('bandpass', 1300, 0.05, 0.2, 1.5); }
+  thunder(d) { this.burst('lowpass', 110, 2.6, 0.9 * (1 - d * 0.6), 0.6); setTimeout(() => this.burst('lowpass', 70, 2.2, 0.6 * (1 - d * 0.6), 0.6), 260); }
   chime() { this.tone('sine', 880, 880, 0.18, 0.25); this.tone('sine', 1318, 1318, 0.3, 0.22, 0.09); }
   countBeep(final) { this.tone('square', final ? 1046 : 523, final ? 1046 : 523, final ? 0.45 : 0.15, 0.15); }
   cash() { this.tone('triangle', 1200, 1600, 0.08, 0.2); this.tone('triangle', 1600, 2200, 0.12, 0.2, 0.08); }

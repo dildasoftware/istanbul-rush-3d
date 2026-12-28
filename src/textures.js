@@ -69,7 +69,7 @@ export function makeAsphalt() {
     const n = tileNoise(x / 32, y / 32, S / 32, 4);
     const big = tileNoise(x / 128, y / 128, S / 128, 2);
     const speck = rnd();
-    let v = 50 + n * 16 + (speck > 0.95 ? 16 : speck < 0.04 ? -10 : 0) - big * 9;
+    let v = 84 + n * 20 + (speck > 0.94 ? 26 : speck < 0.05 ? -18 : 0) - big * 12;
     const i = (y * S + x) * 4;
     img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 3; img.data[i + 3] = 255;
     height[y * S + x] = n * 0.6 + speck * 0.4;
@@ -179,23 +179,29 @@ export function makeFacade(seed, style = 'apt') {
       const x0 = b * bw;
       if (f === 0) {
         // Dükkan vitrini + tente
-        const awn = ['#b3261e', '#1f6f50', '#2a4d8f', '#c77d12', '#6b2f7a'][Math.floor(rnd() * 5)];
-        g.fillStyle = '#2a2f36'; g.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
-        g.fillStyle = 'rgba(120,150,170,0.35)'; g.fillRect(x0 + 6, y0 + 18, bw - 12, (fh - 24) * 0.5);
-        g.fillStyle = awn; g.fillRect(x0 + 2, y0 + 8, bw - 4, 10);
-        g.fillStyle = 'rgba(255,255,255,0.5)';
-        for (let s = 0; s < bw - 4; s += 8) g.fillRect(x0 + 2 + s, y0 + 8, 4, 10);
-        const lit = rnd() < 0.7;
+        // zemin kat: vitrin, kapı ya da kapalı kepenk; vitrinin içi gündüz de görünür
+        const kind = rnd(), warm = [235 + rnd() * 20, 190 + rnd() * 35, 130 + rnd() * 50], lit = kind < 0.82;
+        g.fillStyle = ['#3a2f28', '#22303a', '#2d3a30', '#40302f', '#e4ded2'][Math.floor(rnd() * 5)]; g.fillRect(x0 + 2, y0 + 10, bw - 4, fh - 10);
+        const vx = x0 + 6, vy = y0 + 17, vw = bw - 12, vh = fh - 25;
         if (lit) {
-          const b = 0.45 + rnd() * 0.3;
-          eg.fillStyle = `rgb(${255 * b},${(190 + rnd() * 40) * b},${(130 + rnd() * 60) * b})`;
-          eg.fillRect(x0 + 6, y0 + 18, bw - 12, fh - 24);
-          // raflar ve ürün siluetleri
-          eg.fillStyle = 'rgba(0,0,0,0.55)';
-          for (let yy = y0 + 26; yy < y0 + fh - 8; yy += 9) eg.fillRect(x0 + 6, yy, bw - 12, 2);
-          for (let k = 0; k < 6; k++) eg.fillRect(x0 + 8 + rnd() * (bw - 20), y0 + 20 + rnd() * (fh - 30), 3 + rnd() * 5, 4 + rnd() * 6);
+          const door = rnd() < 0.55, dw = door ? vw * 0.34 : 0, dx = rnd() < 0.5 ? vx : vx + vw - dw;
+          for (const [q, k] of [[g, 0.5], [eg, 0.72]]) {
+            const gr = q.createLinearGradient(0, vy, 0, vy + vh);
+            gr.addColorStop(0, `rgb(${warm.map((v) => v * k | 0)})`); gr.addColorStop(0.55, `rgb(${warm.map((v) => v * k * 0.72 | 0)})`); gr.addColorStop(1, `rgb(${warm.map((v) => v * k * 0.4 | 0)})`);
+            q.fillStyle = gr; q.fillRect(vx, vy, vw, vh);
+          }
+          const goods = ['#b23a2e', '#d9a441', '#3f7f5a', '#e8dfcf', '#49689a', '#8c5a34', '#c76b8f'];
+          for (const yy of [vy + vh * 0.42, vy + vh * 0.7, vy + vh]) { // raflar ve ürünler
+            for (let x = vx + 1; x < vx + vw - 3;) { const w = 2 + rnd() * 4, h = 3 + rnd() * 7, cl = goods[Math.floor(rnd() * goods.length)]; g.fillStyle = cl; g.fillRect(x, yy - h, w, h); eg.globalAlpha = 0.45; eg.fillStyle = cl; eg.fillRect(x, yy - h, w, h); eg.globalAlpha = 1; x += w + 0.6 + rnd() * 2; }
+            g.fillStyle = 'rgba(30,20,12,.7)'; g.fillRect(vx, yy, vw, 1.5); eg.fillStyle = 'rgba(0,0,0,.6)'; eg.fillRect(vx, yy, vw, 1.5);
+          }
+          if (door) { for (const q of [g, eg]) { q.fillStyle = q === g ? '#2a241f' : '#000'; q.fillRect(dx, vy, dw, vh + 8); q.fillStyle = q === g ? '#8d7a5e' : `rgb(${warm.map((v) => v * 0.5 | 0)})`; q.fillRect(dx + 2.5, vy + 3, dw - 5, vh * 0.72); } }
+          g.fillStyle = 'rgba(190,215,230,.13)'; g.beginPath(); g.moveTo(vx + vw * 0.15, vy); g.lineTo(vx + vw * 0.45, vy); g.lineTo(vx + vw * 0.2, vy + vh); g.lineTo(vx, vy + vh); g.lineTo(vx, vy + vh * 0.4); g.fill();
+          g.fillStyle = '#1b1c1e'; g.fillRect(vx + vw / 2 - 0.8, vy, 1.6, vh); g.strokeStyle = '#1b1c1e'; g.lineWidth = 2; g.strokeRect(vx, vy, vw, vh);
+        } else { // kepenk
+          g.fillStyle = '#8b9094'; g.fillRect(vx, vy, vw, vh + 6); g.fillStyle = 'rgba(0,0,0,.28)'; for (let yy = vy; yy < vy + vh + 6; yy += 3) g.fillRect(vx, yy, vw, 1);
         }
-        rg.fillStyle = '#202020'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        rg.fillStyle = '#505050'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
         hg.fillStyle = 'rgb(60,60,60)'; hg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
         hg.fillStyle = 'rgb(200,200,200)'; hg.fillRect(x0 + 2, y0 + 6, bw - 4, 12);
         continue;
@@ -248,6 +254,11 @@ export function makeFacade(seed, style = 'apt') {
       }
     }
   }
+  // yıllanma: denizlik altı akıntı izleri, kat hizasında kir, yer yer dökülmüş boya
+  for (let k = 0; k < 150; k++) {
+    const b = Math.floor(rnd() * bays), f = 1 + Math.floor(rnd() * (floors - 1)), x = b * bw + bw * (0.2 + rnd() * 0.6), y = H - f * fh - fh * 0.24, L = 8 + rnd() * 26;
+    const gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, `rgba(70,58,46,${0.08 + rnd() * 0.12})`); gr.addColorStop(1, 'rgba(70,58,46,0)'); g.fillStyle = gr; g.fillRect(x, y, 1.5 + rnd() * 5, L);
+  }
   const hd = hg.getImageData(0, 0, Wd, H).data;
   const hArr = new Float32Array(Wd * H);
   for (let i = 0; i < Wd * H; i++) hArr[i] = hd[i * 4] / 255;
@@ -261,7 +272,7 @@ export function makeGlassTower(seed) {
   const [c, g] = makeCanvas(Wd, H);
   const [ec, eg] = makeCanvas(Wd, H);
   const grd = g.createLinearGradient(0, 0, Wd, H);
-  grd.addColorStop(0, '#6f8fa8'); grd.addColorStop(0.5, '#3b5670'); grd.addColorStop(1, '#22364a');
+  grd.addColorStop(0, '#8b9aa5'); grd.addColorStop(0.5, '#56646f'); grd.addColorStop(1, '#36424c');
   g.fillStyle = grd; g.fillRect(0, 0, Wd, H);
   eg.fillStyle = '#000'; eg.fillRect(0, 0, Wd, H);
   const cols = 8, rows = 16;
@@ -269,7 +280,7 @@ export function makeGlassTower(seed) {
     const x = k * Wd / cols, y = r * H / rows;
     g.fillStyle = `rgba(${150 + rnd() * 60},${180 + rnd() * 50},${200 + rnd() * 40},${0.05 + rnd() * 0.12})`;
     g.fillRect(x + 2, y + 2, Wd / cols - 4, H / rows - 4);
-    if (rnd() < 0.45) { eg.fillStyle = `rgb(${200 + rnd() * 55},${210 + rnd() * 40},${220 + rnd() * 35})`; eg.fillRect(x + 3, y + 4, Wd / cols - 6, H / rows - 8); }
+    if (rnd() < 0.3) { const b = 0.35 + rnd() * 0.5, w = rnd() < 0.7; eg.fillStyle = `rgb(${(w ? 255 : 190) * b | 0},${(w ? 205 : 215) * b | 0},${(w ? 140 : 245) * b | 0})`; eg.fillRect(x + 3, y + 4, Wd / cols - 6, H / rows - 8); }
   }
   g.fillStyle = '#9aa6b0';
   for (let k = 0; k <= cols; k++) g.fillRect(k * Wd / cols - 1, 0, 2, H);
