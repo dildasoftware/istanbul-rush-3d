@@ -514,3 +514,14 @@ export function makeBanner(txt, col) {
   const [c, g] = makeCanvas(1024, 96); g.fillStyle = col; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 7); g.fillRect(0, 89, 1024, 7);
   g.font = 'italic 900 58px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [200, 824]) g.fillText(txt, x, 50); g.font = '900 40px system-ui, sans-serif'; g.fillText('İSTANBUL RUSH', 512, 50); return tex(c, { repeat: false });
 }
+
+// Çınar kabuğu: soyulan açık ve koyu yamalar, dikey çatlaklar
+export function makeBark() {
+  const W = 128, H = 256, r = mulberry32(55), h = new Float32Array(W * H), [c, g] = makeCanvas(W, H), im = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = tileNoise(x / 32, y / 64, 4, 3), b = tileNoise(x / 8, y / 64, 16, 5), p = a > 0.56 ? 1 : a > 0.5 ? (a - 0.5) / 0.06 : 0, cr = Math.max(0, 1 - Math.abs(b - 0.5) * 9), i = y * W + x;
+    h[i] = p * 0.35 + b * 0.4 - cr * 0.5; const v = (92 + p * 58 + (b - 0.5) * 50) * (1 - cr * 0.45) + (r() - 0.5) * 12;
+    im.data[i * 4] = v * 1.03; im.data[i * 4 + 1] = v * 0.93; im.data[i * 4 + 2] = v * 0.76; im.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return { map: tex(c), normalMap: heightToNormal(h, W, H, 2.2) };
+}

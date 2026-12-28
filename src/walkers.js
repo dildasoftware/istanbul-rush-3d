@@ -15,7 +15,7 @@ function box(w, h, d, x, y, z, rx = 0, pivotY = null) {
   return g;
 }
 function colorize(g, hex) {
-  const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  const c = hex.isColor ? hex : new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
@@ -31,14 +31,14 @@ const limbG = (a, b, r0, r1, seg = 7) => {
 const lathe = (pts, sz, y = 0) => { const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 12); g.scale(1, 1, sz); g.translate(0, y, 0); g.computeVertexNormals(); return g; };
 function poseGeos(ph, woman) {
   const a = ph / PH * Math.PI * 2, fixed = [], coat = [];
-  const skin = 0xc98f6b, pant = woman ? 0x2a2c3a : 0x2f3238;
+  const ID = (k) => new THREE.Color(k / 8, woman ? 1 : 0, 0), skin = ID(1), pant = ID(0); // renk yerine parça kodu: tonu gölgelendirici seçer
   for (const s of [-1, 1]) {
     const q = a + (s > 0 ? Math.PI : 0), th = Math.sin(q) * 0.46, kn = Math.max(0, Math.cos(q)) * 0.85 + 0.06; // kalça ve diz açısı
     const hip = [s * 0.085, 0.9, 0], knee = [s * 0.085, 0.9 - Math.cos(th) * 0.43, Math.sin(th) * 0.43], an = [s * 0.085, knee[1] - Math.cos(th - kn) * 0.41, knee[2] + Math.sin(th - kn) * 0.41];
     fixed.push(colorize(limbG(hip, knee, 0.088, 0.062), pant), colorize(limbG(knee, an, 0.06, 0.042), pant));
-    const sh = new THREE.SphereGeometry(1, 8, 6); sh.scale(0.05, 0.045, 0.125); sh.rotateX(Math.max(0, kn - 0.2) * 0.6); sh.translate(an[0], Math.max(0.045, an[1] - 0.03), an[2] + 0.055); fixed.push(colorize(sh, 0x17171a));
-    const ar = -Math.sin(q) * 0.4, sho = [s * 0.2, 1.42, 0], el = [s * 0.245, 1.42 - Math.cos(ar) * 0.28, Math.sin(ar) * 0.28], ha = [s * 0.235, el[1] - Math.cos(ar + 0.42) * 0.25, el[2] + Math.sin(ar + 0.42) * 0.25];
-    coat.push(limbG(sho, el, 0.062, 0.05), limbG(el, ha, 0.05, 0.04));
+    const sh = new THREE.SphereGeometry(1, 8, 6); sh.scale(0.05, 0.045, 0.125); sh.rotateX(Math.max(0, kn - 0.2) * 0.6); sh.translate(an[0], Math.max(0.045, an[1] - 0.03), an[2] + 0.055); fixed.push(colorize(sh, ID(2)));
+    const ar = -Math.sin(q) * 0.4, sho = [s * 0.172, 1.405, 0], el = [s * 0.232, 1.405 - Math.cos(ar) * 0.28, Math.sin(ar) * 0.28], ha = [s * 0.222, el[1] - Math.cos(ar + 0.42) * 0.25, el[2] + Math.sin(ar + 0.42) * 0.25];
+    coat.push(limbG(sho, el, 0.066, 0.052, 9), limbG(el, ha, 0.052, 0.04, 9));
     fixed.push(colorize(new THREE.SphereGeometry(0.042, 7, 6).translate(ha[0], ha[1] - 0.03, ha[2] + 0.01), skin));
   }
   // gövde / mont
@@ -46,9 +46,9 @@ function poseGeos(ph, woman) {
   fixed.push(colorize(new THREE.CylinderGeometry(0.052, 0.06, 0.12, 8).translate(0, 1.53, 0), skin));
   const head = new THREE.SphereGeometry(0.1, 12, 10); head.scale(0.88, 1.16, 1); head.translate(0, 1.66, 0.012); fixed.push(colorize(head, skin));
   fixed.push(colorize(new THREE.ConeGeometry(0.018, 0.045, 5).rotateX(Math.PI / 2).translate(0, 1.655, 0.118), skin));
-  const hair = new THREE.SphereGeometry(0.108, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56); hair.scale(0.92, 1.12, 1.02); hair.rotateX(-0.42); hair.translate(0, 1.675, -0.004); fixed.push(colorize(hair, woman ? 0x3a2416 : 0x1d1511));
-  if (woman) { const b = new THREE.SphereGeometry(0.1, 10, 8); b.scale(0.86, 1.5, 0.55); b.translate(0, 1.56, -0.075); fixed.push(colorize(b, 0x3a2416)); const bag = new THREE.BoxGeometry(0.09, 0.2, 0.26, 1, 1, 1); bag.translate(0.29, 0.98, 0); fixed.push(colorize(bag, 0x5b3420)); }
-  else fixed.push(colorize(new THREE.TorusGeometry(0.072, 0.03, 6, 12).rotateX(Math.PI / 2).translate(0, 1.5, 0), 0x6d2a2a)); // atkı
+  const hair = new THREE.SphereGeometry(0.108, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56); hair.scale(0.92, 1.12, 1.02); hair.rotateX(-0.42); hair.translate(0, 1.675, -0.004); fixed.push(colorize(hair, ID(3)));
+  if (woman) { const b = new THREE.SphereGeometry(0.1, 10, 8); b.scale(0.86, 1.5, 0.55); b.translate(0, 1.56, -0.075); fixed.push(colorize(b, ID(3))); const bag = new THREE.BoxGeometry(0.09, 0.2, 0.26, 1, 1, 1); bag.translate(0.29, 0.98, 0); fixed.push(colorize(bag, ID(4))); }
+  else fixed.push(colorize(new THREE.TorusGeometry(0.072, 0.03, 6, 12).rotateX(Math.PI / 2).translate(0, 1.5, 0), ID(5))); // atkı
   const flat = (l) => mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g)));
   for (const g of [...fixed, ...coat]) g.deleteAttribute('uv');
   return [flat(fixed), flat(coat)];
@@ -59,13 +59,46 @@ function roadFrame(w) {
   return { x: p.x + p.nx * o, z: p.z + p.nz * o, tx: p.nz, tz: -p.nx };
 }
 
+// Giysi, yüz ve saç ayrıntısı dokusuz, gövde uzayında hesaplanır: göz, kaş, ağız, sakal, kot dikişi, fermuar, cep, dikişli mont
+function personMat(coat) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: !coat, roughness: coat ? 0.85 : 0.75 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vBP; varying vec3 vSd;\n' + sh.vertexShader.replace('#include <color_vertex>', coat ? '#include <color_vertex>\n vBP = position; vSd = instanceColor;' : 'vColor.rgb = color; vBP = position; vSd = instanceColor;');
+    sh.fragmentShader = `varying vec3 vBP; varying vec3 vSd;
+      float pn(vec3 p){ return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.55); }
+      float ell(vec2 p, vec2 c, vec2 r){ p = (p - c) / r; return smoothstep(1.25, 0.75, length(p)); }\n` + sh.fragmentShader.replace('#include <color_fragment>', coat ? `#include <color_fragment>
+        { vec3 p = vBP; float k = fract(dot(vSd, vec3(37.1, 91.7, 53.3))), fr = step(0.0, p.z), body = step(abs(p.x), 0.165); vec3 c = diffuseColor.rgb;
+          if (k < 0.4) { float q = abs(sin(p.y * 42.0)); c *= 0.62 + 0.42 * sqrt(q); }                                   // dikişli mont
+          else if (k < 0.7) { c *= 0.9 + 0.2 * pn(p * 260.0); c *= 1.0 - 0.22 * smoothstep(0.93, 1.0, sin(p.y * 260.0)); } // örgü ve yün
+          else c *= 0.92 + 0.12 * sin(p.y * 31.0 + sin(p.x * 23.0) * 2.0);                                                 // kumaş kıvrımı
+          float zp = smoothstep(0.009, 0.004, abs(p.x)) * fr * body; c = mix(c, k < 0.5 ? vec3(0.35) : c * 0.35, zp);
+          float bt = k > 0.5 ? smoothstep(0.013, 0.009, length(vec2(p.x - 0.03, mod(p.y, 0.11) - 0.055))) * fr * step(p.y, 1.42) * body : 0.0; c = mix(c, vec3(0.03), bt);
+          float pk = smoothstep(0.006, 0.003, abs(p.y - 1.0 - (abs(p.x) - 0.1) * 0.7)) * step(0.06, abs(p.x)) * step(abs(p.x), 0.14) * fr; c *= 1.0 - 0.55 * pk;
+          c *= mix(0.72, 1.0, smoothstep(0.72, 0.9, p.y)) * (1.0 - 0.3 * smoothstep(1.435, 1.47, p.y)); diffuseColor.rgb = c; }` : `
+        { vec3 p = vBP, s = vSd; float id = floor(vColor.r * 8.0 + 0.5), wo = vColor.g; vec3 c;
+          vec3 hair = s.y < 0.45 ? vec3(0.018, 0.012, 0.010) : s.y < 0.75 ? vec3(0.07, 0.035, 0.018) : s.y < 0.88 ? vec3(0.22, 0.12, 0.05) : vec3(0.36, 0.35, 0.34);
+          if (id < 0.5) { c = s.z < 0.4 ? vec3(0.045, 0.075, 0.15) : s.z < 0.7 ? vec3(0.022, 0.023, 0.028) : s.z < 0.85 ? vec3(0.24, 0.18, 0.115) : vec3(0.10, 0.105, 0.115); c *= 0.8 + 0.35 * pn(p * 180.0) * step(s.z, 0.4) + 0.12 * sin(p.y * 38.0 + p.x * 20.0); }
+          else if (id < 1.5) { c = mix(vec3(0.62, 0.37, 0.25), vec3(0.26, 0.135, 0.075), s.x * s.x);
+            if (p.y > 1.56 && p.z > 0.035) { float ax = abs(p.x); vec2 e = vec2(ax, p.y);
+              c = mix(c, c * vec3(1.12, 0.78, 0.74), ell(e, vec2(0.047, 1.632), vec2(0.022, 0.018)) * 0.6);
+              c = mix(c, c * 0.62, ell(e, vec2(0.034, 1.676), vec2(0.022, 0.014)) * 0.7); c = mix(c, vec3(0.75), ell(e, vec2(0.034, 1.674), vec2(0.0135, 0.0065))); c = mix(c, vec3(0.03, 0.018, 0.012), ell(e, vec2(0.034, 1.674), vec2(0.0062, 0.0066)));
+              c = mix(c, hair, ell(e, vec2(0.036, 1.694 ), vec2(0.021, 0.0045)) * 0.85); c = mix(c, vec3(0.36, 0.10, 0.085), ell(p.xy, vec2(0.0, 1.598), vec2(0.026, 0.0065)) * (wo > 0.5 ? 0.95 : 0.6));
+              if (wo < 0.5 && s.z > 0.5) c = mix(c, hair * 1.3, 0.75 * smoothstep(1.628, 1.605, p.y - ax * 0.25) * (1.0 - ell(p.xy, vec2(0.0, 1.598), vec2(0.026, 0.0065)))); } }
+          else if (id < 2.5) { c = s.x < 0.35 ? vec3(0.55) : s.x < 0.7 ? vec3(0.02) : vec3(0.13, 0.065, 0.03); if (p.y < 0.022) c = s.x < 0.35 ? vec3(0.7) : vec3(0.015); }
+          else if (id < 3.5) c = hair * (0.7 + 0.6 * pn(vec3(atan(p.x, p.z) * 26.0, 0.0, 0.0)));
+          else if (id < 4.5) c = s.x < 0.4 ? vec3(0.16, 0.06, 0.03) : s.x < 0.7 ? vec3(0.02) : vec3(0.42, 0.33, 0.22);
+          else { c = s.y < 0.4 ? vec3(0.26, 0.03, 0.03) : s.y < 0.7 ? vec3(0.06, 0.08, 0.14) : vec3(0.4, 0.37, 0.32); c *= 0.75 + 0.4 * step(0.5, fract(atan(p.x, p.z) * 5.0)); }
+          diffuseColor.rgb = c; }`);
+  };
+  m.customProgramCacheKey = () => 'person' + coat; return m;
+}
+
 export function createWalkers(scene, world, quality) {
   const W = { list: [] };
   // ilk NS kişi sahilde, kalanı şehir kaldırımlarında
   const NS = quality === 'low' ? 20 : quality === 'high' ? 56 : 40, N = NS + (quality === 'low' ? 14 : quality === 'high' ? 60 : 40);
   if (!M.promenade.length) { W.update = () => {}; return W; }
-  const fixedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  const coatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  const fixedMat = personMat(false), coatMat = personMat(true);
   const meshes = [];
   for (let ph = 0; ph < PH * 2; ph++) { // önce erkek, sonra kadın pozları
     const [fg, cg] = poseGeos(ph % PH, ph >= PH);
@@ -82,10 +115,10 @@ export function createWalkers(scene, world, quality) {
   const col = new THREE.Color();
   for (let i = 0; i < N; i++) {
     col.setHex(COATS[i % COATS.length]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.08);
-    for (const p of meshes) p[1].setColorAt(i, col);
+    for (const p of meshes) { p[1].setColorAt(i, col); p[0].setColorAt(i, col); }
     const wc = col.clone();
     umb.setColorAt(i, col.setHex(UMB[i % UMB.length]));
-    W.list.push({ side: 1, z: 0, dir: 1, u: 3, sp: 1.2, ph: Math.random(), sc: 0.92 + Math.random() * 0.14, iv: null, alive: false, scare: 0, du: 0, col: wc, ucol: new THREE.Color(UMB[i % UMB.length]) });
+    W.list.push({ side: 1, z: 0, dir: 1, u: 3, sp: 1.2, ph: Math.random(), sc: 0.92 + Math.random() * 0.14, iv: null, seed: new THREE.Color(Math.random(), Math.random(), Math.random()), alive: false, scare: 0, du: 0, col: wc, ucol: new THREE.Color(UMB[i % UMB.length]) });
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vp = new THREE.Vector3(), vs = new THREE.Vector3();
   const near = (focus) => M.promenade.filter((iv) => {
@@ -134,7 +167,7 @@ export function createWalkers(scene, world, quality) {
     vp.set(x, Math.abs(Math.sin(c * Math.PI * 2)) * -0.028 + 0.01, z); vs.setScalar(w.sc); m4.compose(vp, q, vs);
     const k = Math.floor(c * PH) % PH + (i % 5 < 2 ? PH : 0);
     // yalnızca görünen kişiler çizilir: her poz kendi sayacıyla dolar
-    const n = cnt[k]++; meshes[k][0].setMatrixAt(n, m4); meshes[k][1].setMatrixAt(n, m4); meshes[k][1].setColorAt(n, w.col);
+    const n = cnt[k]++; meshes[k][0].setMatrixAt(n, m4); meshes[k][1].setMatrixAt(n, m4); meshes[k][1].setColorAt(n, w.col); meshes[k][0].setColorAt(n, w.seed);
     if (rain && i % 4 !== 3) { umb.setMatrixAt(nU, m4); umb.setColorAt(nU++, w.ucol); }
   };
   const cnt = new Int32Array(PH * 2); let nU = 0;
@@ -202,7 +235,7 @@ export function createWalkers(scene, world, quality) {
       put(w, i, fr.x, fr.z, hx, hz, rain);
     }
     first = false;
-    meshes.forEach((p, k) => { for (const m of p) { m.count = cnt[k]; m.visible = cnt[k] > 0; m.instanceMatrix.needsUpdate = true; } p[1].instanceColor.needsUpdate = true; });
+    meshes.forEach((p, k) => { for (const m of p) { m.count = cnt[k]; m.visible = cnt[k] > 0; m.instanceMatrix.needsUpdate = true; } p[1].instanceColor.needsUpdate = true; p[0].instanceColor.needsUpdate = true; });
     umb.count = nU; umb.visible = nU > 0; umb.instanceMatrix.needsUpdate = true; umb.instanceColor.needsUpdate = true;
   };
   return W;

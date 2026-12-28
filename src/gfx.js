@@ -96,3 +96,49 @@ export class Spring {
   reset() { this.x = this.v = 0; }
 }
 export const speedFov = (sp, nitro) => 21 * Math.pow(clamp(sp / 62, 0, 1), 0.85) + (nitro ? 8 : 0); // hız arttıkça açılan görüş (derece)
+
+// ---------- Cam arkasında iç mekân ----------
+// Koltuklar, sürücü, direksiyon ve torpido ayrı model olarak çizilmez: cam pikselinden içeri ışın atılır ve basit hacimlerle kesiştirilir.
+// Her araca (trafik dahil) derinliği olan bir iç mekân verir, ek çizim çağrısı yoktur.
+export const cabinU = { cabL: { value: new THREE.Color(0.5, 0.52, 0.55) }, cabSky: { value: new THREE.Color(0.6, 0.7, 0.8) } };
+export function cabinGlass(m) {
+  if (m.userData.cabin) return m; m.userData.cabin = true;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r); Object.assign(sh.uniforms, cabinU);
+    sh.vertexShader = 'attribute vec4 cabA; attribute vec4 cabB; attribute vec2 cabC; varying vec4 vCA, vCB; varying vec2 vCC; varying vec3 vCP, vCO;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vCA = cabA; vCB = cabB; vCC = cabC; vCP = position; vCO = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;`);
+    sh.fragmentShader = `varying vec4 vCA, vCB; varying vec2 vCC; varying vec3 vCP, vCO; uniform vec3 cabL, cabSky;
+      // yumuşak kenarlı kutu ve elips kesişimi; uzaklık ve basit ışık döner
+      vec2 cbBox(vec3 o, vec3 d, vec3 c, vec3 h, float tilt) { float cs = cos(tilt), sn = sin(tilt); o -= c; o = vec3(o.x, cs * o.y - sn * o.z, sn * o.y + cs * o.z); d = vec3(d.x, cs * d.y - sn * d.z, sn * d.y + cs * d.z);
+        vec3 iv = 1.0 / d, a = (-h - o) * iv, b = (h - o) * iv, mn = min(a, b), mx = max(a, b); float n = max(max(mn.x, mn.y), mn.z), f = min(min(mx.x, mx.y), mx.z); if (n > f || f < 0.0) return vec2(1e5, 0.0);
+        vec3 p = (o + d * n) / h, q = abs(p); float ed = max(max(min(q.x, q.y), min(q.y, q.z)), min(q.x, q.z)); float top = step(0.98, p.y); return vec2(n, (0.62 + 0.5 * top + 0.14 * p.y) * (1.0 - 0.45 * smoothstep(0.75, 1.0, ed) * (1.0 - top)) * (0.9 + 0.1 * smoothstep(0.02, 0.06, abs(abs(p.x) - 0.62)))); }
+      vec2 cbEll(vec3 o, vec3 d, vec3 c, vec3 h) { vec3 a = (o - c) / h, e = d / h; float A = dot(e, e), B = dot(a, e), C = dot(a, a) - 1.0, D = B * B - A * C; if (D < 0.0) return vec2(1e5, 0.0); float t = (-B - sqrt(D)) / A; if (t < 0.0) return vec2(1e5, 0.0); vec3 n = normalize((a + e * t) / h); return vec2(t, 0.55 + 0.45 * n.y + 0.12 * abs(n.x)); }
+      vec3 cabin(vec3 o, vec3 d) {
+        float ez = vCA.x, sy = vCA.y, sx = vCA.z, roof = vCA.w, bh = min(0.60, roof - 0.32 - sy), belt = vCB.w; vec2 h; float T = 1e4; vec3 col = vec3(0.0);
+        vec3 seat = vec3(0.066, 0.064, 0.066), dash = vec3(0.045);
+        #define PUT(H, C) h = H; if (h.x < T) { T = h.x; col = (C) * h.y; }
+        for (int i = 0; i < 2; i++) { float s = i == 0 ? 1.0 : -1.0;
+          PUT(cbBox(o, d, vec3(s * sx, sy + 0.08 + bh * 0.5, ez - 0.12), vec3(0.235, bh * 0.5, 0.07), -0.2), seat)
+          PUT(cbBox(o, d, vec3(s * sx, sy + bh + 0.15, ez - 0.13 - bh * 0.2), vec3(0.13, 0.075, 0.045), -0.2), seat) }
+        if (vCC.x < 90.0) { PUT(cbBox(o, d, vec3(0.0, sy + 0.06 + bh * 0.45, vCC.x), vec3(vCB.z * 0.8, bh * 0.45, 0.08), -0.2), seat * 0.9) }
+        PUT(cbBox(o, d, vec3(0.0, belt - 0.12, vCB.x - 0.12), vec3(vCB.z * 0.95, 0.13, 0.22), 0.0), dash)
+        // sürücü: gövde, baş, saç, kollar; önünde direksiyon
+        float hy = min(sy + bh + 0.12, roof - 0.23);
+        PUT(cbEll(o, d, vec3(sx, hy - 0.42, ez + 0.04), vec3(0.215, 0.31, 0.145)), vec3(0.09, 0.11, 0.17))
+        PUT(cbEll(o, d, vec3(sx, hy, ez + 0.05), vec3(0.082, 0.118, 0.1)), vec3(0.50, 0.30, 0.20))
+        if (T == h.x && h.x < 9e4) { vec3 f = o + d * T - vec3(sx, hy, ez + 0.05); if (f.z > 0.03) { float ey = smoothstep(0.018, 0.012, length(vec2(abs(f.x) - 0.033, f.y - 0.012) * vec2(0.8, 1.2))); float br = step(abs(f.y - 0.014), 0.003) * step(abs(f.x), 0.05); col = mix(col, vec3(0.015), max(ey, br)); col = mix(col, vec3(0.2, 0.06, 0.05), smoothstep(0.004, 0.002, abs(f.y + 0.062)) * step(abs(f.x), 0.022)); } }
+        PUT(cbEll(o, d, vec3(sx, hy + 0.035, ez + 0.03), vec3(0.09, 0.105, 0.1)), vec3(0.035, 0.024, 0.02))
+        PUT(cbEll(o, d, vec3(sx + 0.17, hy - 0.40, ez + 0.24), vec3(0.055, 0.075, 0.25)), vec3(0.085, 0.105, 0.16))
+        PUT(cbEll(o, d, vec3(sx - 0.17, hy - 0.40, ez + 0.24), vec3(0.055, 0.075, 0.25)), vec3(0.085, 0.105, 0.16))
+        { float tz = (ez + 0.46 - o.z) / d.z; vec2 w = (o + d * tz).xy - vec2(sx, hy - 0.42); if (tz > 0.0 && tz < T && abs(length(w) - 0.17) < 0.016) { T = tz; col = vec3(0.02); } }
+        // karşı camdan görünen dışarısı; bel çizgisinin altı ve direkler döşeme
+        float tx = ((d.x > 0.0 ? vCB.z : -vCB.z) - o.x) / d.x, tf = ((d.z > 0.0 ? vCB.x : vCB.y) - o.z) / d.z, te = min(tx > 0.0 ? tx : 1e4, tf > 0.0 ? tf : 1e4);
+        if (te < T) { vec3 e = o + d * te; float k = smoothstep(belt - 0.01, belt + 0.02, e.y) * (1.0 - smoothstep(roof - 0.14, roof - 0.10, e.y)); if (te == tx) { float mz = (vCB.x + vCB.y) * 0.5 - 0.1; k *= smoothstep(0.04, 0.06, abs(e.z - mz)) * smoothstep(vCB.y + 0.12, vCB.y + 0.2, e.z); } else k *= 1.0 - smoothstep(vCB.z * 0.72, vCB.z * 0.8, abs(e.x)); return mix(vec3(0.05, 0.048, 0.046) * cabL, cabSky * mix(0.45, 1.0, smoothstep(belt, roof, e.y)), k); }
+        return col * cabL;
+      }
+` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (vCC.y > 0.5 && vCA.y > 0.0) { float tr = vColor.r > 0.006 ? 0.8 : vColor.r > 0.0014 ? 0.55 : 0.1; vec3 cd = normalize(vCP - vCO); float fr = 1.0 - pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += cabin(vCP + cd * 0.02, cd) * tr * fr * smoothstep(0.5, 0.8, vCC.y); }`);
+  };
+  m.customProgramCacheKey = () => pk + '|cabin'; return m;
+}

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { createLodos } from './lodos.js';
 import { createWater } from './water.js';
-import { makeRoadDetail } from './gfx.js';
-import { lampU, wetU, lampLit, windowDepth, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
+import { makeRoadDetail, cabinU } from './gfx.js';
+import { lampU, wetU, lampLit, windowDepth, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, leafMaterial, windU, makeCrown } from './atmos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import * as M from './map.js';
@@ -104,16 +104,14 @@ export function createWorld(renderer, scene, quality) {
   mats.brick = mats.stone.clone(); mats.brick.color.set(0xb8644c);
   mats.gold = new THREE.MeshStandardMaterial({ color: 0xe2b84a, roughness: 0.25, metalness: 1, emissive: 0x7a5510, emissiveIntensity: 0 });
   mats.win = new THREE.MeshStandardMaterial({ color: 0x1c232b, roughness: 0.3, metalness: 0.3, emissive: 0xffc070, emissiveIntensity: 0 });
-  mats.trunk = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 });
+  { const bk = T.makeBark(); for (const q of [bk.map, bk.normalMap]) q.repeat.set(2, 2); mats.trunk = new THREE.MeshStandardMaterial({ color: 0xc9bda8, roughness: 0.95, ...bk }); }
   const leafTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 900; i++) { const v = 90 + rnd() * 165; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(rnd() * 128, rnd() * 128, 2 + rnd() * 3, 1 + rnd() * 2, rnd() * 3, 0, 6.3); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
   })();
-  mats.leaf = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, map: makeLeafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), { k: 1.3 });
-  // kartın arka yüzünde de küresel normal kalsın
-  { const p = mats.leaf.onBeforeCompile; mats.leaf.onBeforeCompile = (sh, r) => { p(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; }
+  mats.leaf = leafMaterial();
   mats.cypress = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: leafTex }));
   mats.pole = new THREE.MeshStandardMaterial({ color: 0x2f3439, roughness: 0.5, metalness: 0.6 });
   mats.glow = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd08a, emissiveIntensity: 0.15, roughness: 0.4 });
@@ -254,6 +252,8 @@ export function createWorld(renderer, scene, quality) {
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 7 : wet || snow ? 2.5 : 0.15;
     // sokak lambaları: gece tam, karanlık havada kısık
+    { const k = (weather === 'storm' ? 0.45 : wet || snow || over ? 0.65 : 1); // araç içi ışığı
+      cabinU.cabL.value.setRGB(...(mode === 'sunset' ? [2.0, 1.5, 1.2] : [2.9, 3.0, 3.1]).map((v, i) => (v * (1 - n) + [0.3, 0.24, 0.2][i] * n) * k)); cabinU.cabSky.value.setRGB(...(mode === 'sunset' ? [0.55, 0.36, 0.28] : [0.62, 0.72, 0.8]).map((v, i) => (v * (1 - n) + [0.05, 0.036, 0.034][i] * n) * k)); }
     sea.setLook(n, mode === 'sunset' ? 1 : 0, weather);
     const lampOn = Math.max(n, (wet || snow || fogW) && mode !== 'day' ? 0.55 : storm ? 0.4 : 0);
     world.lampOn = lampU.lampI.value = lampOn * 2.1;
@@ -317,7 +317,7 @@ export function createWorld(renderer, scene, quality) {
   water.rotation.x = -Math.PI / 2; water.position.y = M.WATER_Y; water.receiveShadow = true;
   root.add(water); world.reflect.hide.push(water, sky, stars, sunSprite);
   world.waterSpeed = 1; let wT = 0;
-  world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; sea.U.t.value = wT; sea.U.sunD.value.copy(sun.position).sub(sun.target.position).normalize();
+  world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; sea.U.t.value = wT; windU.windT.value = t; windU.windA.value = world.weather === 'lodos' ? 2.6 : world.weather === 'storm' ? 3 : world.weather === 'rain' ? 1.4 : 1; sea.U.sunD.value.copy(sun.position).sub(sun.target.position).normalize();
     if (!sea.fleet && world.ferries) sea.fleet = [...world.ferries.map((f) => ({ o: f.f, L: 38 })), ...(world.boats || []).map((b) => ({ o: b.b, L: 7 }))].slice(0, 6);
     if (sea.fleet) sea.wakes(sea.fleet, dt); });
   world.lodos = createLodos(world, quality);
@@ -710,13 +710,12 @@ export function createWorld(renderer, scene, quality) {
   // ---------- AĞAÇLAR ----------
   {
     // Çınar/ıhlamur: dallı gövde + yaprak kümeleri (kenarı kesik yaprak dokulu kartlar, küresel normallerle yumuşak ışık)
-    const crownGeo = makeCrown(mulberry32(77), low ? 34 : 64);
+    const nc = low ? 60 : hi ? 190 : phone ? 95 : 140, crownGeos = [0, 1].map((v) => makeCrown(mulberry32(77 + v), nc, v)), cypCrown = makeCrown(mulberry32(5), Math.round(nc * 1.7), 0, true);
     const limbs = [];
-    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 7, 1, true); g.translate(0, a.distanceTo(b) / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate(x0, y0, z0); limbs.push(g); };
-    limb(0, 0, 0, 0.06, 2.6, 0.03, 0.25, 0.17); limb(0.06, 2.5, 0.03, 0, 5.6, 0, 0.16, 0.05); limb(0.05, 2.5, 0.02, 1.2, 4.7, 0.4, 0.12, 0.04); limb(0.05, 2.7, 0.02, -1.1, 4.8, -0.5, 0.12, 0.04); limb(0.05, 2.6, 0.02, 0.3, 4.6, -1.2, 0.1, 0.035); limb(0.05, 2.4, 0.02, -0.3, 4.5, 1.2, 0.1, 0.035);
+    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 7, 1, true); { const uv = g.attributes.uv, k = a.distanceTo(b) / 2.4; for (let q = 0; q < uv.count; q++) uv.setY(q, uv.getY(q) * k); } g.translate(0, a.distanceTo(b) / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate(x0, y0, z0); limbs.push(g); };
+    limb(0, -0.05, 0, 0.01, 0.4, 0, 0.36, 0.23); limb(0.01, 0.38, 0, 0.06, 2.6, 0.03, 0.23, 0.16); limb(0.06, 2.5, 0.03, 0, 5.6, 0, 0.16, 0.05); limb(0.05, 2.5, 0.02, 1.2, 4.7, 0.4, 0.12, 0.04); limb(0.05, 2.7, 0.02, -1.1, 4.8, -0.5, 0.12, 0.04); limb(0.05, 2.6, 0.02, 0.3, 4.6, -1.2, 0.1, 0.035); limb(0.05, 2.4, 0.02, -0.3, 4.5, 1.2, 0.1, 0.035);
     const trunkGeo = mergeGeometries(limbs);
     const cypTrunk = new THREE.CylinderGeometry(0.12, 0.2, 2, 7); cypTrunk.translate(0, 1, 0);
-    const cypGeo = new THREE.LatheGeometry([...Array(9)].map((_, i) => { const t = i / 8; return new THREE.Vector2(Math.max(0.02, Math.sin(Math.PI * Math.pow(t, 0.75)) * 1.15 * (1 - t * 0.35)), 1.5 + t * 9); }), 8);
     const byChunk = Array.from({ length: CH * CH }, () => ({ d: [], c: [] }));
     for (const t of M.trees) {
       const b = byChunk[chunkOf(t.x, t.z)];
@@ -724,6 +723,7 @@ export function createWorld(renderer, scene, quality) {
     }
     const leafCol = new THREE.Color();
     world.treeMeshes = [];
+    let ci = 0;
     for (const b of byChunk) {
       for (const [arr, geo] of [[b.d, trunkGeo], [b.c, cypTrunk]]) {
         if (!arr.length) continue;
@@ -732,18 +732,18 @@ export function createWorld(renderer, scene, quality) {
         tr.castShadow = !low; root.add(tr);
       }
       if (b.d.length) {
-        const cm = new THREE.InstancedMesh(crownGeo, mats.leaf, b.d.length);
+        const cm = new THREE.InstancedMesh(crownGeos[ci++ % 2], mats.leaf, b.d.length);
         b.d.forEach((t, i) => {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (0.9 + t.tint * 0.2), t.s));
-          leafCol.setHSL(0.2 + t.tint * 0.09, 0.42 + t.tint * 0.12, 0.36 + t.tint * 0.12); cm.setColorAt(i, leafCol);
+          leafCol.setHSL(0.205 + t.tint * 0.075, 0.34 + t.tint * 0.14, 0.40 + ((t.tint * 7.3) % 1) * 0.13); cm.setColorAt(i, leafCol);
         });
         cm.castShadow = hi || (!low && !phone); cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
       }
       if (b.c.length) {
-        const cm = new THREE.InstancedMesh(cypGeo, mats.cypress, b.c.length);
+        const cm = new THREE.InstancedMesh(cypCrown, mats.leaf, b.c.length);
         b.c.forEach((t, i) => {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s * 0.9, t.s, t.s * 0.9));
-          leafCol.setHSL(0.3 + t.tint * 0.04, 0.42, 0.2 + t.tint * 0.06); cm.setColorAt(i, leafCol);
+          leafCol.setHSL(0.3 + t.tint * 0.03, 0.32, 0.17 + t.tint * 0.05); cm.setColorAt(i, leafCol);
         });
         cm.castShadow = hi || (!low && !phone); root.add(cm); world.treeMeshes.push(cm);
       }

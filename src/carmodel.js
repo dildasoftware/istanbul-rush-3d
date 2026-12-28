@@ -1,7 +1,7 @@
 // Prosedürel 3D araç modelleri.
 // Gövde: kesitlerden "loft" (süper-elips kesitler), çamurluklarda gerçek kemer boşlukları.
 // Farlar, stoplar, plakalar, şeritler: gövde yüzeyine ışın atılarak (raycast) yapıştırılır.
-import { liveReflect } from './gfx.js';
+import { liveReflect, cabinGlass } from './gfx.js';
 import * as THREE from 'three';
 import { GB, Batch, mtx } from './geom.js';
 import { curve, lerp, clamp } from './util.js';
@@ -229,7 +229,7 @@ function sharedMats() {
   shared.dolmusSign = new THREE.MeshStandardMaterial({ map: dsign, emissive: 0xffffff, emissiveMap: dsign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
-  liveReflect(shared.glass, { base: 0.5, coat: 1.1 });
+  liveReflect(shared.glass, { base: 0.5, coat: 1.1 }); cabinGlass(shared.glass);
   for (const k of ['tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
   return shared;
 }
@@ -416,6 +416,12 @@ export function buildCar(def, opts = {}) {
       const isSeal = k < 0.1 && yt - yb > 0.2;
       roofFlags.push(isRoof || isAPillar ? 1 : isPillar || isSeal ? 2 : 0);
     }
+  }
+  { // cam arkası iç mekân ölçüleri (gfx.js, cabinGlass)
+    const n = cabGeo.attributes.position.count, A = new Float32Array(n * 4), Bq = new Float32Array(n * 4), Cq = new Float32Array(n * 2), tm = C.a + C.ws, ez = zOf(tm) - 0.42, wc = halfW(clamp((L / 2 - ez) / L, 0, 1)) * (C.wBot + C.wTop) / 2;
+    const fl = B.bottom + 0.1, sy = fl + (C.roof > 1.7 ? 0.36 : C.roof > 1.35 ? 0.24 : 0.14), zr = zOf(C.b), rear = (C.pillar || def.id === 'hatch' || def.id === 'ev') && ez - 0.9 > zr + 0.2 ? ez - 0.92 : 99;
+    for (let i = 0; i < n; i++) { A.set([ez, sy, Math.min(0.42, wc * 0.5), C.roof], i * 4); Bq.set([zOf(C.a), zr, wc, topY(tm) - 0.02], i * 4); Cq.set([rear, roofFlags[i] === 0 ? 1 : 0], i * 2); }
+    cabGeo.setAttribute('cabA', new THREE.BufferAttribute(A, 4)); cabGeo.setAttribute('cabB', new THREE.BufferAttribute(Bq, 4)); cabGeo.setAttribute('cabC', new THREE.BufferAttribute(Cq, 2));
   }
   let tintLevel = opts.tint ?? 1;
   let cabParts = [{ mesh: { geometry: cabGeo }, flags: roofFlags }], open = null;

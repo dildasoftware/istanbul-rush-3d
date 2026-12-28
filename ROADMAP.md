@@ -157,3 +157,9 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Neon kontrol noktası yerine çelik kafes yarış kapısı ve pankart
 - [x] Burun buruna kalınca trafikteki araç geri çekilip yana kayıyor
 - [x] Klavye uyarısı yalnızca hiç tuşa basılmadıysa çıkıyor; garaj ışığı kısıldı
+
+### 28.12.2026 23:03 · Camlar, ağaçlar, insanlar
+- [x] Cam arkasında iç mekân (cabinGlass): koltuklar, sürücü, direksiyon, torpido; trafik dahil bütün arabalarda, ek çizim çağrısı yok
+- [x] Yaprak dokusu dal ve yaprak ölçeğinde, iki taç biçimi, kart tabanlı servi, çınar kabuğu, ışık geçirgenliği, rüzgârda sallanma
+- [x] Yayalar: yüz, saç, mont, kot, ayakkabı çeşitleri (personMat)
+- Ölçüm (yazılımsal çizici, orta): çizim çağrısı aynı; kare süresi telefon düzeninde %2-12, bilgisayar düzeninde %8-12 arttı

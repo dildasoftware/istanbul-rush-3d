@@ -251,34 +251,65 @@ export function createCityGlow(scene) {
 }
 
 // ---------- Yaprak kümeli ağaç tacı ----------
+// Doku: ince dallar ve üzerlerinde küçük yapraklar (tek tek damarlı, ışık alan ve gölgede kalan tonlarda)
 export function makeLeafTexture() {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true });
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 210; i++) {
-    const a = r() * 6.283, d = Math.pow(r(), 0.62) * S * 0.41, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, L = 11 + r() * 9, v = 105 + r() * 130;
-    g.save(); g.translate(x, y); g.rotate(r() * 6.283);
-    g.fillStyle = `rgb(${v * 0.95},${v},${v * 0.82})`; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-L * 0.2, -L * 0.62, L, 0); g.quadraticCurveTo(-L * 0.2, L * 0.62, -L, 0); g.fill();
-    g.strokeStyle = 'rgba(40,50,30,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore();
+  const leaf = (x, y, a, L, v) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgb(${v * (0.86 + r() * 0.16)},${v},${v * 0.62})`; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.25, -L * 0.42, L * 0.7, -L * 0.36, L, 0); g.bezierCurveTo(L * 0.7, L * 0.36, L * 0.25, L * 0.42, 0, 0); g.fill(); g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.25, L * 0.42, L * 0.7, L * 0.36, L, 0); g.fill(); g.strokeStyle = 'rgba(235,245,190,.4)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(L * 0.92, 0); g.stroke(); g.restore(); };
+  for (let layer = 0; layer < 3; layer++) for (let k = 0; k < 15; k++) {
+    let a = k / 15 * 6.283 + r() * 0.5 + layer, x = S / 2 + Math.cos(a) * r() * 40, y = S / 2 + Math.sin(a) * r() * 40; const n = 9 + (r() * 5 | 0), st = S * 0.40 / n;
+    for (let i = 0; i < n; i++) {
+      const x1 = x + Math.cos(a) * st, y1 = y + Math.sin(a) * st; g.strokeStyle = '#6a5a3c'; g.lineWidth = 2.4 - i / n * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke(); x = x1; y = y1; a += (r() - 0.5) * 0.45;
+      for (const q of [-1, 1]) leaf(x, y, a + q * (0.6 + r() * 0.5), 17 + r() * 12, 92 + layer * 34 + r() * 62);
+    }
+    leaf(x, y, a, 26, 190);
   }
-  // saydam kenarlarda koyu çerçeve oluşmasın
-  const im = g.getImageData(0, 0, S, S), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 120; d[i + 1] = 128; d[i + 2] = 100; } g.putImageData(im, 0, 0);
+  const im = g.getImageData(0, 0, S, S), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 118; d[i + 1] = 132; d[i + 2] = 84; } g.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-export function makeCrown(rnd, cards = 46, lobes = null) {
-  const L = lobes || [[0, 5.3, 0, 1.9], [1.3, 4.7, 0.4, 1.35], [-1.2, 4.8, -0.5, 1.4], [0.3, 4.6, -1.3, 1.25], [-0.3, 4.5, 1.25, 1.3], [0.1, 6.5, 0.1, 1.25]];
-  const P = [], N = [], U = [], C = [], c = new THREE.Vector3(0, 4.9, 0), v = new THREE.Vector3(), o = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+// Yaprak malzemesi: uzakta seyrelmez, güneşe karşı ışık geçirir, rüzgârda sallanır
+export const windU = { windT: { value: 0 }, windA: { value: 1 } };
+export function leafMaterial() {
+  const m = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, map: makeLeafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), { k: 1.3 });
+  const p = m.onBeforeCompile, pk = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    p.call(m, sh, r); Object.assign(sh.uniforms, windU);
+    sh.vertexShader = 'uniform float windT, windA;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec2 wp = vec2(0.0);
+        #ifdef USE_INSTANCING
+          wp = instanceMatrix[3].xz;
+        #endif
+        float h = clamp((position.y - 2.0) * 0.22, 0.0, 1.2), ph = windT * 1.3 + wp.x * 0.13 + wp.y * 0.09; transformed.x += (sin(ph) * 0.09 + sin(ph * 2.7 + position.z * 1.7) * 0.035) * h * windA; transformed.z += (cos(ph * 0.8) * 0.07 + sin(ph * 3.1 + position.x * 1.9) * 0.035) * h * windA; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <alphatest_fragment>', '{ vec2 lx = dFdx(vMapUv) * 512.0, ly = dFdy(vMapUv) * 512.0; float lod = 0.5 * log2(max(max(dot(lx, lx), dot(ly, ly)), 1.0)); diffuseColor.a *= 1.0 + lod * 0.15; }\n#include <alphatest_fragment>')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        { vec3 sl = directionalLights[0].direction; float bk = pow(saturate(dot(-geometryViewDir, sl)), 2.5) * 0.55 + 0.10; reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, 0.45) * directionalLights[0].color * bk * 0.32 * smoothstep(0.35, 0.9, vColor.r); }
+      #endif`);
+  };
+  m.customProgramCacheKey = () => pk + '|leaf2'; return m;
+}
+const LOBES = [
+  [[0, 5.2, 0, 1.75], [1.45, 4.6, 0.5, 1.2], [-1.35, 4.9, -0.6, 1.3], [0.4, 4.4, -1.5, 1.1], [-0.4, 4.3, 1.4, 1.15], [0.2, 6.5, 0.1, 1.25], [0.95, 5.9, -0.7, 1.0], [-0.8, 6.0, 0.7, 0.95]],
+  [[0.2, 5.5, 0, 1.6], [1.7, 5.1, -0.3, 1.15], [-1.5, 4.5, 0.4, 1.15], [0.1, 4.5, 1.6, 1.05], [-0.5, 5.0, -1.4, 1.2], [-0.5, 6.7, -0.2, 1.1], [1.0, 6.4, 0.6, 1.0]],
+];
+export function makeCrown(rnd, cards = 90, variant = 0, cypress = false) {
+  const L = cypress ? Array.from({ length: 16 }, (_, i) => { const t = i / 15; return [(rnd() - 0.5) * 0.12, 1.9 + t * 8.2, (rnd() - 0.5) * 0.12, Math.max(0.22, Math.sin(Math.PI * Math.pow(t * 0.92 + 0.06, 0.72)) * 0.86)]; }) : LOBES[variant % LOBES.length];
+  const P = [], N = [], U = [], C = [], v = new THREE.Vector3(), o = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), t2 = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const vol = L.reduce((s, l) => s + l[3] * l[3], 0);
   for (const l of L) {
-    const k = Math.max(4, Math.round(cards * l[3] * l[3] / vol));
+    const k = Math.max(5, Math.round(cards * l[3] * l[3] / vol));
     for (let i = 0; i < k; i++) {
       const y = 1 - 2 * (i + 0.5) / k, ph = i * 2.39996 + rnd(), rr = Math.sqrt(1 - y * y);
-      o.set(Math.cos(ph) * rr, y * 0.85, Math.sin(ph) * rr).multiplyScalar(l[3] * (0.62 + rnd() * 0.3)).add(v.set(l[0], l[1], l[2]));
-      const sz = l[3] * (0.72 + rnd() * 0.3);
-      e.set(rnd() * 6.283, rnd() * 6.283, rnd() * 6.283); q.setFromEuler(e); a.set(sz, 0, 0).applyQuaternion(q); b.set(0, sz, 0).applyQuaternion(q);
+      n.set(Math.cos(ph) * rr, y, Math.sin(ph) * rr); o.copy(n).multiplyScalar(l[3] * (cypress ? 0.66 + rnd() * 0.22 : 0.60 + rnd() * 0.36)); o.y *= 0.88; o.add(v.set(l[0], l[1], l[2]));
+      const sz = cypress ? 0.40 + rnd() * 0.14 : 0.72 + rnd() * 0.34;
+      // kartlar dışa doğru, hafif aşağı sarkık: kenarda tek tek dal uçları görünür
+      e.set((rnd() - 0.5) * 1.5, (rnd() - 0.5) * 1.5, rnd() * 6.283); q.setFromUnitVectors(t2.set(0, 0, 1), n); a.set(sz, 0, 0).applyEuler(e).applyQuaternion(q); b.set(0, sz * (cypress ? 1.7 : 1), 0).applyEuler(e).applyQuaternion(q);
+      const tone = 0.82 + rnd() * 0.3;
       for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
         const x = o.x + a.x * s + b.x * t, yy = o.y + a.y * s + b.y * t, z = o.z + a.z * s + b.z * t;
-        P.push(x, yy, z); v.set(x, yy, z).sub(c).normalize(); v.y += 0.25; v.normalize(); N.push(v.x, v.y, v.z); U.push((s + 1) / 2, (t + 1) / 2);
-        const sh = clamp(0.42 + (yy - 3.2) * 0.17, 0.35, 1) * clamp(0.5 + Math.hypot(x, z) * 0.26, 0.55, 1); C.push(sh, sh, sh); // iç ve alt kısım gölgede
+        P.push(x, yy, z); v.set(x - l[0], yy - l[1], z - l[2]).normalize(); v.addScaledVector(t2.set(x, (yy - (cypress ? yy : 5)) * 0.8, z).normalize(), 0.7); v.y += 0.22; v.normalize(); N.push(v.x, v.y, v.z); U.push((s + 1) / 2, (t + 1) / 2);
+        const dl = Math.hypot(x - l[0], yy - l[1], z - l[2]) / l[3], sh = cypress ? clamp(0.55 + dl * 0.3, 0.5, 1) * tone : clamp(0.36 + (yy - 3) * 0.17, 0.3, 1) * clamp(0.32 + dl * 0.55, 0.38, 1.05) * tone; C.push(sh, sh, sh * 0.94); // iç ve alt kısım gölgede
       }
     }
   }
