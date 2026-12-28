@@ -103,6 +103,30 @@ function settsTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// Kemer açıklığından görünen çarşı içi: derinleşen ışıklı koridor, tavandan sarkan lambalar
+function corridorTexture() {
+  const [c, g] = canvas(256, 432);
+  const gr = g.createRadialGradient(128, 250, 10, 128, 250, 230); gr.addColorStop(0, '#f7c97a'); gr.addColorStop(0.45, '#9a5a24'); gr.addColorStop(1, '#1b0f07');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 432);
+  // uzaktaki kemerler (iç içe, küçülen)
+  for (const [w, h, a] of [[150, 300, 0.35], [96, 210, 0.5], [56, 140, 0.7]]) {
+    g.strokeStyle = `rgba(40,22,10,${a})`; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(128 - w / 2, 432); g.lineTo(128 - w / 2, 432 - h * 0.62); g.quadraticCurveTo(128 - w / 2, 432 - h * 0.92, 128, 432 - h); g.quadraticCurveTo(128 + w / 2, 432 - h * 0.92, 128 + w / 2, 432 - h * 0.62); g.lineTo(128 + w / 2, 432); g.stroke();
+  }
+  // sarkan lambalar ve dükkân ışıkları
+  for (const [x, y, r] of [[128, 150, 9], [128, 215, 6], [128, 262, 4]]) { g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(40,22,10,0.6)'; g.fillRect(x - 1, y - 60, 2, 60 - r); }
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(255,${200 - k * 20},120,${0.5 - k * 0.08})`; g.fillRect(128 + sd * (70 - k * 14) - 8, 300 + k * 18, 16, 40 - k * 6); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.repeat.set(1 / 4.2, 1 / 7.1); t.offset.set(0.5, 0); // ShapeGeometry UV'si şekil koordinatı (m)
+  return t;
+}
+function plateTexture(text) {
+  const [c, g] = canvas(512, 84);
+  g.fillStyle = '#173d2a'; g.fillRect(0, 0, 512, 84);
+  g.strokeStyle = '#d8b04a'; g.lineWidth = 4; g.strokeRect(5, 5, 502, 74);
+  g.fillStyle = '#e8c45a'; g.font = '800 46px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 46);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 function glyphTexture() {
   // pembe granit üstünde kazınmış, soyut sembol sütunları (her yüzde aynı desen)
   const [c, g] = canvas(256, 1024);
@@ -202,7 +226,10 @@ export function createTram(scene, world, quality) {
   stop.build(propMat, scene, true); stopGlass.build(glassMat, scene, false);
 
   // ---------- TARİHİ ANITLAR ----------
-  const mon = new VC();
+  const mon = new VC(), warm = new VC();
+  const corr = corridorTexture();
+  const warmMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x000000, emissive: 0xffffff, emissiveMap: corr, emissiveIntensity: 0.8, roughness: 0.9 });
+  world.updaters.push(() => { warmMat.emissiveIntensity = 0.75 + (world.nightAmt || 0) * 0.45; });
   const glyphMat = new THREE.MeshStandardMaterial({ map: glyphTexture(), roughness: 0.6 });
   for (const mo of M.tram.monuments || []) {
     const x = mo.x, zz = mo.z;
@@ -223,6 +250,67 @@ export function createTram(scene, world, quality) {
       }
       mon.add(new THREE.CylinderGeometry(1.42, 1.46, 4.2, 18), mtx(x, y + 2.1, zz), 0xb5a88f);
       mon.add(new THREE.BoxGeometry(3.2, 0.5, 3.2), mtx(x, y + 4.45, zz), 0xa99c84);
+    } else if (mo.type === 'gate') {
+      // Kapalıçarşı Beyazıt Kapısı: sivri kemerli taş portal, alacalı kemer taşları, yeşil-altın madalyon,
+      // arkada kurşun kubbecikli çarşı bloğu; kemerin içinden çarşının sıcak ışığı görünür
+      const fz = zz + 6.2; // ön yüz (caddeye bakan)
+      mon.add(new THREE.BoxGeometry(20, 6.2, 11), mtx(x, 3.1, zz - 0.8), 0xcbb894);
+      mon.add(new THREE.BoxGeometry(20.4, 0.35, 11.4), mtx(x, 6.3, zz - 0.8), 0xb9a682);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const dx = x - 7.2 + i * 4.8, dz = zz - 3.3 + j * 5;
+        mon.add(new THREE.CylinderGeometry(1.55, 1.65, 0.7, 12), mtx(dx, 6.8, dz), 0xb9a682);
+        mon.add(new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mtx(dx, 7.15, dz, 0, 1, 0.75, 1), 0x66717c);
+      }
+      mon.add(new THREE.BoxGeometry(9.2, 9.6, 1.8), mtx(x, 4.8, fz - 0.9), 0xdcd0b8); // portal
+      mon.add(new THREE.BoxGeometry(9.8, 0.45, 2.1), mtx(x, 9.8, fz - 0.9), 0xc9bb9f); // korniş
+      for (let k = -4; k <= 4; k++) mon.add(new THREE.BoxGeometry(0.7, 0.5, 0.5), mtx(x + k * 1.05, 10.25, fz - 0.2), 0xc9bb9f); // mazgallı parapet
+      // sivri kemer açıklığı
+      const arch = new THREE.Shape();
+      arch.moveTo(-2.1, 0); arch.lineTo(-2.1, 4.2); arch.quadraticCurveTo(-2.1, 6.3, 0, 7.1); arch.quadraticCurveTo(2.1, 6.3, 2.1, 4.2); arch.lineTo(2.1, 0); arch.closePath();
+      const ag = new THREE.ShapeGeometry(arch, 10);
+      warm.add(ag, mtx(x, 0.6, fz + 0.012), 0xffffff); // açıklık: çarşının sıcak ışığı
+      // alacalı kemer taşları (kırmızı-beyaz): sövelerde ve kemer eğrisi boyunca
+      let n = 0;
+      for (const sd of [-1, 1]) {
+        for (let y = 0.9; y < 4.2; y += 0.62) mon.add(new THREE.BoxGeometry(0.5, 0.56, 0.12), mtx(x + sd * 2.42, 0.6 + y, fz + 0.03), (n++ % 2) ? 0xa8443a : 0xefe6d2);
+        const P0 = [2.1 * sd, 4.2], P1 = [2.1 * sd, 6.3], P2 = [0, 7.1];
+        for (let k = 0; k < 6; k++) {
+          const t = (k + 0.5) / 6, u = 1 - t;
+          const bx = u * u * P0[0] + 2 * u * t * P1[0] + t * t * P2[0], by = u * u * P0[1] + 2 * u * t * P1[1] + t * t * P2[1];
+          // dışa doğru yön: kemerin iç merkezinden (0, 4.2) bu noktaya
+          const rx = bx, ry = by - 4.2, rl = Math.hypot(rx, ry) || 1;
+          const px = x + bx + (rx / rl) * 0.32, py = 0.6 + by + (ry / rl) * 0.32;
+          mon.add(new THREE.BoxGeometry(0.5, 0.56, 0.12), mtx(px, py, fz + 0.03, 0, 1, 1, 1, 0, Math.atan2(ry, rx) - Math.PI / 2), (n++ % 2) ? 0xa8443a : 0xefe6d2);
+        }
+      }
+      // madalyon ve tabela
+      mon.add(new THREE.CylinderGeometry(1.0, 1.0, 0.12, 24), mtx(x, 8.55, fz + 0.06, 0, 1, 1, 1, Math.PI / 2), 0x1f5a3c);
+      mon.add(new THREE.TorusGeometry(1.0, 0.07, 6, 24), mtx(x, 8.55, fz + 0.12), 0xd8b04a);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.75), new THREE.MeshStandardMaterial({ map: plateTexture('KAPALIÇARŞI'), roughness: 0.5, metalness: 0.2 }));
+      plate.position.set(x, 7.45, fz + 0.03); scene.add(plate);
+      // yan pencereler
+      for (const sd of [-1, 1]) mon.add(new THREE.BoxGeometry(0.9, 1.6, 0.1), mtx(x + sd * 3.3, 3.2, fz + 0.01), 0x2a1d12);
+    } else if (mo.type === 'fountain') {
+      // Alman Çeşmesi: sekizgen, porfir sütunlu, yeşil bronz kubbeli neo-Bizans çeşme
+      mon.add(new THREE.CylinderGeometry(3.3, 3.4, 0.35, 8), mtx(x, 0.75, zz, Math.PI / 8), 0xd8d0c0);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const cx = x + Math.sin(a) * 2.45, cz2 = zz + Math.cos(a) * 2.45;
+        mon.add(new THREE.CylinderGeometry(0.17, 0.2, 3.1, 10), mtx(cx, 2.48, cz2), 0x5e2a2a);
+        mon.add(new THREE.BoxGeometry(0.5, 0.3, 0.5), mtx(cx, 4.15, cz2, a), 0xc9a64a);
+        mon.add(new THREE.BoxGeometry(0.5, 0.2, 0.5), mtx(cx, 1.0, cz2, a), 0xd8d0c0);
+      }
+      mon.add(new THREE.CylinderGeometry(2.85, 2.85, 1.0, 8, 1, true), mtx(x, 4.8, zz, Math.PI / 8), 0xe8dfcf);
+      mon.add(new THREE.CylinderGeometry(2.95, 2.95, 0.2, 8), mtx(x, 5.35, zz, Math.PI / 8), 0xd2c7b2);
+      mon.add(new THREE.SphereGeometry(2.7, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mtx(x, 5.4, zz, 0, 1, 0.85, 1), 0x5f8a6f);
+      mon.add(new THREE.CylinderGeometry(0.5, 0.55, 0.35, 10), mtx(x, 7.75, zz), 0x5f8a6f);
+      mon.add(new THREE.SphereGeometry(0.22, 8, 6), mtx(x, 8.1, zz), 0xd8b04a);
+      mon.add(new THREE.CylinderGeometry(0.04, 0.06, 0.8, 6), mtx(x, 8.6, zz), 0xd8b04a);
+      // havuz ve bronz musluk taşı
+      mon.add(new THREE.CylinderGeometry(1.3, 1.4, 0.55, 16), mtx(x, 1.2, zz), 0xcfc6b4);
+      mon.add(new THREE.CylinderGeometry(1.1, 1.1, 0.04, 16), mtx(x, 1.46, zz), 0x3c6f8a);
+      mon.add(new THREE.CylinderGeometry(0.28, 0.4, 1.4, 8), mtx(x, 2.1, zz), 0x6b5a34);
+      mon.add(new THREE.SphereGeometry(0.3, 8, 6), mtx(x, 2.9, zz), 0x6b5a34);
     } else {
       // Dikilitaş: mermer kaide, köşelerde bronz küpler, hiyeroglifli pembe granit gövde
       mon.add(new THREE.BoxGeometry(3.9, 3.0, 3.9), mtx(x, 2.1, zz), MARBLE);
@@ -242,8 +330,10 @@ export function createTram(scene, world, quality) {
       mon.add(pyr, mtx(x, 5.8 + 18.6 + 0.62, zz), 0xb48a7a);
     }
   }
-  const monMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  const monMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, emissive: 0xffc58a, emissiveIntensity: 0 });
+  world.updaters.push(() => { monMat.emissiveIntensity = (world.nightAmt || 0) * 0.16; }); // gece projektör aydınlatması
   mon.build(monMat, scene, true);
+  warm.build(warmMat, scene, false);
   R.monuments = M.tram.monuments || [];
 
   // ---------- TRAMVAY ----------

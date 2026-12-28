@@ -681,7 +681,8 @@ function buildPaths() {
 export const destinations = [];
 function buildDestinations() {
   const anchors = [
-    ['Galata Kulesi', landmarks.tower], ['Sultanahmet Camii', landmarks.mosqueEU], ['Ayasofya', landmarks.ayasofya], ['Çamlıca Camii', landmarks.mosqueAS],
+    ['Galata Kulesi', landmarks.tower], ['Sultanahmet Camii', landmarks.mosqueEU], ['Ayasofya', landmarks.ayasofya],
+    ['Kapalıçarşı', (tram.monuments || []).find((m) => m.type === 'gate')], ['Çemberlitaş', (tram.monuments || []).find((m) => m.type === 'column')], ['Çamlıca Camii', landmarks.mosqueAS],
     ['Ortaköy', { x: sahilW(-2), z: -2 }], ['Beşiktaş İskelesi', { x: sahilW(100), z: 108 }], ['Bebek', { x: sahilW(-160), z: -160 }],
     ['Sarıyer', { x: sahilW(-440), z: -440 }], ['Levent', { x: -380, z: -300 }], ['Üsküdar İskelesi', { x: sahilE(100), z: 112 }],
     ['Kız Kulesi Manzarası', { x: sahilE(215), z: 215 }], ['Kadıköy İskelesi', { x: sahilE(285), z: 296 }], ['Beylerbeyi Sarayı', { x: sahilE(-20), z: -20 }],
@@ -923,15 +924,17 @@ function placeTram() {
   // T1 duraklarının yanındaki tarihi anıtlar: Çemberlitaş Sütunu ve Dikilitaş (kuzey kaldırımının arkası)
   tram.monuments = [];
   const mons = [
-    { type: 'column', near: tram.stops[1].x, name: 'Çemberlitaş Sütunu', info: 'MS 330 · Konstantin Sütunu' },
-    { type: 'obelisk', near: tram.stops[2].x, name: 'Dikilitaş', info: 'MS 390 · Theodosius Dikilitaşı' },
+    { type: 'column', near: tram.stops[1].x, name: 'Çemberlitaş Sütunu', info: 'MS 330 · Konstantin Sütunu', hx: 3.6, hz: 3.6, sx: 2.5, sz: 2.5 },
+    { type: 'obelisk', near: tram.stops[2].x, name: 'Dikilitaş', info: 'MS 390 · Theodosius Dikilitaşı', hx: 3.6, hz: 3.6, sx: 2.5, sz: 2.5 },
+    { type: 'gate', near: tram.stops[0].x, name: 'Kapalıçarşı', info: '15. yüzyıldan beri · Beyazıt Kapısı', hx: 10.5, hz: 7.5, sx: 10, sz: 7 },
+    { type: 'fountain', near: tram.stops[2].x - 9, name: 'Alman Çeşmesi', info: '1901 · Sultanahmet Meydanı', hx: 3.6, hz: 3.6, sx: 2.6, sz: 2.6 },
   ];
   for (const mo of mons) {
-    for (const off of [0, -9, 9, -18, 18]) {
-      const x = mo.near + off, cz = z - (tram.hw + 1.2 + 3.6);
-      if (!free(x, cz, 3.6, 3.6)) continue;
-      reserveFree(x, cz, 3.6, 3.6);
-      reserve(x, cz, 2.5, 2.5); // kaide: araç çarparsa durur
+    for (const off of [0, -9, 9, -18, 18, -27, 27]) {
+      const x = mo.near + off, cz = z - (tram.hw + 1.2 + mo.hz);
+      if (!free(x, cz, mo.hx, mo.hz)) continue;
+      reserveFree(x, cz, mo.hx, mo.hz);
+      reserve(x, cz + (mo.type === 'gate' ? 0.6 : 0), mo.sx, mo.type === 'gate' ? mo.sz - 0.6 : mo.sz); // kaide/duvar: araç çarparsa durur
       tram.monuments.push({ ...mo, x, z: cz });
       break;
     }
