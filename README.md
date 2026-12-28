@@ -8,6 +8,8 @@
 
 ![Yeni özellikler](docs/yeni-ozellikler-2.jpg)
 
+![Lodos, T1 tramvayı, Ayasofya, Kapalıçarşı, kestaneci ve Tarihi Yarımada pisti](docs/yeni-ozellikler-3.jpg)
+
 ## Neler var?
 
 - **Kariyer:** 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik ve 5 patron. Patronu yenince sonraki kulüp ve yeni araçlar açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12. Bazı etkinlikler yağmurda, siste, karda ya da gece geçiyor.
