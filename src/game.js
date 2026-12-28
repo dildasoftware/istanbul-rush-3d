@@ -48,6 +48,7 @@ import { GhostSystem } from './ghost.js';
 import { createCockpit } from './cockpit.js';
 import { createCityLife } from './citylife.js';
 import { createDamageFX } from './damagefx.js';
+import { Radio } from './radio.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createWeekly } from './weekly.js';
 import { CLUBS, findEvent, carUnlocked, unlockText, timeTarget, renderCareer } from './career.js';
@@ -238,6 +239,7 @@ export async function startGame() {
   // ---------- oyuncu & oyun durumu ----------
   const input = new Input();
   const audio = new GameAudio();
+  const radio = new Radio(audio);
   const skid = new Skidmarks(scene);
   const parts = new Particles(scene, touch ? 300 : 600);
   let player = null; // { car, veh, def, flames, spot }
@@ -408,6 +410,8 @@ export async function startGame() {
       .catch((err) => { if (err && err.code !== 'declined') UI.toast(err && err.code === 'host_unavailable' ? 'Bu uygulama dosya kaydedemiyor: görsele basılı tut' : 'Kaydedilemedi: görsele basılı tutup kaydet', 2600); });
   };
   $('photoFilters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; photo.filter = FILTERS[+b.dataset.i]; [...$('photoFilters').children].forEach((c) => c.classList.toggle('on', c === b)); };
+  input.on('radio', () => { const n = radio.next(); UI.toast('📻 ' + n, 1400); cockpit.setStationName && cockpit.setStationName(radio.on ? n : 'Radyo kapalı'); });
+  $('radioBtn').onclick = () => input.emit('radio');
   input.on('photo', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') enterPhoto(); });
   $('restartBtn').onclick = () => { togglePause(false); startRun(); };
   $('garageBtn').onclick = () => { togglePause(false); toGarage(); };
@@ -1410,6 +1414,8 @@ export async function startGame() {
       audio.update(player.veh, inp.throttle, settings.weather, true);
       audio.horn(inp.horn);
       if (Math.random() < dt * 0.05) audio.gull();
+      // uzaktan şehir kornaları (İstanbul trafiği)
+      if ((G.mode === 'free' || G.mode === 'taxi') && Math.random() < dt * 0.06 && audio.tone) { const f = 380 + Math.random() * 160, d = Math.random() * 0.15; audio.tone('square', f, f, 0.18, 0.018, d); if (Math.random() < 0.5) audio.tone('square', f, f, 0.12, 0.016, d + 0.25); }
       // Vapur düdüğü: yakındaki vapurdan ara sıra (siste daha sık)
       G.ferryT = (G.ferryT ?? 8) - dt;
       if (G.ferryT <= 0 && world.ferries) {

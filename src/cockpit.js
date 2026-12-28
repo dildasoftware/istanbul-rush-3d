@@ -41,7 +41,7 @@ export function createCockpit() {
   const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
 
   let cur = null; // { def, group, wheelSpin, eye }
-  let gaugeT = 0, screenT = 0, station = 0;
+  let gaugeT = 0, screenT = 0, station = 0, offName = 'Radyo kapalı · Y';
   const stations = ['Boğaz FM 98.4', 'Galata Radyo 101.2', 'Kadıköy Caz 94.7', 'Anadolu Pop 89.9'];
 
   function tube(a, b, r, mat) {
@@ -178,10 +178,10 @@ export function createCockpit() {
     sx.fillStyle = g; sx.fillRect(0, 0, sc.width, sc.height);
     sx.fillStyle = '#fff'; sx.textAlign = 'left';
     sx.font = '700 14px system-ui, sans-serif'; sx.fillText('📻 RADYO', 14, 26);
-    sx.font = 'italic 900 22px system-ui, sans-serif'; sx.fillText(stations[station], 14, 70);
+    sx.font = 'italic 900 22px system-ui, sans-serif'; sx.fillText(offName || stations[station], 14, 70);
     sx.font = '600 13px system-ui, sans-serif'; sx.fillStyle = 'rgba(255,255,255,0.7)'; sx.fillText('İstanbul Rush · canlı', 14, 96);
     if (clock) { sx.textAlign = 'right'; sx.font = '800 16px system-ui'; sx.fillStyle = '#fff'; sx.fillText(clock, sc.width - 14, 26); }
-    for (let i = 0; i < 24; i++) { const hh = 6 + Math.abs(Math.sin(i * 1.7 + screenT * 3)) * 22; sx.fillStyle = 'rgba(34,211,238,0.7)'; sx.fillRect(14 + i * 9, 132 - hh, 5, hh); }
+    if (!offName) for (let i = 0; i < 24; i++) { const hh = 6 + Math.abs(Math.sin(i * 1.7 + screenT * 3)) * 22; sx.fillStyle = 'rgba(34,211,238,0.7)'; sx.fillRect(14 + i * 9, 132 - hh, 5, hh); }
     screenTex.needsUpdate = true;
   }
 
@@ -190,6 +190,7 @@ export function createCockpit() {
     scene, cam,
     get built() { return cur; },
     nextStation() { station = (station + 1) % stations.length; drawScreen(); return stations[station]; },
+    setStationName(n) { const i = stations.findIndex((x) => n.startsWith(x.split(' ')[0])); if (i >= 0) { station = i; offName = null; } else offName = n; drawScreen(); },
     // Araç değişince yeniden ölç
     ensure(def) { if (!cur || cur.def !== def) build(def); },
     // Kamera: aracın gövde dönüşüyle birlikte; baş hafifçe virajın içine bakar

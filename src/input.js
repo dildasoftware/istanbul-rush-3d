@@ -23,6 +23,7 @@ export class Input {
       if (k === 'KeyR') this.emit('reset');
       if (k === 'KeyM') this.emit('mute');
       if (k === 'KeyO') this.emit('photo');
+      if (k === 'KeyY') this.emit('radio');
       if (k === 'KeyL') this.emit('lights');
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));

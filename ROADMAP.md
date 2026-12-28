@@ -49,8 +49,8 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [ ] Gerçek eğimli arazi (yokuşlu sokaklar) ve Tarihi Yarımada haritası (Eminönü, Sultanahmet, Haliç, Galata Köprüsü).
 - [ ] T1 tramvay hattı, Galata Köprüsü'nde oltacılar, Eminönü meydanı.
 - [ ] Çevrimiçi skor tablosunun canlıya alınması (Cloudflare hesabı gerekir; kullanıcı yapacak).
-- [ ] Hasar görselleri (göçük ve kırık cam).
-- [ ] Müzik ve radyo (telifsiz, prosedürel).
+- [x] Hasar görselleri (göçük ve kırık cam).
+- [x] Müzik ve radyo (telifsiz, prosedürel).
 
 ## İlerleme günlüğü
 - 2026-12-27: İlk sürüm. Harita, 5 araç, 4 mod, garaj, şehir dokusu, efektler, atölye, görevler, polis modu.
@@ -72,3 +72,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 04:12: Grafik: araç boyasında bakış açısına göre parlayan metalik pullar (nesne uzayında, UV gerektirmez); yağmurda (gün batımı/gece) en yakın 40 lambanın ıslak asfalttaki yansıması kameraya doğru uzayan ışık şeritleri olarak çiziliyor.
 - 2026-12-28 04:18: PWA: GitHub Pages sürümü telefona uygulama olarak eklenebilir (manifest, tam ekran yatay, köprü simgesi), service worker ile çevrimdışı açılır (çevrimiçiyken her zaman güncel sürüm). Claude önizlemesinde devre dışı (yalnızca github.io/localhost).
 - 2026-12-28 04:25: Faz 3: orta kalitede 263–315 çizim çağrısı, 0,87–1,07 M üçgen (gölge geçişi dahil); NaN ve harita dışı konumda otomatik yola dönüş (testle doğrulandı); README ve yeni ekran görüntüsü kolajı güncellendi. v1.0.0 etiketi yerelde oluşturuldu ama oturumun git vekili etiket gönderimini reddetti (HTTP 403); GitHub'da Releases → "Draft a new release" ile v1.0.0 elle açılabilir.
+- 2026-12-28 04:20: Claude görüntüleyicisinde kontrol: sayfa açılıyor, garaj ve menü görünüyor, hata yok (eğerek sürüş dinleyicisi yalnızca açılınca ekleniyor). Telefonda rekorlar/görevler/skor tablosu için düğme. Görsel hasar: çarpma yönüne göre buruşan göçük, %55'te çatlak ön cam, tamirde düzelir. Prosedürel radyo (Y tuşu ya da 📻): Boğaz FM (hicaz makamı + darbuka), Galata Radyo (lo-fi), Kadıköy Caz, Anadolu Pop; kokpit ekranında istasyon adı. Uzaktan şehir kornaları.
