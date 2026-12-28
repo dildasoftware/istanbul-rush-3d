@@ -1317,6 +1317,11 @@ export async function startGame() {
       city.update(dt);
       cityRules(dt, inp);
       tutUpdate(dt, inp);
+      if (G.mode === 'free') {
+        const sm = acts.updateBreakables(dt, player.veh);
+        if (sm) { G.smashCombo = (G.smashT > 0 ? G.smashCombo : 0) + sm; G.smashT = 2.5; const gain = sm * 3; records.money += gain; UI.toast(`💥 YIKIM x${G.smashCombo} · +₺${gain}`, 900); }
+        if (G.smashT > 0) G.smashT -= dt;
+      }
       if (!settings.ctl.shake) cam.shake = 0;
       updateCycle(dt);
       // araç-araç çarpışmaları

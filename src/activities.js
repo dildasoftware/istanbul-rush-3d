@@ -1,5 +1,6 @@
 // Açık dünya etkinlikleri: hız radarları, drift bölgeleri, nazar boncukları ve polis kovalamacası
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './map.js';
 import { CAR_DEFS, buildCar } from './carmodel.js';
 import { Vehicle } from './vehicle.js';
@@ -203,6 +204,120 @@ export function createActivities(scene, records, save, ui, audio) {
       A.ramps.push({ ...r, group: grp, sign: sgp });
     }
   }
+  // ---------------- KIRILABİLİRLER: yol çalışması konileri, bariyerler, manav kasaları ----------------
+  if (!records.smash) records.smash = 0;
+  A.breakables = [];
+  {
+    const rnd = (() => { let a = 99173; return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); })();
+    const VC = (parts) => {
+      const geos = parts.map(([geo, m, hex]) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.applyMatrix4(m); const c = new THREE.Color(hex), n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; });
+      return mergeGeometries(geos, false);
+    };
+    const mk = (x, y, z, sx, sy, sz, rx = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
+    const cone = VC([
+      [new THREE.BoxGeometry(0.42, 0.04, 0.42), mk(0, 0.02, 0, 1, 1, 1), '#1a1a1a'],
+      [new THREE.CylinderGeometry(0.03, 0.15, 0.68, 12), mk(0, 0.38, 0, 1, 1, 1), '#ff6a00'],
+      [new THREE.CylinderGeometry(0.085, 0.107, 0.1, 12), mk(0, 0.42, 0, 1.03, 1, 1.03), '#f5f5f5'],
+      [new THREE.CylinderGeometry(0.06, 0.075, 0.07, 12), mk(0, 0.56, 0, 1.03, 1, 1.03), '#f5f5f5'],
+    ]);
+    const barrier = VC([
+      [new THREE.BoxGeometry(1.6, 0.32, 0.06), mk(0, 0.78, 0, 1, 1, 1), '#d61f1f'],
+      [new THREE.BoxGeometry(0.36, 0.33, 0.065), mk(-0.4, 0.78, 0, 1, 1, 1), '#f5f5f5'],
+      [new THREE.BoxGeometry(0.36, 0.33, 0.065), mk(0.4, 0.78, 0, 1, 1, 1), '#f5f5f5'],
+      [new THREE.BoxGeometry(0.06, 0.9, 0.06), mk(-0.7, 0.45, 0, 1, 1, 1), '#e5e5e5'],
+      [new THREE.BoxGeometry(0.06, 0.9, 0.06), mk(0.7, 0.45, 0, 1, 1, 1), '#e5e5e5'],
+      [new THREE.BoxGeometry(0.5, 0.05, 0.4), mk(-0.7, 0.03, 0, 1, 1, 1), '#333'],
+      [new THREE.BoxGeometry(0.5, 0.05, 0.4), mk(0.7, 0.03, 0, 1, 1, 1), '#333'],
+    ]);
+    const crate = (fruit) => {
+      const parts = [[new THREE.BoxGeometry(0.6, 0.3, 0.4), mk(0, 0.15, 0, 1, 1, 1), '#a8743f']];
+      for (const yy of [0.08, 0.22]) parts.push([new THREE.BoxGeometry(0.62, 0.03, 0.42), mk(0, yy, 0, 1, 1, 1), '#8b5a2b']);
+      for (let i = 0; i < 6; i++) parts.push([new THREE.SphereGeometry(0.075, 8, 6), mk(-0.2 + (i % 3) * 0.2, 0.34, -0.09 + Math.floor(i / 3) * 0.18, 1, 1, 1), fruit]);
+      return VC(parts);
+    };
+    const kinds = { cone: cone, barrier: barrier, orange: crate('#f28c18'), apple: crate('#c81e2a'), tomato: crate('#e2361e') };
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+    const items = [];
+    // yol çalışması bölgeleri: trafik döngülerinden uzak düz sokaklarda bir şeridi kapatan koniler
+    const zones = M.ramps.length ? [] : [];
+    const streets = M.roads.filter((r) => r.kind === 'street' && r.pts.length === 2 && r.len > 120);
+    let made = 0;
+    for (let tries = 0; tries < 400 && made < 6; tries++) {
+      const r = streets[Math.floor(rnd() * streets.length)];
+      const p = M.pointAt(r, 30 + rnd() * (r.len - 60));
+      if (Math.abs(p.x) > 480 || Math.abs(p.z) > 480 || M.ramps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 60) || zones.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 120)) continue;
+      if (M.sdfAt(p.x, p.z) < r.w / 2 - 0.5) continue;
+      const nx = -p.dz, nz = p.dx, off = r.w / 4;
+      zones.push({ x: p.x, z: p.z });
+      for (let i = 0; i < 9; i++) {
+        const d = -14 + i * 3.5, lat = off + (i === 0 || i === 8 ? 0.4 : -0.9 + Math.sin(i) * 0.15);
+        items.push({ kind: 'cone', x: p.x + p.dx * d + nx * lat, z: p.z + p.dz * d + nz * lat, h: rnd() * 6 });
+      }
+      for (const d of [-18, 18]) items.push({ kind: 'barrier', x: p.x + p.dx * d + nx * off, z: p.z + p.dz * d + nz * off, h: Math.atan2(p.dx, p.dz) + Math.PI / 2 });
+      made++;
+    }
+    A.workZones = zones;
+    // manav kasaları: kaldırım kenarında
+    let crates = 0;
+    for (let tries = 0; tries < 600 && crates < 14; tries++) {
+      const r = streets[Math.floor(rnd() * streets.length)];
+      const p = M.pointAt(r, 20 + rnd() * (r.len - 40));
+      const side = rnd() < 0.5 ? -1 : 1, nx = -p.dz * side, nz = p.dx * side, o = r.w / 2 + 1.4;
+      const x = p.x + nx * o, z = p.z + nz * o;
+      if (Math.abs(x) > 480 || Math.abs(z) > 480 || M.sdfAt(x, z) < 0.9 || M.isWaterXZ(x, z)) continue;
+      const f = ['orange', 'apple', 'tomato'];
+      for (let k = 0; k < 3; k++) items.push({ kind: f[(crates + k) % 3], x: x + p.dx * (k - 1) * 0.7, z: z + p.dz * (k - 1) * 0.7, h: Math.atan2(p.dx, p.dz) });
+      crates++;
+    }
+    const meshes = {};
+    for (const k of Object.keys(kinds)) {
+      const list = items.filter((it) => it.kind === k);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(kinds[k], mat, list.length);
+      im.castShadow = true; im.receiveShadow = true;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      list.forEach((it, i) => { it.im = im; it.idx = i; });
+      meshes[k] = im; scene.add(im);
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    const place = (it) => { e.set(it.rx || 0, it.h, it.rz || 0, 'YXZ'); q.setFromEuler(e); v3.set(it.x, it.y || 0, it.z); m4.compose(v3, q, one); it.im.setMatrixAt(it.idx, m4); it.im.instanceMatrix.needsUpdate = true; };
+    for (const it of items) { it.x0 = it.x; it.z0 = it.z; it.h0 = it.h; it.y = 0; it.vx = it.vz = it.vy = 0; it.hit = 0; place(it); }
+    A.breakables = items; A.breakMeshes = meshes;
+    A.updateBreakables = (dt, veh) => {
+      let smashed = 0;
+      const sp = Math.hypot(veh.vx, veh.vz);
+      for (const it of items) {
+        if (it.hit > 0) {
+          it.hit += dt;
+          if (it.hit < 4) {
+            it.vy -= 9.81 * dt; it.x += it.vx * dt; it.z += it.vz * dt; it.y += it.vy * dt;
+            it.rx = (it.rx || 0) + it.wx * dt; it.rz = (it.rz || 0) + it.wz * dt;
+            if (it.y < 0) { it.y = 0; it.vy *= -0.3; it.vx *= 0.6; it.vz *= 0.6; it.wx *= 0.6; it.wz *= 0.6; if (Math.abs(it.vy) < 0.6) it.vy = 0; }
+            place(it);
+          } else if (it.hit > 30 && Math.hypot(veh.x - it.x0, veh.z - it.z0) > 60) {
+            Object.assign(it, { x: it.x0, z: it.z0, h: it.h0, y: 0, rx: 0, rz: 0, hit: 0 }); place(it);
+          }
+          continue;
+        }
+        if (Math.abs(it.x - veh.x) > 3 || Math.abs(it.z - veh.z) > 3 || sp < 3) continue;
+        if (Math.hypot(it.x - veh.x, it.z - veh.z) < 1.5 + (it.kind === 'barrier' ? 0.5 : 0)) {
+          it.hit = 0.001;
+          const k = 0.7 + Math.random() * 0.4;
+          it.vx = veh.vx * k + (Math.random() - 0.5) * 3; it.vz = veh.vz * k + (Math.random() - 0.5) * 3; it.vy = 2.5 + Math.min(7, sp * 0.18) * Math.random();
+          it.wx = (Math.random() - 0.5) * 14; it.wz = (Math.random() - 0.5) * 14;
+          veh.vx *= it.kind === 'barrier' ? 0.94 : 0.985; veh.vz *= it.kind === 'barrier' ? 0.94 : 0.985;
+          smashed++;
+        }
+      }
+      if (smashed) {
+        records.smash += smashed;
+        audio.impact(4 + smashed * 2);
+        if (A.onScore) A.onScore('smash', smashed);
+      }
+      return smashed;
+    };
+    A.setBreakVisible = (v) => { for (const k in meshes) meshes[k].visible = v; };
+  }
   A.groundAt = (x, z) => {
     for (const r of A.ramps) {
       const ox = x - r.x, oz = z - r.z;
@@ -233,6 +348,7 @@ export function createActivities(scene, records, save, ui, audio) {
     for (const n of A.nazars) n.g.visible = v && !n.got;
     for (const z of A.zones) z.gates.forEach((g) => (g.visible = v));
     for (const r of A.ramps) { r.group.visible = v; r.sign.visible = v; }
+    if (A.setBreakVisible) A.setBreakVisible(v);
   };
 
   // ---------------- GÜNCELLEME (serbest sürüş) ----------------
@@ -288,7 +404,9 @@ export function createActivities(scene, records, save, ui, audio) {
       if (n.got) continue;
       n.g.rotation.y = t * 1.6 + n.i;
       n.g.position.y = 1.5 + Math.sin(t * 2 + n.i) * 0.15;
-      if (Math.hypot(veh.x - n.x, veh.z - n.z) < 3.6) {
+      const nd = Math.hypot(veh.x - n.x, veh.z - n.z);
+      if (nd < 55 && !n.hinted) { n.hinted = true; ui.toast(`🧿 Yakında bir nazar boncuğu var (${Math.round(nd)} m)`, 2200); }
+      if (nd < 3.6) {
         n.got = true; n.g.visible = false; records.nazar.push(n.i);
         if (A.onScore) A.onScore('nazar', 1);
         out.money += 100; save();

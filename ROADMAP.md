@@ -32,7 +32,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 ## Faz 2: Araştırmadan gelenler
 - [x] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
 - [x] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
-- [ ] Toplanabilirler 2.0: kırılabilir dükkân tabelaları, son parçalar için yakınlık ipucu.
+- [x] Toplanabilirler 2.0: kırılabilir yol çalışması konileri, bariyerler ve manav kasaları; nazar boncukları için yakınlık ipucu.
 - [ ] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [x] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
 - [ ] Grafik: prosedürel LUT renk derecelendirme, boya pulu (flake), ıslak yol ışık şeritleri, lodos ve Boğaz sisi.
@@ -67,3 +67,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:38: Ayarlar menüsü (ana menü ve mola menüsü): otomatik gaz, eğerek sürüş (iOS izni istenir), direksiyon hassasiyeti, dokunmatik tuş boyutu/opaklığı, ABS, denge kontrolü, drift yardımı, ses seviyesi, kamera sarsıntısı, FPS göstergesi. İlk sürüşte 6 adımlı rehber (oyuncu eylemi yapınca ilerliyor; dokunmatik/klavye metinleri ayrı).
 - 2026-12-28 03:40: Haftalık görevler: 12 görevlik havuzdan ISO haftasına göre herkes için aynı 5 görev (bu hafta 2026-H53), ilerleme çubukları menüde, her görev ₺150–300, hepsi bitince ₺1000 sandık. Node birim testiyle doğrulandı.
 - 2026-12-28 03:50: Polis kovalamacası 5 yıldıza çıktı (35 sn'de bir artar; 1-2-3-3-4 polis), 3 yıldızdan itibaren oyuncunun 140–220 m önüne çapraz park etmiş iki polis aracıyla barikat (haritada turuncu), yıldız arttıkça iz kaybettirme süresi uzar (6 sn + 1,6 sn/yıldız).
+- 2026-12-28 03:55: Serbest sürüşte 6 yol çalışması bölgesi (şerit kapatan koniler, bariyerler) ve 14 manav tezgâhı (portakal, elma, domates kasaları): çarpınca savrulup düşüyor, 30 sn sonra yerine dönüyor; YIKIM kombo ve ₺. Nazar boncuğuna 55 m yaklaşınca ipucu. Haftalık havuza "koni/kasa devir" görevi eklendi.
