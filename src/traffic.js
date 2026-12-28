@@ -17,7 +17,7 @@ export class Traffic {
     const defs = Object.fromEntries(CAR_DEFS.map((d) => [d.id, d]));
     let k = 0;
     for (const lane of paths.traffic) {
-      const n = quality === 'low' ? Math.max(1, Math.floor(lane.n / 2)) : lane.n;
+      const n = quality === 'low' ? Math.max(1, Math.floor(lane.n / 2)) : quality === 'high' ? Math.ceil(lane.n * 1.5) : lane.n; // yüksek kalitede daha yoğun İstanbul trafiği
       for (let i = 0; i < n; i++) {
         k++;
         const r = rnd();

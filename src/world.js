@@ -908,8 +908,10 @@ export function createWorld(renderer, scene, quality) {
       for (let i = 0; i < p.count; i++) {
         const bx = base[i * 3], by = base[i * 3 + 1];
         const k = bx / w;
-        p.setZ(i, Math.sin(bx * 0.9 - t * 5.5 + by * 0.3) * k * w * 0.06);
-        p.setY(i, by - k * k * h * 0.06);
+        // lodosta bayrak sertçe dalgalanır ve daha az sarkar
+        const g = world.wind && world.wind.g ? world.wind.g : 0;
+        p.setZ(i, Math.sin(bx * 0.9 - t * (5.5 + g * 5) + by * 0.3) * k * w * (0.06 + g * 0.05));
+        p.setY(i, by - k * k * h * 0.06 * (1 - g * 0.6));
       }
       p.needsUpdate = true; geo.computeVertexNormals();
     });
