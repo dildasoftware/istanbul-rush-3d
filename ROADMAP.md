@@ -26,7 +26,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] 3. Rampalar ve tehlike işaretleri: dikey fizik (havada kalma), atlama mesafesi yıldızları ve ödül.
 - [x] 4. Yakıt ve benzinlikler. Trafik ışıkları (trafik onlara uyar), kırmızı ışık cezası, polis aranma seviyesine bağlantı.
 - [x] 5. Gerçek zamanlı gün döngüsü (seçenek) ve fotoğraf modu (serbest kamera, filtreler, kaydet).
-- [ ] 6. Kariyer: semt kulüpleri, boss yarışları, yeni araçların kilidi (Dolmuş, Rüzgar EV, Sultan V12).
+- [x] 6. Kariyer: semt kulüpleri, boss yarışları, yeni araçların kilidi (Dolmuş, Rüzgar EV, Sultan V12).
 - [ ] 7. Skor tablosu: yerel tablo + Cloudflare Worker sunucu kodu (`server/`), dağıtım talimatı README'de.
 
 ## Faz 2: Araştırmadan gelenler
@@ -61,3 +61,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 02:10: 7 rampa eklendi (serbest sürüş): dikey fizik (havada kalma, iniş darbesi, sert inişte hasar), uçuş mesafesine göre 20/40/60 m yıldızları ve ₺80/yıldız, sarı-siyah tehlike şeritli rampa, 30 m önce "RAMPA" uyarı levhası, haritada sarı işaret. Test: 108 km/s ile yaklaşık 4 m yükseklik.
 - 2026-12-28 02:35: 16 kavşakta trafik ışığı (24 sn döngü; trafik kırmızıda duruyor), kırmızıda geçene EDS flaşı ve ₺50 ceza (polis modunda aranma seviyesi artıyor). 4 benzin istasyonu (tente, pompalar, market, fiyat totemi, gece ışığı); serbest sürüş ve taksi modunda yakıt (~7 dk), bitince araç zor gider; istasyonda durunca yakıt + tamir.
 - 2026-12-28 02:55: Gün döngüsü ("Döngü" seçeneği; 12 dakikada bir gün, güneş doğudan doğup batıda batar, ön ayarlar karışır, gece ışıkları kademeli yanar, saat konum kutusunda) ve fotoğraf modu (mola menüsü veya O tuşu; aracın etrafında sürükleyerek döndürme, yakınlaştırma, 6 filtre, filigranlı JPEG kaydetme) eklendi.
+- 2026-12-28 03:40: Kariyer modu: 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik (yarış, zamana karşı, taksi, polis; etkinliğe özel yağmur/sis/kar/gece), patronlar (Moda Mehmet … Boğaz Kralı). Patron yenince sonraki kulüp ve yeni araç açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12 (hepsi otomatik testte 2 turu çarpmadan bitiriyor). Kilitli araçlar garajda 🔒 ve açılma koşuluyla görünüyor.

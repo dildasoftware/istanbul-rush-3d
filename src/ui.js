@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 export { $ };
 
 export const MODES = [
+  { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 20 nazar boncuğu' },
   { id: 'race', name: 'Yarış: Boğaz Turu', desc: '3 rakip · 2 tur · iki köprü' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır' },

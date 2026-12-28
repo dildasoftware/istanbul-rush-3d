@@ -92,6 +92,57 @@ export const CAR_DEFS = [
     extras: ['roofSpoiler', 'drl'],
     stats: { maxSpeed: 63, accel: 8.6, grip: 8.8, brake: 15, steer: 0.64, mass: 1150, wb: 2.55, drift: 0.95 },
   },
+  {
+    id: 'ev', name: 'Rüzgar EV', tag: 'Elektrikli', desc: 'Sessiz ama ani. Elektrik motoru ilk metreden tam tork verir. Kariyerde Üsküdar kulübünü yen.',
+    L: 4.6, Wd: 1.92, wheelR: 0.35, wheelW: 0.26, axF: 0.18, axR: 0.8, unlock: 'uskudar',
+    paints: ['#e8eef2', '#2a9d8f', '#0b3d91', '#ff6b35', '#1b1d22', '#c0c7cf'],
+    body: {
+      top: [[0, 0.6], [0.03, 0.72], [0.08, 0.8], [0.2, 0.87], [0.3, 0.9], [0.4, 0.93], [0.75, 0.96], [0.9, 0.95], [0.97, 0.9], [1, 0.8]],
+      width: [[0, 0.7], [0.03, 0.88], [0.1, 0.98], [0.2, 1], [0.8, 1], [0.93, 0.96], [1, 0.86]],
+      bottom: 0.24, n: 3.6,
+    },
+    cabin: { a: 0.3, b: 0.93, ws: 0.24, rw: 0.22, roof: 1.5, wBot: 0.9, wTop: 0.66, n: 3.4, roofBlack: true },
+    head: { type: 'slim', xs: [0.45, 0.82], y: 0.74, h: 0.05 },
+    tail: { type: 'bar', x: 0.84, y: 0.9, h: 0.05 },
+    grille: { y: 0.42, w: 0.5, h: 0.06 }, plateY: 0.48, plateRY: 0.62,
+    rim: 'spokes', rimColor: 0x2b2e33, caliper: 0x2a9d8f, exhaust: 'none',
+    extras: ['drl'],
+    stats: { maxSpeed: 66, accel: 10.5, grip: 9.0, brake: 16, steer: 0.58, mass: 1750, wb: 2.8, drift: 0.7 },
+  },
+  {
+    id: 'dolmus', name: 'Sarı Dolmuş', tag: 'Efsane', desc: 'İstanbul’un efsane sarı dolmuşu. Ağır, uzun ama bir o kadar eğlenceli. Kariyerde Beşiktaş kulübünü yen.',
+    L: 5.4, Wd: 2.0, wheelR: 0.36, wheelW: 0.26, axF: 0.15, axR: 0.82, unlock: 'besiktas',
+    paints: ['#f5c400', '#f4f4f0', '#2b6e4f', '#1d3557', '#c8102e', '#f5c400'],
+    body: {
+      top: [[0, 0.74], [0.03, 0.86], [0.08, 0.98], [0.13, 1.06], [0.2, 1.08], [0.9, 1.1], [0.97, 1.08], [1, 1.0]],
+      width: [[0, 0.84], [0.03, 0.94], [0.1, 1], [0.92, 1], [0.98, 0.97], [1, 0.92]],
+      bottom: 0.3, n: 5.5,
+    },
+    cabin: { a: 0.12, b: 0.985, ws: 0.12, rw: 0.03, roof: 2.25, wBot: 0.96, wTop: 0.9, n: 5.5, pillar: 0.6 },
+    head: { type: 'rect', xs: [0.55, 0.85], y: 0.8, h: 0.12 },
+    tail: { type: 'vert', x: 0.88, y: 1.0, h: 0.32, w: 0.1 },
+    grille: { y: 0.62, w: 0.8, h: 0.18 }, plateY: 0.45, plateRY: 0.6,
+    rim: 'five', rimColor: 0xc4c8cc, caliper: 0x333333, exhaust: 'single',
+    extras: ['dolmus'],
+    stats: { maxSpeed: 47, accel: 5.8, grip: 7.0, brake: 11.5, steer: 0.52, mass: 2300, wb: 3.2, drift: 0.6 },
+  },
+  {
+    id: 'v12', name: 'Sultan V12', tag: 'Hiper otomobil', desc: 'Boğaz’ın en hızlısı. 12 silindir, karbon gövde. Kariyerde Fatih kulübünü yen.',
+    L: 4.75, Wd: 2.06, wheelR: 0.36, wheelW: 0.31, axF: 0.19, axR: 0.8, unlock: 'fatih',
+    paints: ['#0d0d0f', '#d4a017', '#7a0019', '#e5e5e5', '#123c69', '#ff5f00'],
+    body: {
+      top: [[0, 0.46], [0.03, 0.56], [0.1, 0.68], [0.18, 0.8], [0.25, 0.82], [0.35, 0.78], [0.5, 0.8], [0.7, 0.88], [0.86, 0.9], [0.95, 0.86], [1, 0.74]],
+      width: [[0, 0.6], [0.02, 0.8], [0.07, 0.92], [0.16, 1], [0.24, 1], [0.38, 0.9], [0.55, 0.92], [0.74, 1], [0.86, 0.99], [0.95, 0.92], [1, 0.8]],
+      bottom: 0.17, n: 3.0,
+    },
+    cabin: { a: 0.32, b: 0.82, ws: 0.24, rw: 0.28, roof: 1.13, wBot: 0.8, wTop: 0.55, n: 2.8 },
+    head: { type: 'slim', xs: [0.55, 0.82], y: 0.62, h: 0.06 },
+    tail: { type: 'bar', x: 0.88, y: 0.8, h: 0.05 },
+    grille: { y: 0.3, w: 0.8, h: 0.16 }, plateY: 0.4, plateRY: 0.52,
+    rim: 'spokes', rimColor: 0xd4a017, caliper: 0xd4a017, exhaust: 'quad',
+    extras: ['spoiler', 'splitter', 'diffuser', 'drl'],
+    stats: { maxSpeed: 86, accel: 13.5, grip: 10.6, brake: 20, steer: 0.48, mass: 1400, wb: 2.76, drift: 0.8 },
+  },
 ];
 
 // ---------------- malzemeler ----------------
@@ -113,6 +164,8 @@ function sharedMats() {
   shared.plate = new THREE.MeshStandardMaterial({ map: T.makePlate('34 IST 34'), roughness: 0.6, color: 0xc8c8c8 });
   const sign = T.makeTaxiSign();
   shared.taxiSign = new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.5, roughness: 0.4 });
+  const dsign = T.makeTaxiSign('DOLMUŞ');
+  shared.dolmusSign = new THREE.MeshStandardMaterial({ map: dsign, emissive: 0xffffff, emissiveMap: dsign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
   return shared;
@@ -447,6 +500,15 @@ export function buildCar(def, opts = {}) {
     lights.taxi = box;
     for (const side of ['left', 'right']) strip(S.checker, side, lin(zOf(0.28), zOf(0.74), high ? 14 : 5), [0.64, 0.72], 0.006, (u) => -u * 3);
   }
+  if (X.includes('dolmus')) {
+    const z = zOf(C.a + C.ws + 0.06);
+    const h = hit(0, 4, z, 0, -1, 0, rayCab);
+    const y = h ? h.p.y : C.roof;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.28), [S.taxiBody, S.taxiBody, S.taxiBody, S.black, S.dolmusSign, S.dolmusSign]);
+    box.position.set(0, y + 0.11, z); visual.add(box);
+    lights.taxi = box;
+    for (const side of ['left', 'right']) strip(S.checker, side, lin(zOf(0.1), zOf(0.94), high ? 18 : 6), [0.92, 1.0], 0.006, (u) => -u * 4);
+  }
   if (X.includes('police')) {
     const z = zOf((C.a + C.ws + C.b - C.rw) / 2);
     const h = hit(0, 4, z, 0, -1, 0, rayCab);
@@ -513,7 +575,7 @@ export function buildCar(def, opts = {}) {
   // Egzozlar
   {
     const ex = def.exhaust;
-    const xs = ex === 'quad' ? [-0.62, -0.5, 0.5, 0.62] : ex === 'dual' ? [-0.55, 0.55] : [-0.5];
+    const xs = ex === 'none' ? [] : ex === 'quad' ? [-0.62, -0.5, 0.5, 0.62] : ex === 'dual' ? [-0.55, 0.55] : [-0.5];
     for (const x of xs) {
       const z = -L / 2 + 0.04;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.22, 12, 1, true), S.chrome);

@@ -363,11 +363,11 @@ export function makePlate(text) {
   return tex(c, { repeat: false });
 }
 
-export function makeTaxiSign() {
+export function makeTaxiSign(text = 'TAKSİ') {
   const [c, g] = makeCanvas(256, 64);
   g.fillStyle = '#ffd21a'; g.fillRect(0, 0, 256, 64);
-  g.fillStyle = '#111'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('TAKSİ', 128, 34);
+  g.fillStyle = '#111'; g.font = `bold ${text.length > 5 ? 38 : 44}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 34);
   return tex(c, { repeat: false });
 }
 
