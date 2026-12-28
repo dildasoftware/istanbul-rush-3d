@@ -71,7 +71,7 @@ export function showCar(def, paintIdx, onPaint, tune) {
   });
 }
 
-export function showRecords(rec) {
+export function showRecords(rec, extra = '') {
   $('records').innerHTML = `
     <h4 style="margin:0;font-size:10px;letter-spacing:.24em;color:#a6abb8">REKORLAR</h4>
     <div class="row">Yarış en iyi <b>${fmtTime(rec.race)}</b></div>
@@ -83,6 +83,7 @@ export function showRecords(rec) {
     <div class="row">Polisten kaçış <b>${rec.escapes || 0}</b></div>
     <div class="row">Kariyer <b>${Object.keys(rec.career || {}).length}/15</b></div>
     <button class="obtn lbBtn" id="lbBtn">🏆 Skor tablosu</button>
+    ${extra}
     <div class="keys" style="margin-top:6px">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / oklar sür · <kbd>Boşluk</kbd> el freni<br>
       <kbd>Shift</kbd> nitro · <kbd>C</kbd> kamera · <kbd>H</kbd> korna<br>

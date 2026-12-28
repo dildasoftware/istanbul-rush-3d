@@ -222,7 +222,7 @@ export function createActivities(scene, records, save, ui, audio) {
     const st = (d) => (d >= 60 ? 3 : d >= 40 ? 2 : d >= 20 ? 1 : 0);
     const stars = st(dist), reward = Math.max(0, stars - st(prev)) * 80;
     if (dist > prev) records.jump[best.id] = dist;
-    if (A.onScore) A.onScore('jump', dist);
+    if (A.onScore) { A.onScore('jump', dist); if (dist >= 30) A.onScore('jump30', 1); }
     ui.flash(`UÇUŞ ${dist} m`, `${best.road} rampası ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${land.t.toFixed(1)} sn${dist > prev ? ' · REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2200);
     audio.chime(); save();
     return reward;
@@ -244,6 +244,7 @@ export function createActivities(scene, records, save, ui, audio) {
       const lat = Math.abs(-(veh.x - r.x) * r.dz + (veh.z - r.z) * r.dx);
       if (r.prev != null && Math.sign(d) !== Math.sign(r.prev) && lat < r.w / 2 + 3) {
         const kmh = Math.round(veh.kmh);
+        if (A.onScore && kmh >= 150) A.onScore('radar150', 1);
         const best = records.radar[r.id] || 0;
         const stars = kmh >= 220 ? 3 : kmh >= 170 ? 2 : kmh >= 120 ? 1 : 0;
         const oldStars = best >= 220 ? 3 : best >= 170 ? 2 : best >= 120 ? 1 : 0;
@@ -289,6 +290,7 @@ export function createActivities(scene, records, save, ui, audio) {
       n.g.position.y = 1.5 + Math.sin(t * 2 + n.i) * 0.15;
       if (Math.hypot(veh.x - n.x, veh.z - n.z) < 3.6) {
         n.got = true; n.g.visible = false; records.nazar.push(n.i);
+        if (A.onScore) A.onScore('nazar', 1);
         out.money += 100; save();
         ui.flash('🧿 Nazar boncuğu!', `${records.nazar.length}/${A.nazars.length} bulundu · +₺100`, 1800);
         audio.cash();

@@ -31,7 +31,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 
 ## Faz 2: Araştırmadan gelenler
 - [x] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
-- [ ] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
+- [x] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
 - [ ] Toplanabilirler 2.0: kırılabilir dükkân tabelaları, son parçalar için yakınlık ipucu.
 - [ ] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [ ] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
@@ -64,3 +64,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:40: Kariyer modu: 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik (yarış, zamana karşı, taksi, polis; etkinliğe özel yağmur/sis/kar/gece), patronlar (Moda Mehmet … Boğaz Kralı). Patron yenince sonraki kulüp ve yeni araç açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12 (hepsi otomatik testte 2 turu çarpmadan bitiriyor). Kilitli araçlar garajda 🔒 ve açılma koşuluyla görünüyor.
 - 2026-12-28 03:55: Skor tablosu: 5 pano (zamana karşı, yarış birinciliği, drift bölgesi, rampa uçuşu, polisten kaçış), panoda kişisel en iyi 10, takma ad; isteğe bağlı çevrimiçi sunucu `server/` (Cloudflare Worker + D1, makul değer sınırları, IP başına dakikada 6 kayıt). Kurulum README'de. Fotoğraf kaydetme Claude görüntüleyicisinde `downloads` izniyle çalışıyor (artifact runtime 0.2.113).
 - 2026-12-28 04:10: Ayarlar menüsü (ana menü ve mola menüsü): otomatik gaz, eğerek sürüş (iOS izni istenir), direksiyon hassasiyeti, dokunmatik tuş boyutu/opaklığı, ABS, denge kontrolü, drift yardımı, ses seviyesi, kamera sarsıntısı, FPS göstergesi. İlk sürüşte 6 adımlı rehber (oyuncu eylemi yapınca ilerliyor; dokunmatik/klavye metinleri ayrı).
+- 2026-12-28 04:20: Haftalık görevler: 12 görevlik havuzdan ISO haftasına göre herkes için aynı 5 görev (bu hafta 2026-H53), ilerleme çubukları menüde, her görev ₺150–300, hepsi bitince ₺1000 sandık. Node birim testiyle doğrulandı.
