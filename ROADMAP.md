@@ -46,7 +46,8 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] README, ekran görüntüleri, sürüm etiketi.
 
 ## Sonraki büyük adımlar (Faz 4, ileride)
-- [ ] Gerçek eğimli arazi (yokuşlu sokaklar) ve Tarihi Yarımada haritası (Eminönü, Sultanahmet, Haliç, Galata Köprüsü).
+- [x] Tarihi Yarımada'nın Sultanahmet bölümü (Ayasofya, Sultanahmet Camii, Divanyolu, Çemberlitaş, Dikilitaş, Alman Çeşmesi, Kapalıçarşı kapısı) ve yarımada pisti.
+- [ ] Gerçek eğimli arazi (yokuşlu sokaklar), Haliç, Galata Köprüsü ve Eminönü (haritaya su kanalı ve yeni köprüler; trafik döngüleri ve yarımada pisti yeniden düzenlenmeli).
 - [x] İkinci pist: Tarihi Yarımada (866 m, 6 viraj; yarış ve zamana karşı).
 - [x] T1 tramvay hattı (Divanyolu: Beyazıt - Kapalıçarşı, Çemberlitaş, Sultanahmet).
 - [ ] Galata Köprüsü'nde oltacılar, Eminönü meydanı (Tarihi Yarımada haritasıyla birlikte).
@@ -96,3 +97,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 05:15: Haftalık görev havuzuna "Tarihi Yarımada pistinde N yarış ya da tur bitir" eklendi; süren haftanın seçimini bozmamak için 2027'nin 1. haftasından itibaren çıkar (bu haftanın 5 görevi aynı kaldı, denendi).
 - 2026-12-28 05:19: Paylaşım önizlemesi: docs/og.jpg (1200×630, gün batımında Tarihi Yarımada silueti ve oyun adı) ve açıklama/Open Graph etiketleri; GitHub Pages açılınca LinkedIn ve WhatsApp'ta bağlantı bu görselle görünür. Kestane ve mısır dumanı biraz hafifletildi.
 - 2026-12-28 05:21: Tramvay yakından geçerken ray uğultusu (menüde ve molada susar). Menüde pist önizlemesi: seçili pistin çizimi, Boğaz kıyısı, başlangıç noktası ve uzunluk (Boğaz Turu 2,25 km, Tarihi Yarımada 0,87 km). Tarayıcıda klavyeyle sürüş, fizik testi ve otomatik pilot yeniden geçti.
+- 2026-12-28 06:50: Hata ve performans taraması: art arda 30 oyun başlatma/garaja dönmede sahnedeki nesne sayısı sabit (sızıntı yok); konsol uyarıları temizlendi. Orta kalitede Beşiktaş 351, Divanyolu 214 çizim çağrısı. README baştan düzenlendi (bölümler, iki pist, yeni dosyalar, paylaşım görseli en üstte). Yol haritasında Sultanahmet bölümü işaretlendi; Haliç, Galata Köprüsü ve eğimli arazi büyük iş olarak ayrı madde.

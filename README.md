@@ -4,6 +4,8 @@
 
 **Oyna:** `docs/index.html` dosyasını tarayıcıda aç ya da GitHub Pages linkini kullan.
 
+![İstanbul Rush 3D: gün batımında Tarihi Yarımada](docs/og.jpg)
+
 ![İstanbul Rush 3D ekran görüntüleri](docs/ekran.jpg)
 
 ![Yeni özellikler](docs/yeni-ozellikler-2.jpg)
@@ -12,40 +14,49 @@
 
 ## Neler var?
 
-- **Kariyer:** 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik ve 5 patron. Patronu yenince sonraki kulüp ve yeni araçlar açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12. Bazı etkinlikler yağmurda, siste, karda ya da gece geçiyor.
-- **İstanbul hayatı:** Rıhtımda banklar, oltalı balıkçılar, simit arabaları, çay bahçeleri (ince belli bardaklar, ip ışıklar), araç yaklaşınca kaçan sokak kedileri, Karaköy'de balık ekmek teknesi. Boğaz kıyısında ahşap yalılar. Trafikte İETT otobüsleri ve sarı dolmuşlar. Binalarda Türkçe dükkân tabelaları, sis havası ve vapur düdüğü.
-- **Şehir düzeni:** Trafik ışıkları (trafik kırmızıda durur, kırmızıda geçene EDS cezası), benzin istasyonları (yakıt ve tamir), yol çalışmaları ve devrilebilen manav kasaları.
-- **Hasar:** Ölüm yok. Çarptıkça araç hasar alır, duman çıkarır ve güç kaybeder; %100'de pert olur, çekici seni ücret karşılığında yola bırakır.
-- **Rampalar:** Serbest sürüşte 7 rampa; havada kalma fiziği, uçuş mesafesine göre yıldızlar.
-- **Hayalet araba ve kokpit kamerası:** Zamana karşıda en iyi turunla yarış; direksiyonun arkasından canlı göstergelerle sür.
-- **Polis:** 5 aranma seviyesi, barikatlar, yıldız arttıkça uzayan iz kaybettirme süresi.
-- **Gün döngüsü ve fotoğraf modu:** 12 dakikada bir gün; mola menüsünden (ya da O tuşu) aracın etrafında dönen kamera, 6 filtre, filigranlı fotoğraf.
-- **Hedefler:** Haftalık 5 görev ve sandık, 24 caddede sokak rekorları, skor tablosu (isteğe bağlı çevrimiçi sunucu).
-- **Ayarlar:** Otomatik gaz, eğerek sürüş, direksiyon hassasiyeti, dokunmatik tuş boyutu, ABS, denge kontrolü, drift yardımı, ses seviyesi. İlk sürüşte adım adım rehber.
-- **Tarihi Yarımada:** Ayasofya ve Sultanahmet Camii karşı karşıya; Çemberlitaş Sütunu ve Dikilitaş.
-- **Canlı sahil:** Yürüyen yayalar (yağmurda şemsiyeli), kestaneci ve mısırcı tezgâhları.
-- **T1 tramvayı:** Divanyolu'nda raylar, katener ve duraklar; tramvay duraklarda bekler, ışığa uyar, önüne çıkınca zil çalar.
-- **Lodos:** Köpüklü dalgalar, rıhtımı aşan sıçramalar, savrulan toz ve köprüde yan rüzgâr.
-- **Radyo ve hasar görselleri:** Ses dosyası olmadan çalan 4 istasyon (Boğaz FM'de hicaz makamı ve darbuka). Çarpma yönüne göre göçük, ağır hasarda çatlak ön cam.
-- **Telefona kur:** GitHub Pages sürümü ana ekrana uygulama olarak eklenebilir ve çevrimdışı açılır.
-
-- **Harita:** Boğaz'ın iki yakası (Avrupa ve Anadolu), iki asma köprü (15 Temmuz Şehitler ve Fatih Sultan Mehmet), sahil yolları ve sokak ızgarası.
-- **Şehir:** Yaklaşık 3.500 bina, sokak boyunca bitişik nizam diziliyor. Balkonlar, cumbalar, kat silmeleri, kiremit çatılar, çatılarda güneş panelleri ve su depoları var. Levent'te cam gökdelenler duruyor. Oyun alanının dışında şehir, Boğaz'dan tepelere doğru yükseliyor ve tepelerde camiler görünüyor.
-- **Simge yapılar:** Sultanahmet ve Çamlıca camileri (kubbe, yarım kubbe, minare ve şerefeler), Galata Kulesi, Kız Kulesi, su üstündeki Ortaköy Camii, vapur iskeleleri ve dev Türk bayrağı. Suda vapurlar, gökyüzünde martılar dolaşıyor.
-- **8 araç:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74, Turbo Hatch ve kariyerde açılan Rüzgar EV, Sarı Dolmuş, Sultan V12. Her birinde 6 boya seçeneği var. Kemerli çamurluklar, ışın izlemeyle gövdeye oturtulan farlar, stoplar ve 34 plakalar, jantlar, fren diskleri, kaliperler ve egzozlar modellendi.
+### Oyun
 - **6 mod:**
   - Kariyer: semt kulüpleri ve patron yarışları
-  - Serbest Sürüş: hız radarları, drift bölgeleri ve 20 gizli nazar boncuğu var.
-  - Yarış: 3 rakip, iki pist — Boğaz Turu (2 tur, iki köprü) ve Tarihi Yarımada (4 tur, Ayasofya ve Sultanahmet Camii arasından)
-  - Zamana Karşı
-  - Taksi Görevi: yolcu alıp zamanında bırakıyor, ₺ kazanıyorsun.
-  - Polis Kovalamacası: aranma seviyesi zamanla yükseliyor. Polisten 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun.
+  - Serbest Sürüş: hız radarları, drift bölgeleri, rampalar ve 20 gizli nazar boncuğu
+  - Yarış: 3 rakiple iki pist; Boğaz Turu (2,25 km, 2 tur, iki köprü) ve Tarihi Yarımada (0,87 km, 4 tur, Ayasofya ile Sultanahmet Camii arasından). Menüde pist seçimi ve önizlemesi var.
+  - Zamana Karşı: iki pistte de tek tur; her pistin kendi hayalet arabası ve rekoru var
+  - Taksi Görevi: yolcu alıp zamanında bırakıyorsun, ₺ kazanıyorsun
+  - Polis Kovalamacası: 5 aranma seviyesi ve barikatlar; 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun
+- **Kariyer:** 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik ve 5 patron. Patronu yenince sonraki kulüp ve yeni araçlar açılıyor (Rüzgar EV, Sarı Dolmuş, Sultan V12). Bazı etkinlikler yağmurda, siste, lodosta, karda ya da gece geçiyor.
+- **Hedefler:** Haftalık 5 görev ve sandık, 24 caddede sokak rekorları, pist başına skor tablosu (isteğe bağlı çevrimiçi sunucu).
 - **Ekonomi ve Tuning Atölyesi:** Her etkinlik ₺ kazandırıyor. Bu parayla motor, turbo/nitro, lastik ve fren yükseltmesi alınıyor (her biri 3 seviye). Neon alt ışık, jant rengi ve cam filmi ücretsiz.
+- **Hasar:** Ölüm yok. Çarptıkça araç göçer, ağır hasarda ön cam çatlar, duman çıkar ve güç düşer; %100'de pert olur, çekici seni ücret karşılığında yola bırakır. Benzin istasyonlarında yakıt ve tamir.
+- **Rampalar:** Serbest sürüşte 7 rampa; havada kalma fiziği, uçuş mesafesine göre yıldızlar.
+- **Kamera ve fotoğraf:** 5 kamera (kokpit dahil, canlı göstergeli); mola menüsünden ya da O tuşuyla fotoğraf modu, 6 filtre, filigranlı kayıt.
+
+### İstanbul
+- **Harita:** Boğaz'ın iki yakası, iki asma köprü (15 Temmuz Şehitler ve Fatih Sultan Mehmet), sahil yolları ve sokak ızgarası. Oyun alanının dışında şehir tepelere doğru yükseliyor.
+- **Tarihi Yarımada:** Ayasofya ve Sultanahmet Camii karşı karşıya; Çemberlitaş Sütunu, Dikilitaş, Alman Çeşmesi ve içinden ışıklı çarşı koridoru görünen Kapalıçarşı kapısı. Yanından geçince kısa bilgi notu çıkıyor.
+- **T1 tramvayı:** Divanyolu'nda raylar, katener telleri ve 3 durak. Tramvay duraklarda bekliyor, kavşak ışığına uyuyor, önüne çıkınca fren yapıp zil çalıyor.
+- **Simge yapılar:** Galata Kulesi, Kız Kulesi, su üstündeki Ortaköy Camii, Çamlıca Camii, vapur iskeleleri ve dev Türk bayrağı. Simge yapılar gece aydınlatılıyor.
+- **Şehir:** Yaklaşık 3.500 bina, bitişik nizam; balkonlar, cumbalar, kiremit çatılar, Türkçe dükkân tabelaları. Levent'te cam gökdelenler, Boğaz kıyısında ahşap yalılar.
+- **Sokak hayatı:** Yürüyen yayalar (yağmurda şemsiyeli, araç gelince kaçıyorlar), oltalı balıkçılar, simitçi, kestaneci ve mısırcı tezgâhları, çay bahçeleri, sokak kedileri, Karaköy'de balık ekmek teknesi. Suda vapurlar ve balıkçı tekneleri, gökyüzünde martılar.
+- **Trafik ve şehir düzeni:** İETT otobüsleri, sarı dolmuşlar ve taksiler; trafik ışıkları (kırmızıda geçene EDS cezası), benzin istasyonları, yol çalışmaları ve devrilebilen manav kasaları.
+
+### Hava ve atmosfer
+- **Zaman:** Gün batımı, gündüz, gece ya da 12 dakikalık gün döngüsü. Gece pencereler yanıyor, köprü LED'leri renk değiştiriyor.
+- **Hava:** Açık, yağmur (ıslak asfalt), sis (Boğaz'da sis katmanları ve vapur düdüğü), lodos ve kar.
+- **Lodos:** Tozlu ılık pus, köpüklü dalgalı Boğaz, rıhtımı aşan dalgalar ve dalga sesi, savrulan toz, sert dalgalanan bayraklar, köprüde araca yan rüzgâr.
+
+### Araçlar ve sürüş
+- **8 araç:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74, Turbo Hatch ve kariyerde açılan Rüzgar EV, Sarı Dolmuş, Sultan V12. Her birinde 6 boya seçeneği, metalik pul boya, 34 plakalar, jantlar, fren diskleri ve egzozlar.
+- **Fizik:** Bisiklet modeli, yanal tutuş, el freniyle drift, nitro, 6 vites, gövde yalpalaması, yağmurda ve karda azalan tutuş; ABS, denge kontrolü ve drift yardımı ayarlanabilir.
 - **Garaj:** Softbox ışıklı, yansımalı zeminli stüdyo.
-- **Fizik:** Bisiklet modeli, yanal tutuş, el freniyle drift, nitro, 6 vites, gövde yalpalaması, yağmurda ve karda azalan tutuş. Binalara, ağaçlara ve araçlara çarpma var.
-- **Atmosfer:** Gün batımı, gündüz ve gece seçenekleri. Gece pencereler yanar, köprü LED'leri renk değiştirir, sokak lambaları yola ışık düşürür. Hava açık, yağmurlu (ıslak asfalt) ya da karlı olabilir.
-- **Görüntü:** ACES tone mapping, yumuşak gölgeler, emissive bloom, normal ve roughness haritaları, sahte ambient occlusion, FXAA, sinematik renk ayarı ve vinyet. Nitroda radyal hız bulanıklığı, gece far huzmeleri var. Kare hızı düşerse çözünürlük kendiliğinden ayarlanıyor.
-- **Diğer:** Prosedürel motor sesi, lastik sesi, rüzgar, yağmur, çarpma ve korna sesleri. Lastik izi, duman, su sıçraması ve kıvılcım efektleri. Trafik, mini harita ve yön oku.
+
+### Ses ve görüntü
+- **Ses:** Ses dosyası yok, hepsi kodla üretiliyor: motor, lastik, rüzgâr, yağmur, çarpma, korna, siren, vapur düdüğü, martılar, uzaktan şehir kornaları, tramvay zili ve ray uğultusu, dalga sesi. 4 istasyonlu radyo (Y tuşu ya da 📻): Boğaz FM (hicaz makamı ve darbuka), Galata Radyo (lo-fi), Kadıköy Caz, Anadolu Pop.
+- **Görüntü:** ACES tone mapping, yumuşak gölgeler, bloom, normal ve roughness haritaları, FXAA, sinematik renk ayarı ve vinyet; nitroda hız bulanıklığı, gece far huzmeleri, lastik izi, duman, su sıçraması ve kıvılcım.
+
+### Telefon, performans ve paylaşım
+- **Ayarlar:** Otomatik gaz, eğerek sürüş, direksiyon hassasiyeti, dokunmatik tuş boyutu, ses seviyesi. İlk sürüşte adım adım rehber.
+- **Performans:** Kare hızı düşerse çözünürlük, bloom ve gölgeler kendiliğinden kısılıyor; zayıf telefonda oyun ilk açılışta düşük grafikle başlıyor.
+- **Telefona kur:** GitHub Pages sürümü ana ekrana uygulama olarak eklenebilir ve çevrimdışı açılır.
+- **Paylaşım önizlemesi:** Bağlantı LinkedIn, WhatsApp ya da X'te paylaşılınca `docs/og.jpg` görseliyle görünür.
 
 Dış model veya doku dosyası yok. Her şey kodla üretiliyor: Three.js geometrisi ve canvas dokuları.
 
@@ -69,7 +80,7 @@ Oyun kumandası da çalışır: RT gaz, LT fren, sol çubuk direksiyon, A el fre
 
 ## Geliştirme
 
-Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs` (her araçla yarış pistini yapay zekâyla sürer; takılma, çarpma, NaN arar), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
+Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
 
 
 ```bash
@@ -89,6 +100,15 @@ Kaynak kod `src/` altında:
 | `game.js` | Oyun döngüsü ve modlar |
 | `ui.js` | Arayüz |
 | `audio.js` | Ses |
+| `istanbul.js` | Sokak hayatı: banklar, balıkçılar, tezgâhlar, çay bahçeleri, yalılar, kediler |
+| `tram.js` | T1 tramvayı, duraklar ve Tarihi Yarımada anıtları |
+| `walkers.js` | Sahil yürüyüşçüleri |
+| `lodos.js` | Lodos: dalgalar, sıçramalar, yan rüzgâr |
+| `citylife.js` | Trafik ışıkları ve benzin istasyonları |
+| `activities.js` | Rampalar, sokak rekorları, polis, kırılabilir nesneler |
+| `career.js`, `weekly.js`, `leaderboard.js` | Kariyer, haftalık görevler, skor tablosu |
+| `radio.js` | Prosedürel radyo |
+| `cockpit.js`, `ghost.js`, `damagefx.js` | Kokpit kamerası, hayalet araba, hasar görselleri |
 
 ## GitHub Pages
 
