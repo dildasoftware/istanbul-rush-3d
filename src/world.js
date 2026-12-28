@@ -688,7 +688,7 @@ export function createWorld(renderer, scene, quality) {
       }
       const ctr = new THREE.Vector3((k - 1) * 1.1, 4.4 + (k === 1 ? 0.8 : 0), (k === 2 ? 0.7 : -0.4));
       g.translate(ctr.x, ctr.y, ctr.z);
-      const ng = g.toNonIndexed();
+      const ng = g.index ? g.toNonIndexed() : g;
       // Küresel normaller: yumuşak, dolgun yaprak kütlesi görünümü
       const np = ng.attributes.position, nn = ng.attributes.normal;
       for (let i = 0; i < np.count; i++) {

@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { mulberry32, valueNoise } from './util.js';
 
-function makeCanvas(w, h) {
+function makeCanvas(w, h, read = false) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  // piksel okunacak tuvallerde tarayıcıya önceden söyle (getImageData uyarısı ve yavaşlığı)
+  return [c, c.getContext('2d', read ? { willReadFrequently: true } : undefined)];
 }
 
 function tex(canvas, { srgb = true, repeat = true } = {}) {
@@ -85,7 +86,7 @@ export function makeAsphalt() {
 export function makePavement() {
   const S = 256;
   const rnd = mulberry32(21);
-  const [c, g] = makeCanvas(S, S);
+  const [c, g] = makeCanvas(S, S, true);
   g.fillStyle = '#6f6a62'; g.fillRect(0, 0, S, S);
   const height = new Float32Array(S * S);
   const cell = 16;
@@ -145,7 +146,7 @@ export function makeFacade(seed, style = 'apt') {
   const bays = 8, floors = 16;
   const bw = Wd / bays, fh = H / floors;
   const rnd = mulberry32(seed);
-  const [c, g] = makeCanvas(Wd, H);
+  const [c, g] = makeCanvas(Wd, H, true);
   const [ec, eg] = makeCanvas(Wd, H);
   const [rc, rg] = makeCanvas(Wd, H);
   // Duvar: hafif gürültülü açık renk (araç tarafında vertex rengiyle tonlanacak)
@@ -160,7 +161,7 @@ export function makeFacade(seed, style = 'apt') {
   g.putImageData(im, 0, 0);
   eg.fillStyle = '#000'; eg.fillRect(0, 0, Wd, H);
   rg.fillStyle = '#e6e6e6'; rg.fillRect(0, 0, Wd, H);
-  const [hc, hg] = makeCanvas(Wd, H);
+  const [hc, hg] = makeCanvas(Wd, H, true);
   hg.fillStyle = 'rgb(128,128,128)'; hg.fillRect(0, 0, Wd, H);
   // sıva dokusu
   const hi = hg.getImageData(0, 0, Wd, H);
@@ -305,7 +306,7 @@ export function makeRoofTiles() {
 export function makeStone(base = [176, 164, 140]) {
   const S = 256;
   const rnd = mulberry32(51);
-  const [c, g] = makeCanvas(S, S);
+  const [c, g] = makeCanvas(S, S, true);
   const height = new Float32Array(S * S);
   g.fillStyle = `rgb(${base[0] * 0.6},${base[1] * 0.6},${base[2] * 0.6})`; g.fillRect(0, 0, S, S);
   const bh = 24;
