@@ -318,6 +318,47 @@ export function createActivities(scene, records, save, ui, audio) {
     };
     A.setBreakVisible = (v) => { for (const k in meshes) meshes[k].visible = v; };
   }
+  // ---------------- SOKAK REKORLARI ----------------
+  // Adı olan düz caddelerde baştan sona süre: girişte başlar, yoldan çıkınca iptal, sonda rekor
+  if (!records.street) records.street = {};
+  A.streets = M.roads.filter((r) => r.pts.length === 2 && r.len >= 200 && (r.kind === 'avenue' || r.kind === 'street') && r.name && r.name !== 'Ara Sokak').map((r) => {
+    const [a, b] = r.pts, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { id: r.name, name: r.name, ax: a[0], az: a[1], dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L, L, w: r.w };
+  });
+  A.streetRun = null;
+  A.updateStreets = (dt, veh) => {
+    const run = A.streetRun;
+    const proj = (st) => { const ox = veh.x - st.ax, oz = veh.z - st.az; return { t: ox * st.dx + oz * st.dz, lat: Math.abs(-ox * st.dz + oz * st.dx) }; };
+    if (run) {
+      run.time += dt;
+      const p = proj(run.st);
+      const along = run.dir > 0 ? p.t : run.st.L - p.t;
+      if (p.lat > run.st.w / 2 + 3.5 || along < run.last - 6 || run.time > 90) { A.streetRun = null; return { cancel: run.st.name }; }
+      run.last = Math.max(run.last, along);
+      if (along >= run.st.L - 8) {
+        A.streetRun = null;
+        const prev = records.street[run.st.id];
+        const t = Math.round(run.time * 100) / 100;
+        const best = prev == null || t < prev;
+        if (best) records.street[run.st.id] = t;
+        save();
+        return { done: run.st.name, t, prev, best, reward: best ? (prev == null ? 60 : 40) : 0 };
+      }
+      return { active: run.st.name, t: run.time, frac: along / run.st.L, best: records.street[run.st.id] };
+    }
+    const sp = Math.hypot(veh.vx, veh.vz);
+    let res = null;
+    for (const st of A.streets) {
+      const p = proj(st);
+      const prev = st.prevT; st.prevT = p.lat <= st.w / 2 + 1.5 ? p.t : null;
+      if (res || prev == null || st.prevT == null || sp < 6) continue;
+      const fwd = (veh.vx * st.dx + veh.vz * st.dz) / sp;
+      // başlangıç çizgisini (uçtan 8 m) geçince başla; kare hızından bağımsız
+      if (prev < 8 && p.t >= 8 && fwd > 0.85) { A.streetRun = { st, dir: 1, time: 0, last: p.t }; res = { start: st.name }; }
+      else if (prev > st.L - 8 && p.t <= st.L - 8 && fwd < -0.85) { A.streetRun = { st, dir: -1, time: 0, last: st.L - p.t }; res = { start: st.name }; }
+    }
+    return res;
+  };
   A.groundAt = (x, z) => {
     for (const r of A.ramps) {
       const ox = x - r.x, oz = z - r.z;

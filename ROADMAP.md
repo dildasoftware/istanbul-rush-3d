@@ -33,7 +33,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
 - [x] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
 - [x] Toplanabilirler 2.0: kırılabilir yol çalışması konileri, bariyerler ve manav kasaları; nazar boncukları için yakınlık ipucu.
-- [ ] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
+- [x] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [x] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
 - [ ] Grafik: prosedürel LUT renk derecelendirme, boya pulu (flake), ıslak yol ışık şeritleri, lodos ve Boğaz sisi.
 - [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
@@ -68,3 +68,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:40: Haftalık görevler: 12 görevlik havuzdan ISO haftasına göre herkes için aynı 5 görev (bu hafta 2026-H53), ilerleme çubukları menüde, her görev ₺150–300, hepsi bitince ₺1000 sandık. Node birim testiyle doğrulandı.
 - 2026-12-28 03:50: Polis kovalamacası 5 yıldıza çıktı (35 sn'de bir artar; 1-2-3-3-4 polis), 3 yıldızdan itibaren oyuncunun 140–220 m önüne çapraz park etmiş iki polis aracıyla barikat (haritada turuncu), yıldız arttıkça iz kaybettirme süresi uzar (6 sn + 1,6 sn/yıldız).
 - 2026-12-28 03:55: Serbest sürüşte 6 yol çalışması bölgesi (şerit kapatan koniler, bariyerler) ve 14 manav tezgâhı (portakal, elma, domates kasaları): çarpınca savrulup düşüyor, 30 sn sonra yerine dönüyor; YIKIM kombo ve ₺. Nazar boncuğuna 55 m yaklaşınca ipucu. Haftalık havuza "koni/kasa devir" görevi eklendi.
+- 2026-12-28 04:05: Sokak rekorları: 24 adlı caddede (Barbaros Bulvarı, Bağdat Caddesi, Çırağan Caddesi …) uçtan 8 m'deki çizgiyi geçince süre başlar, yoldan çıkınca ya da geri dönünce iptal, sonda rekor ve ₺; HUD'da canlı süre ve yüzde. Başlangıç tespiti kare hızından bağımsız (çizgi geçişi).

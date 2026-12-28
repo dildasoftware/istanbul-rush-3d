@@ -1205,6 +1205,7 @@ export async function startGame() {
     if (G.mode === 'free') {
       top = `DRIFT PUANI · 🧿 ${records.nazar.length}/${acts.nazars.length}`; big = Math.round(G.totalDrift).toLocaleString('tr-TR');
       bot = G.drift > 0 ? `+${Math.round(G.drift)} ×${(1 + Math.min(3, G.driftCombo || 0)).toFixed(1)}` : 'El freni + direksiyon = drift';
+      if (G.streetHud && !(G.drift > 0)) { const h = G.streetHud; top = `🛣️ ${h.active}`; big = h.t.toFixed(1) + ' sn'; bot = `%${Math.round(h.frac * 100)} · rekor ${h.best != null ? h.best.toFixed(2) + ' sn' : 'yok'}`; }
     } else if (G.mode === 'race' || G.mode === 'time') {
       top = G.mode === 'race' ? `${G.pos || 1}/${racers.length + 1} · TUR ${Math.min(G.lap + 1, G.laps)}/${G.laps}` : `TUR ${Math.min(G.lap + 1, G.laps)}/${G.laps}`;
       big = UI.fmtTime(G.t);
@@ -1321,6 +1322,15 @@ export async function startGame() {
         const sm = acts.updateBreakables(dt, player.veh);
         if (sm) { G.smashCombo = (G.smashT > 0 ? G.smashCombo : 0) + sm; G.smashT = 2.5; const gain = sm * 3; records.money += gain; UI.toast(`💥 YIKIM x${G.smashCombo} · +₺${gain}`, 900); }
         if (G.smashT > 0) G.smashT -= dt;
+        const sr = acts.updateStreets(dt, player.veh);
+        G.streetHud = sr && sr.active ? sr : null;
+        if (sr && sr.start) UI.toast(`🛣️ Sokak rekoru başladı: ${sr.start}`, 1400);
+        if (sr && sr.done) {
+          if (sr.reward) records.money += sr.reward;
+          UI.flash(`${sr.done}`, `${sr.t.toFixed(2)} sn${sr.best ? ' · SOKAK REKORU!' : ` · rekor ${sr.prev.toFixed(2)} sn`}${sr.reward ? ` · +₺${sr.reward}` : ''}`, 2200);
+          if (sr.best) audio.chime();
+          weekly.add('streets', 1);
+        }
       }
       if (!settings.ctl.shake) cam.shake = 0;
       updateCycle(dt);

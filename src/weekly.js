@@ -14,6 +14,7 @@ const POOL = [
   { id: 'nazar', key: 'nazar', text: (n) => `${n} nazar boncuğu topla`, targets: [2, 3, 5], reward: 200 },
   { id: 'fuel', key: 'refuel', text: (n) => `Benzin istasyonunda ${n} kez depo doldur`, targets: [1, 2, 3], reward: 150 },
   { id: 'smash', key: 'smash', text: (n) => `${n} koni ya da manav kasası devir`, targets: [20, 35, 50], reward: 180 },
+  { id: 'streets', key: 'streets', text: (n) => `${n} sokak rekoru koşusu tamamla`, targets: [3, 5, 8], reward: 200 },
   { id: 'night', key: 'nightDist', text: (n) => `Gece ${n} km sür`, targets: [3, 5, 8], reward: 220 },
 ];
 export function isoWeek(d = new Date()) {
