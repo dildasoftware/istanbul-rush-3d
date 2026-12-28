@@ -1,5 +1,5 @@
 // Eğerek sürüş testi: yön, tutuş açısı, süreklilik, titreme, gecikme ve titrek elle iki tur sürüş
-import { tiltDegrees, tiltCurve, tiltFilter, TILT } from '../src/tilt.js';
+import { tiltDegrees, tiltCurve, tiltFilter, fixAngle, TILT } from '../src/tilt.js';
 import * as M from '../src/map.js';
 import { Vehicle } from '../src/vehicle.js';
 import { CAR_DEFS } from '../src/carmodel.js';
@@ -28,9 +28,10 @@ for (const ang of [0, 90, 180, 270, -90]) {
   }
   ok(`ekran açısı ${ang}: sağ=sağ, sol=sol`, sign && level < 1e-6 && jump < 1.3, `(düzken ${level.toFixed(3)}°, 1° harekette en büyük değişim ${jump.toFixed(2)}°)`);
 }
+ok('ekran açısı yanlış 0 bildirilse de yan tutuş doğru', [90, 270].every((a) => [-30, -10, 10, 30].every((r) => { const [b, g] = pose(50, r, a); return Math.sign(tiltDegrees(b, g, fixAngle(b, g, 0, true))) === Math.sign(r); })));
 ok('masada yatık, sağ kenar aşağı → sağ', tiltDegrees(0, 20, 0) > 19.9 && tiltDegrees(0, -20, 0) < -19.9);
 for (const s of [0.6, 1, 1.6]) console.log(`     hassasiyet ${s}: ` + [2, 5, 10, 15, 20, 30, 45].map((d) => `${d}°→%${Math.round(tiltCurve(d, s) * 100)}`).join('  '));
-ok('ölü bölgede sıfır, kenarında sıçrama yok', tiltCurve(TILT.dead) === 0 && tiltCurve(TILT.dead + 0.1) < 0.01 && tiltCurve(-30) === -1);
+ok('ölü bölgede sıfır, kenarında sıçrama yok', tiltCurve(TILT.dead) === 0 && tiltCurve(TILT.dead + 0.1) < 0.01 && tiltCurve(-TILT.full) === -1);
 const R = mulberry32(5), dt = 1 / 60; let f = 0, mx = 0;
 for (let i = 0; i < 600; i++) { f = tiltFilter(f, (R() - 0.5) * 3, dt); mx = Math.max(mx, Math.abs(tiltCurve(f))); }
 ok('±1,5° el titremesi direksiyonu oynatmaz', mx === 0, `(en çok ${mx})`);

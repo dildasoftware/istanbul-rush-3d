@@ -397,7 +397,7 @@ export async function startGame() {
 
   // Dokunmatik düğmeler
   if (touch) {
-    input.bindButton($('tLeft'), 'left'); input.bindButton($('tRight'), 'right');
+    input.bindSteer($('tLeft'), $('tRight'));
     input.bindButton($('tGas'), 'gas'); input.bindButton($('tBrake'), 'brake');
     input.bindButton($('tHand'), 'hand'); input.bindButton($('tNitro'), 'nitro');
   }
@@ -733,7 +733,7 @@ export async function startGame() {
     tiltBusy = false;
     if (r !== 'ok') { settings.ctl.tilt = input.tilt.on = false; save(); }
     syncTilt();
-    if (!quiet || r === 'ok') UI.toast(r === 'ok' ? 'Eğerek sürüş açık: telefonu sağa ya da sola eğ' : r === 'denied' ? 'Hareket izni verilmedi, tuşlarla sürebilirsin' : 'Burada hareket sensörü kapalı. Telefonun tarayıcısında açınca çalışır', 3000);
+    UI.toast(r === 'ok' ? 'Eğerek sürüş açık: telefonu sağa ya da sola eğ' : r === 'denied' ? 'Hareket izni verilmedi, tuşlarla sürebilirsin' : 'Eğme burada çalışmıyor, ◀ ▶ ile sür. Eğmek için oyunu Chrome ya da Safari’de aç', 3000);
   }
   $('tiltBtn').classList.toggle('hidden', !touch);
   $('tiltBtn').onclick = () => setTilt(!(settings.ctl.tilt && input.tilt.active));
@@ -775,28 +775,30 @@ export async function startGame() {
   const touchUI = isTouchDevice();
   const TUT = [
     { t: 'Gaz ver', s: touchUI ? 'Sağdaki yeşil GAZ tuşuna bas' : 'W ya da ↑ tuşuna bas', ok: (v) => v.speed > 8 },
-    { t: 'Direksiyon', s: touchUI ? '◀ ▶ tuşlarına bas ya da 📱 açıkken telefonu eğ' : 'A / D ya da ← → ile dön', ok: (v, i, T) => (T.hold = Math.abs(i.steer) > 0.6 ? (T.hold || 0) + T.dt : 0) > 0.5 },
+    { t: 'Direksiyon', s: touchUI ? 'Soldaki ◀ ▶ tuşlarıyla dön' : 'A / D ya da ← → ile dön', ok: (v, i, T) => (T.hold = Math.abs(i.steer) > 0.6 ? (T.hold || 0) + T.dt : 0) > 0.5 },
     { t: 'Fren ve geri', s: touchUI ? 'FREN tuşu: durur, basılı tutarsan geri gider' : 'S ya da ↓: fren, basılı tut: geri', ok: (v, i) => i.brake > 0.5 && v.speed > 3 },
-    { t: 'El freni ile drift', s: touchUI ? 'Hızlıyken EL tuşu + direksiyon' : 'Hızlıyken Boşluk + direksiyon', ok: (v, i) => i.handbrake && v.speed > 9, max: 12 },
-    { t: 'Nitro', s: touchUI ? 'N₂O tuşu: kısa süreli büyük hız' : 'Shift: nitro', ok: (v) => v.nitroOn, max: 10 },
-    { t: 'Kamera, mola, fotoğraf', s: touchUI ? '🎥 kamera · ❚❚ mola (fotoğraf modu orada)' : 'C kamera · P mola · O fotoğraf modu', ok: () => false, max: 5 },
+    { t: 'El freni ile drift', s: touchUI ? 'Hızlıyken EL tuşu + direksiyon' : 'Hızlıyken Boşluk + direksiyon', ok: (v, i) => i.handbrake && v.speed > 9 },
+    { t: 'Nitro', s: touchUI ? 'N₂O tuşu: kısa süreli büyük hız' : 'Shift: nitro', ok: (v) => v.nitroOn },
+    { t: 'Kamera, mola, fotoğraf', s: touchUI ? '🎥 kamera · ❚❚ mola (fotoğraf modu orada)' : 'C kamera · P mola · O fotoğraf modu', ok: () => false },
   ];
   const tut = { on: false, i: 0, t: 0, hold: 0, dt: 0 };
   function tutStart() {
     if (settings.tutorialDone || !['free', 'taxi', 'time'].includes(G.mode)) return;
-    if (G.countdown > 0) { setTimeout(() => { if (state === 'play' && !tut.on) tutStart(); }, 500); return; } // geri sayım bitince
+    if (G.countdown > 0 || G.t < 3.4) { setTimeout(() => { if (state === 'play' && !tut.on) tutStart(); }, 400); return; } // geri sayım ve açılış yazısı bitince
+    settings.tutorialDone = true; save(); // bir kez gösterilir
     tut.on = true; tut.i = 0; tut.t = 0; tut.hold = 0; tutShow();
   }
   function tutShow() {
     const st = TUT[tut.i];
-    $('tutT').textContent = st.t; $('tutS').textContent = st.s; $('tutP').textContent = `REHBER ${tut.i + 1}/${TUT.length}`;
+    $('tutT').textContent = st.t; $('tutS').textContent = tut.i === 1 && document.body.classList.contains('tilting') ? 'Telefonu sağa ya da sola eğ' : st.s; $('tutP').textContent = `REHBER ${tut.i + 1}/${TUT.length} · kapatmak için dokun`;
     $('tut').classList.remove('hidden');
   }
+  $('tut').onclick = () => { tut.on = false; $('tut').classList.add('hidden'); };
   function tutUpdate(dt, inp) {
     if (!tut.on || G.countdown > 0) return;
     tut.t += dt; tut.dt = dt;
     const st = TUT[tut.i];
-    if (st.ok(player.veh, inp, tut) || (st.max && tut.t > st.max)) {
+    if (st.ok(player.veh, inp, tut) || tut.t > 4) { // yapılmasa da 4 sn sonra geçer
       audio.chime();
       tut.i++; tut.t = 0; tut.hold = 0;
       if (tut.i >= TUT.length) { tut.on = false; $('tut').classList.add('hidden'); settings.tutorialDone = true; save(); UI.flash('Rehber bitti!', 'İyi sürüşler · Ayarlardan kontrolleri değiştirebilirsin', 2600); }

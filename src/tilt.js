@@ -3,7 +3,7 @@
 // Böylece telefon dik, yan, masaya yakın ya da yüze dönük tutulsa da sağa eğmek hep sağ demektir.
 const RAD = Math.PI / 180;
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
-export const TILT = { dead: 1.5, full: 30, curve: 1.3, maxCenter: 15 };
+export const TILT = { dead: 1.5, full: 26, curve: 1.2, maxCenter: 15 };
 
 // Sağa eğim derecesi (+ sağ, - sol). ang: ekranın dönüklüğü (0, 90, 180, 270 ya da -90)
 export function tiltDegrees(beta, gamma, ang = 0) {
@@ -23,6 +23,13 @@ export function tiltFilter(prev, raw, dt) {
   return prev + (raw - prev) * (1 - Math.exp(-dt / tau));
 }
 
+// Bazı uygulama içi tarayıcılar telefon yan dursa da ekran açısını 0 bildirir: ekran yatıksa açıyı yerçekiminden bul
+export function fixAngle(beta, gamma, ang, landscape, prev = 90) {
+  if (!landscape || ang % 180 !== 0) return ang;
+  const ux = -Math.cos(beta * RAD) * Math.sin(gamma * RAD);
+  return Math.abs(ux) < 0.2 ? prev : ux > 0 ? 90 : 270;
+}
+
 export class Tilt {
   constructor() { this.on = false; this.active = false; this.raw = 0; this.deg = 0; this.center = 0; this.sens = 1; this.bound = false; this.onActive = null; }
   listen() {
@@ -31,7 +38,9 @@ export class Tilt {
     addEventListener('deviceorientation', (e) => {
       if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return; // sensörsüz cihaz boş olay gönderir
       const ang = (screen.orientation && Number.isFinite(screen.orientation.angle)) ? screen.orientation.angle : (window.orientation || 0);
-      this.raw = tiltDegrees(e.beta, e.gamma, ang);
+      const phone = Math.min(screen.width, screen.height) < 600;
+      this.side = fixAngle(e.beta, e.gamma, ang, phone && screen.width > screen.height, this.side);
+      this.raw = tiltDegrees(e.beta, e.gamma, this.side);
       if (!this.active) { this.active = true; this.deg = this.raw; if (this.onActive) this.onActive(); }
     });
   }

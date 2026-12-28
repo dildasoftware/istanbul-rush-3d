@@ -310,6 +310,18 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
   .mright{display:none}.smallOnly{display:block}
   .mbottom{left:auto;right:18px;transform:none;width:min(720px,calc(100vw - min(300px,34vw) - 54px))}
 }
+#tut{pointer-events:auto}
+/* çok alçak yan ekran (uygulama içi pencere, küçük telefon): hiçbir şey üst üste binmesin */
+@media (orientation:landscape) and (max-height:360px){
+  body.touch #speedo{left:calc(222px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));width:96px;height:96px}
+  #minimap{width:92px;height:92px}
+  #tLeft,#tRight{bottom:calc(16px + env(safe-area-inset-bottom))}
+  #tGas{height:100px;bottom:calc(14px + env(safe-area-inset-bottom))}#tNitro{height:42px;bottom:calc(122px + env(safe-area-inset-bottom))}
+  #tBrake{height:80px;bottom:calc(14px + env(safe-area-inset-bottom))}#tHand{height:42px;bottom:calc(102px + env(safe-area-inset-bottom))}
+  #modebox{padding:5px 14px}#modebox .big{font-size:20px}#modebox .small{font-size:10px}
+  #tut,#delta{top:calc(84px + env(safe-area-inset-top))}#tut{padding:6px 14px;gap:1px;max-width:46vw}#tut b{font-size:14px}#tut span{font-size:12px}#tut i{font-size:9px;letter-spacing:.06em}
+  #toast{font-size:14px;max-width:40vw;bottom:auto;top:calc(146px + env(safe-area-inset-top))}
+}
 </style>
 </head>
 <body>

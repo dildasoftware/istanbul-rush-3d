@@ -46,16 +46,47 @@ export class Input {
     el.addEventListener('touchcancel', up, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  // Yön tuşları tek bir alan gibi çalışır: parmak kaldırılmadan ◀'den ▶'ye kaydırılınca yön hemen değişir,
+  // iki parmak varsa son basan geçerlidir. Liste her olayda e.touches'tan yeniden kurulur, takılı tuş kalmaz.
+  bindSteer(l, r) {
+    let order = [];
+    const set = (dir) => {
+      const t = this.touch;
+      if (dir && dir !== (t.right ? 1 : t.left ? -1 : 0)) { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} }
+      t.left = dir < 0; t.right = dir > 0;
+      l.classList.toggle('on', t.left); r.classList.toggle('on', t.right);
+    };
+    const at = (x) => { const a = l.getBoundingClientRect(), b = r.getBoundingClientRect(); return x < (a.left + a.right + b.left + b.right) / 4 ? -1 : 1; };
+    const onTouch = (e) => {
+      e.preventDefault();
+      const live = [...e.touches].filter((t) => l.contains(t.target) || r.contains(t.target));
+      order = order.filter((id) => live.some((t) => t.identifier === id));
+      for (const t of live) if (!order.includes(t.identifier)) order.push(t.identifier);
+      const last = live.find((t) => t.identifier === order[order.length - 1]);
+      set(last ? at(last.clientX) : 0);
+    };
+    for (const el of [l, r]) {
+      for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) el.addEventListener(ev, onTouch, { passive: false });
+      el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') set(at(e.clientX)); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') set(0); });
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+  }
   update(dt) {
     const k = this.keys, t = this.touch;
     let thr = (k.has('KeyW') || k.has('ArrowUp') || t.gas) ? 1 : 0;
     let brk = (k.has('KeyS') || k.has('ArrowDown') || t.brake) ? 1 : 0;
-    let steerRaw = ((k.has('KeyD') || k.has('ArrowRight') || t.right) ? 1 : 0) - ((k.has('KeyA') || k.has('ArrowLeft') || t.left) ? 1 : 0);
+    const R = k.has('KeyD') || k.has('ArrowRight') || t.right, L = k.has('KeyA') || k.has('ArrowLeft') || t.left;
+    // iki yön birden basılıysa son basılan geçerli (A'yı bırakmadan D'ye basınca araç hemen sağa döner)
+    if (R && !this.prevR) this.lastDir = 1; else if (L && !this.prevL) this.lastDir = -1;
+    this.prevR = R; this.prevL = L;
+    const steerRaw = R && L ? (this.lastDir || 0) : (R ? 1 : 0) - (L ? 1 : 0);
     let hand = k.has('Space') || t.hand;
     let nitro = k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyN') || t.nitro;
     let horn = k.has('KeyH');
     // Dijital direksiyonu yumuşat (klavye/dokunmatik)
     const sr = this.opts.sens;
+    if (steerRaw * this.steerSmooth < 0) this.steerSmooth = 0; // ters yöne basınca eski yönden kalan pay hemen silinir
     const rate = (steerRaw === 0 ? 7 : (Math.sign(steerRaw) !== Math.sign(this.steerSmooth) ? 9 : 4.2)) * (0.6 + 0.4 * sr);
     this.steerSmooth += clamp(steerRaw - this.steerSmooth, -rate * dt, rate * dt);
     let steer = this.steerSmooth * Math.min(1, this.opts.sens);
@@ -69,7 +100,8 @@ export class Input {
     for (const p of pads) {
       if (!p) continue;
       const ax = p.axes[0] || 0;
-      if (Math.abs(ax) > 0.12) steer = clamp(ax, -1, 1);
+      // kumanda çubuğu: ölü bölgeden sonra sıfırdan başlar, ortada hassas
+      if (Math.abs(ax) > 0.12) steer = Math.sign(ax) * Math.pow(Math.min(1, (Math.abs(ax) - 0.12) / 0.86), 1.4);
       const rt = p.buttons[7] ? p.buttons[7].value : 0, lt = p.buttons[6] ? p.buttons[6].value : 0;
       thr = Math.max(thr, rt); brk = Math.max(brk, lt);
       if (p.buttons[0]?.pressed) hand = true;
