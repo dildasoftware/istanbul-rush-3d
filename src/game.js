@@ -387,7 +387,11 @@ export async function startGame() {
   $('photoExit').onclick = () => exitPhoto();
   $('photoShot').onclick = () => savePhoto();
   acts.onScore = (board, v) => { if (['drift', 'jump', 'time', 'race', 'escape'].includes(board)) lb.submit(board, v, player ? player.def.id : 'gt'); else weekly.add(board, v); };
-  $('records').addEventListener('click', (e) => { if (e.target.closest('#lbBtn')) { lb.render($('lb')); $('lb').classList.remove('hidden'); } });
+  $('records').addEventListener('click', (e) => {
+    if (e.target.closest('#lbBtn')) { lb.render($('lb')); $('lb').classList.remove('hidden'); }
+    if (e.target.closest('#recClose')) document.body.classList.remove('showRec');
+  });
+  $('recBtn').onclick = () => document.body.classList.toggle('showRec');
   $('photoClose').onclick = () => $('photoOut').classList.add('hidden');
   // Claude içindeki görüntüleyicide dosya kaydetme izin isteyerek yapılır; GitHub Pages'te normal indirme bağlantısı çalışır
   let dlApi = null;

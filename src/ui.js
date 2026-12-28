@@ -84,6 +84,7 @@ export function showRecords(rec, extra = '') {
     <div class="row">Kariyer <b>${Object.keys(rec.career || {}).length}/15</b></div>
     <button class="obtn lbBtn" id="lbBtn">🏆 Skor tablosu</button>
     ${extra}
+    <button class="obtn smallOnly" id="recClose">Kapat</button>
     <div class="keys" style="margin-top:6px">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / oklar sür · <kbd>Boşluk</kbd> el freni<br>
       <kbd>Shift</kbd> nitro · <kbd>C</kbd> kamera · <kbd>H</kbd> korna<br>
