@@ -53,6 +53,8 @@
 - **Görüntü:** ACES tone mapping, yumuşak gölgeler, bloom, normal ve roughness haritaları, FXAA, sinematik renk ayarı ve vinyet; nitroda hız bulanıklığı, gece far huzmeleri, lastik izi, duman, su sıçraması ve kıvılcım.
 
 ### Telefon, performans ve paylaşım
+- **Eğerek sürüş:** Telefonu sağa eğince sağa, sola eğince sola döner; hassasiyet ve düz konum ayarlanır. Telefonun tarayıcısında çalışır; Claude'un mobil uygulaması sensör vermediği için orada tuşlar kullanılır.
+- **Her ekrana uyum:** Dik ve yan telefon, tablet, bilgisayar.
 - **Ayarlar:** Otomatik gaz, eğerek sürüş, direksiyon hassasiyeti, dokunmatik tuş boyutu, ses seviyesi. İlk sürüşte adım adım rehber.
 - **Performans:** Kare hızı düşerse çözünürlük, bloom ve gölgeler kendiliğinden kısılıyor; zayıf telefonda oyun ilk açılışta düşük grafikle başlıyor.
 - **Telefona kur:** GitHub Pages sürümü ana ekrana uygulama olarak eklenebilir ve çevrimdışı açılır.
@@ -80,7 +82,7 @@ Oyun kumandası da çalışır: RT gaz, LT fren, sol çubuk direksiyon, A el fre
 
 ## Geliştirme
 
-Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
+Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/tilttest.mjs` (eğerek sürüş), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
 
 
 ```bash

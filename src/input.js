@@ -1,5 +1,6 @@
 // Birleşik giriş: klavye + dokunmatik + oyun kumandası
 import { clamp } from './util.js';
+import { Tilt } from './tilt.js';
 
 export class Input {
   constructor() {
@@ -7,9 +8,8 @@ export class Input {
     this.touch = { left: false, right: false, gas: false, brake: false, hand: false, nitro: false };
     this.state = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false, horn: false };
     this.steerSmooth = 0;
-    this.opts = { autoGas: false, tilt: false, sens: 1 };
-    this.tiltSteer = 0;
-    this.tiltOn = false;
+    this.opts = { autoGas: false, sens: 1 };
+    this.tilt = new Tilt();
     this.handlers = {};
     this.enabled = true;
     addEventListener('keydown', (e) => {
@@ -46,17 +46,6 @@ export class Input {
     el.addEventListener('touchcancel', up, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // Eğerek sürüş: yönelim dinleyicisi yalnızca açıldığında eklenir (izin verilmeyen ortamlarda uyarı çıkmasın)
-  enableTilt() {
-    if (this.tiltOn || typeof window.DeviceOrientationEvent === 'undefined') return;
-    this.tiltOn = true;
-    addEventListener('deviceorientation', (e) => {
-      if (!this.opts.tilt || e.beta == null) return;
-      const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-      const v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
-      this.tiltSteer = clamp(v / 26, -1, 1);
-    });
-  }
   update(dt) {
     const k = this.keys, t = this.touch;
     let thr = (k.has('KeyW') || k.has('ArrowUp') || t.gas) ? 1 : 0;
@@ -71,7 +60,8 @@ export class Input {
     this.steerSmooth += clamp(steerRaw - this.steerSmooth, -rate * dt, rate * dt);
     let steer = this.steerSmooth * Math.min(1, this.opts.sens);
     if (this.opts.sens > 1 && steerRaw !== 0) steer = clamp(this.steerSmooth * this.opts.sens, -1, 1);
-    if (this.opts.tilt && !steerRaw) { const ts = this.tiltSteer * this.opts.sens; steer = Math.abs(ts) < 0.06 ? 0 : clamp(ts, -1, 1); }
+    // Eğerek sürüş: tuşa basılıyken tuş geçerli, değilse telefonun eğimi
+    if (this.tilt.on && this.tilt.active) { const ts = this.tilt.steer(dt); if (!steerRaw) steer = ts; }
     // Otomatik gaz: fren basılı değilken gaz açık
     if (this.opts.autoGas && !brk) thr = 1;
     // Kumanda

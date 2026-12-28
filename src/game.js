@@ -95,7 +95,7 @@ export async function startGame() {
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
-  settings.ctl = Object.assign({ autoGas: false, tilt: false, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
+  settings.ctl = Object.assign({ autoGas: false, tilt: false, tiltSens: 1, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
@@ -450,7 +450,8 @@ export async function startGame() {
   $('resCareerBtn').onclick = () => { $('results').classList.add('hidden'); toGarage(); openCareer(); };
   $('resGarageBtn').onclick = () => { $('results').classList.add('hidden'); toGarage(); };
   $('muteBtn').onclick = () => { audio.setMuted(!audio.muted); $('muteBtn').textContent = 'Ses: ' + (audio.muted ? 'Kapalı' : 'Açık'); };
-  $('rotateOk').onclick = () => { document.body.classList.remove('playing'); };
+  $('rotateOk').onclick = () => { settings.portraitOk = true; save(); document.body.classList.add('portraitOk'); };
+  document.body.classList.toggle('portraitOk', !!settings.portraitOk);
   $('pauseKeys').innerHTML = touch ? 'Dokunmatik: ◀ ▶ direksiyon · GAZ · FREN · EL FRENİ · NİTRO' : 'W/S gaz-fren · A/D direksiyon · Boşluk el freni · Shift nitro · C kamera · R yola dön';
   input.on('camera', () => cycleCam());
   input.on('pause', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') togglePause(); });
@@ -499,6 +500,8 @@ export async function startGame() {
     if (settings.mode === 'career') { openCareer(); return; }
     const def = CAR_DEFS[settings.car];
     if (!carUnlocked(records, def)) { UI.toast(unlockText(def), 2600); return; }
+    // telefonda eğerek sürüş varsayılan: ilk SÜR dokunuşunda bir kez dene, sensör yoksa sessizce tuşlarla devam et
+    if (touch && !settings.tiltTried) { settings.tiltTried = true; setTilt(true, true); }
     startRun();
   }
   function openCareer() {
@@ -712,11 +715,37 @@ export async function startGame() {
     el.addEventListener('touchend', () => { pinch = 0; });
   }
 
+  // ---------- EĞEREK SÜRÜŞ ----------
+  // Sensör gerçekten veri veriyorsa yön tuşlarının yerine eğim göstergesi gelir; vermiyorsa tuşlar kalır
+  function syncTilt() {
+    const live = touch && settings.ctl.tilt && input.tilt.active;
+    document.body.classList.toggle('tilting', live);
+    $('tiltBtn').classList.toggle('on', live);
+  }
+  input.tilt.onActive = syncTilt;
+  let tiltBusy = false;
+  async function setTilt(on, quiet) {
+    if (tiltBusy) return;
+    if (!on) { settings.ctl.tilt = input.tilt.on = false; syncTilt(); save(); if (!quiet) UI.toast('Yön tuşlarıyla sürüyorsun', 1600); return; }
+    tiltBusy = true;
+    settings.ctl.tilt = true; save(); // Claude görüntüleyicisi izin verince sayfayı yeniler: seçim kaybolmasın
+    const r = await input.tilt.start();
+    tiltBusy = false;
+    if (r !== 'ok') { settings.ctl.tilt = input.tilt.on = false; save(); }
+    syncTilt();
+    if (!quiet || r === 'ok') UI.toast(r === 'ok' ? 'Eğerek sürüş açık: telefonu sağa ya da sola eğ' : r === 'denied' ? 'Hareket izni verilmedi, tuşlarla sürebilirsin' : 'Burada hareket sensörü kapalı. Telefonun tarayıcısında açınca çalışır', 3000);
+  }
+  $('tiltBtn').classList.toggle('hidden', !touch);
+  $('tiltBtn').onclick = () => setTilt(!(settings.ctl.tilt && input.tilt.active));
+  $('tiltMid').onclick = () => { input.tilt.recenter(); UI.toast('Düz konum ayarlandı', 1200); };
+
   // ---------- AYARLAR ----------
   function applyControls() {
     const c = settings.ctl;
-    input.opts.autoGas = c.autoGas; input.opts.tilt = c.tilt; input.opts.sens = c.sens;
-    if (c.tilt) input.enableTilt();
+    input.opts.autoGas = c.autoGas; input.opts.sens = c.sens;
+    input.tilt.sens = c.tiltSens; input.tilt.on = c.tilt;
+    if (c.tilt) input.tilt.listen();
+    syncTilt();
     const t = $('touch'); t.style.setProperty('--tbs', c.tbSize); t.style.setProperty('--tbo', c.tbOp);
     audio.setVolume(c.vol);
     if (player) player.veh.assist = { abs: c.abs, esc: c.esc, drift: c.driftAssist };
@@ -729,9 +758,7 @@ export async function startGame() {
       if (el.type === 'checkbox') el.checked = !!settings.ctl[k]; else el.value = settings.ctl[k];
       el.oninput = el.onchange = async () => {
         if (el.type === 'checkbox') {
-          if (k === 'tilt' && el.checked && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-            try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { el.checked = false; UI.toast('Eğerek sürüş için hareket izni gerekli', 2400); } } catch (e) { el.checked = false; }
-          }
+          if (k === 'tilt') { await setTilt(el.checked); el.checked = settings.ctl.tilt; return; }
           settings.ctl[k] = el.checked;
         } else settings.ctl[k] = +el.value;
         applyControls(); save();
@@ -748,7 +775,7 @@ export async function startGame() {
   const touchUI = isTouchDevice();
   const TUT = [
     { t: 'Gaz ver', s: touchUI ? 'Sağdaki yeşil GAZ tuşuna bas' : 'W ya da ↑ tuşuna bas', ok: (v) => v.speed > 8 },
-    { t: 'Direksiyon', s: touchUI ? 'Soldaki ◀ ▶ tuşlarıyla dön (Ayarlar: eğerek sür)' : 'A / D ya da ← → ile dön', ok: (v, i, T) => (T.hold = Math.abs(i.steer) > 0.6 ? (T.hold || 0) + T.dt : 0) > 0.5 },
+    { t: 'Direksiyon', s: touchUI ? '◀ ▶ tuşlarına bas ya da 📱 açıkken telefonu eğ' : 'A / D ya da ← → ile dön', ok: (v, i, T) => (T.hold = Math.abs(i.steer) > 0.6 ? (T.hold || 0) + T.dt : 0) > 0.5 },
     { t: 'Fren ve geri', s: touchUI ? 'FREN tuşu: durur, basılı tutarsan geri gider' : 'S ya da ↓: fren, basılı tut: geri', ok: (v, i) => i.brake > 0.5 && v.speed > 3 },
     { t: 'El freni ile drift', s: touchUI ? 'Hızlıyken EL tuşu + direksiyon' : 'Hızlıyken Boşluk + direksiyon', ok: (v, i) => i.handbrake && v.speed > 9, max: 12 },
     { t: 'Nitro', s: touchUI ? 'N₂O tuşu: kısa süreli büyük hız' : 'Shift: nitro', ok: (v) => v.nitroOn, max: 10 },
@@ -1152,7 +1179,9 @@ export async function startGame() {
       cam.shake = Math.max(0, cam.shake - dt * 2.2);
     }
     camera.lookAt(cam.look);
-    camera.fov = damp(camera.fov, fov, 4, dt);
+    // dik ekranda yatay görüş çok daralıyor: dikey görüş açısını en-boy oranına göre aç
+    const asp = camera.aspect;
+    camera.fov = damp(camera.fov, asp < 1 ? Math.min(98, fov * (1 + (1 - asp) * 0.6)) : fov, 4, dt);
     camera.updateProjectionMatrix();
   }
 
@@ -1345,16 +1374,30 @@ export async function startGame() {
       const asp = innerWidth / innerHeight;
       gCam.aspect = asp;
       const gd = CAR_DEFS[settings.car], big = Math.max(1, gd.L / 4.75, gd.cabin.roof / 1.6);
-      const r = (asp < 1 ? 11 : 9.2) * big;
-      gCam.fov = asp < 1 ? 50 : 32;
-      gCam.position.set(Math.sin(0.55) * r, (asp < 1 ? 2.4 : 1.6) * (0.6 + 0.4 * big) + (big - 1) * 0.8, Math.cos(0.55) * r);
-      gCam.lookAt(asp < 1 ? 0 : -0.9 * big, (asp < 1 ? -0.5 : 0.05) + (big - 1) * 0.9, 0); gCam.updateProjectionMatrix();
+      if (asp < 1) {
+        // dik ekran: araç dar yatay açıya sığsın diye geri çekil; görüntüyü kaydırıp aracı
+        // başlık ile alttaki kart arasındaki boşluğa (ekranın ~üçte birine) yerleştir
+        const r = 9.4 * big * clamp(0.8 / asp, 1, 2);
+        gCam.fov = 40;
+        gCam.position.set(Math.sin(0.55) * r, 2.0 + (big - 1) * 0.8, Math.cos(0.55) * r);
+        gCam.lookAt(0, 0.55 + (big - 1) * 0.6, 0);
+        const H = innerHeight, Wd = innerWidth;
+        gCam.setViewOffset(Wd, H, 0, H * 0.15, Wd, H);
+      } else {
+        const r = 9.2 * big;
+        gCam.fov = 32;
+        gCam.position.set(Math.sin(0.55) * r, 1.6 * (0.6 + 0.4 * big) + (big - 1) * 0.8, Math.cos(0.55) * r);
+        gCam.lookAt(-0.9 * big, 0.05 + (big - 1) * 0.9, 0);
+        if (gCam.view && gCam.view.enabled) gCam.clearViewOffset();
+      }
+      gCam.updateProjectionMatrix();
       render(garage, gCam);
       return;
     }
     if (!player) return;
     if (state === 'play') {
       const inp = input.update(dt);
+      if (input.tilt.on && input.tilt.active) $('tiltDot').style.left = `${50 + inp.steer * 46}%`;
       if (G.countdown > 0) {
         const before = Math.ceil(G.countdown);
         G.countdown -= dt;

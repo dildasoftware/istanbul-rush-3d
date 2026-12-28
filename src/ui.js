@@ -25,6 +25,25 @@ export function fmtTime(t) {
 }
 
 export function buildMenu(defs, settings, cb) {
+  // dik ekrandaki mod düğmesi: seçili mod, pist, zaman ve hava özetini gösterir
+  const lab = (list, id) => (list.find((x) => x[0] === id) || [0, ''])[1];
+  const updToggle = () => {
+    const m = MODES.find((x) => x.id === settings.mode);
+    if ($('mtMode')) $('mtMode').textContent = m ? m.name : '';
+    const parts = [];
+    if (settings.mode === 'race' || settings.mode === 'time') parts.push(lab(TRACKS, settings.track || 'bogaz'));
+    parts.push(lab(TIMES, settings.time), lab(WEATHERS, settings.weather));
+    if ($('mtSub')) $('mtSub').textContent = parts.join(' · ');
+  };
+  const origChange = cb.change;
+  cb = { ...cb, change: () => { updToggle(); origChange && origChange(); } };
+  if ($('modeToggle')) {
+    $('modeToggle').onclick = () => document.body.classList.add('showModes');
+    $('modesDone').onclick = () => document.body.classList.remove('showModes');
+    $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) document.body.classList.remove('showModes'); });
+    $('setBtn2').onclick = () => $('setBtn').click();
+    $('recBtn2').onclick = () => $('recBtn').click();
+  }
   const modes = $('modes');
   modes.innerHTML = '';
   for (const m of MODES) {
@@ -69,9 +88,10 @@ export function buildMenu(defs, settings, cb) {
   seg($('segTime'), TIMES, 'time', cb.time);
   seg($('segWeather'), WEATHERS, 'weather', cb.weather);
   seg($('segQuality'), QUALITIES, 'quality', cb.quality);
+  updToggle();
   $('prevCar').onclick = () => cb.car(-1);
   $('nextCar').onclick = () => cb.car(1);
-  $('goBtn').onclick = () => cb.go();
+  $('goBtn').onclick = () => { document.body.classList.remove('showModes'); cb.go(); };
 }
 
 export function showCar(def, paintIdx, onPaint, tune) {
