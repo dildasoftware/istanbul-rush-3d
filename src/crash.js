@@ -31,6 +31,7 @@ export function createCrash(scene, parts) {
         spray(14, pos.x, 0.8, pos.z, pre.x, pre.z, [0.75, 0.85, 0.9], 6);
       } else { for (const w of car.wheels) car.visual.add(w.pivot); // tekerlekler gövdeyle birlikte döner
         c.hop = 0; c.vy = 3.4 + Math.min(2.2, impact * 0.08); c.turns = dead ? 1.5 : 1; c.dur = 2 * c.vy / 9.81 + 0.35; spray(34, v.x, 0.9, v.z, pre.x, pre.z, [0.75, 0.85, 0.9], 8); }
+      look.set(v.x, 0.9, v.z);
       camP.set(v.x - Math.sin(c.h0) * 6 + Math.cos(c.h0) * 3.4 * c.side, 1.7, v.z - Math.cos(c.h0) * 6 - Math.sin(c.h0) * 3.4 * c.side);
       return c;
     },
@@ -73,9 +74,12 @@ export function createCrash(scene, parts) {
     thud() { const t = c && c.thud; if (c) c.thud = 0; return t || 0; },
     camera(cam, dt) {
       if (!c) return false;
-      const d = c.bike ? 4.6 : 7.4, a = Math.atan2(camP.x - look.x, camP.z - look.z) + dt * 0.35 * c.side, L = Math.hypot(camP.x - look.x, camP.z - look.z), r = lerp(L, d, 1 - Math.exp(-2.6 * dt));
-      let x = look.x + Math.sin(a) * r, z = look.z + Math.cos(a) * r;
-      for (let i = 0; i < 6 && M.sdfAt(x, z) < 0.5; i++) { x = lerp(x, look.x, 0.16); z = lerp(z, look.z, 0.16); }
+      // açık tarafı seç: kameradan araca kadar engelsiz ve karada olan, şimdiki açıya en yakın yön
+      const d = c.bike ? 4.6 : 7.4, a0 = Math.atan2(camP.x - look.x, camP.z - look.z), free = (a) => { let ok = 0; for (const f of [0.35, 0.6, 0.8, 1]) if (M.sdfAt(look.x + Math.sin(a) * d * f, look.z + Math.cos(a) * d * f) > 0.6) ok++; return ok; };
+      if (c.camA == null) { let bs = -1e9; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.2832, df = Math.abs(Math.atan2(Math.sin(a - a0), Math.cos(a - a0))), sc = free(a) * 1.5 - df; if (sc > bs) { bs = sc; c.camA = a; } } c.camS = free(c.camA + 0.6) >= free(c.camA - 0.6) ? 1 : -1; }
+      if (free(c.camA + 0.12 * c.camS) >= 3) c.camA += dt * 0.3 * c.camS;
+      const a = a0 + Math.atan2(Math.sin(c.camA - a0), Math.cos(c.camA - a0)) * (1 - Math.exp(-5 * dt)), L = Math.hypot(camP.x - look.x, camP.z - look.z), r = Math.max(d * 0.62, lerp(L, d, 1 - Math.exp(-2.6 * dt)));
+      const x = look.x + Math.sin(a) * r, z = look.z + Math.cos(a) * r;
       camP.set(x, damp(camP.y, c.bike ? 1.75 : 2.5, 3, dt), z); cam.position.copy(camP); cam.up.set(0, 1, 0); c.low = damp(c.low || 0, c.dead && c.real > 3 ? (c.bike ? 0.95 : 1.3) : 0, 3, dt); cam.lookAt(look.x, look.y - c.low, look.z); cam.near = 0.3; cam.fov = damp(cam.fov, cam.aspect < 1 ? 62 : 46, 4, dt); cam.updateProjectionMatrix(); return true;
     },
     end() {

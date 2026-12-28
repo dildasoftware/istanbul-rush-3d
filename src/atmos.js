@@ -7,10 +7,11 @@ import { clamp, valueNoise } from './util.js';
 const WW = (M.W * 2).toFixed(1), W1 = M.W.toFixed(1);
 const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
 export const lampU = {
+  headP: { value: new THREE.Vector4(0, 0, 0, 1) }, headI: { value: 0 }, headW: { value: 0.6 },
   lampMap: { value: black }, lampI: { value: 0 }, lampCol: { value: new THREE.Color(1.0, 0.6, 0.3) },
 };
 export const wetU = {
-  reflMap: { value: black }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, wetAmt: { value: 0 }, snowRd: { value: 0 }, puddleMap: { value: black },
+  reflMap: { value: black }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, wetAmt: { value: 0 }, snowRd: { value: 0 }, puddleMap: { value: black }, roadDet: { value: black },
 };
 
 function chain(m, key, fn) {
@@ -32,13 +33,16 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
     Object.assign(sh.uniforms, lampU);
     if (wet) Object.assign(sh.uniforms, wetU);
     sh.vertexShader = 'varying vec3 vLW;\n' + (wet ? 'uniform mat4 reflMat; varying vec4 vRP;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', VERT + (wet ? '\n vRP = reflMat * vec4(vLW, 1.0);' : ''));
-    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0;\n' : '') + sh.fragmentShader;
+    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol; uniform vec4 headP; uniform float headI, headW;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform sampler2D roadDet; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0; vec3 gDet = vec3(0.0);\n' : '') + sh.fragmentShader;
     if (wet) {
       // yolda büyük ölçekli doğal farklılık: yama, lastik izi, eski asfalt (tekrar eden doku hissini kırar)
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
         { float a = texture2D(puddleMap, vLW.xz / 61.0).r, b = texture2D(puddleMap, vLW.zx / 17.0 + 0.37).r;
           gPud = smoothstep(0.50, 0.66, a * 0.65 + b * 0.35);
           diffuseColor.rgb *= 0.80 + a * 0.32 + (b - 0.5) * 0.22;
+          ${wet === 1 ? `gDet = texture2D(roadDet, vLW.xz / 14.0).rgb; vec3 dt2 = texture2D(roadDet, vLW.zx / 37.0 + 0.21).rgb;
+          gDet = vec3(max(gDet.r, dt2.r * 0.55) * (0.35 + 0.65 * smoothstep(0.42, 0.6, a)), gDet.g * smoothstep(0.5, 0.62, b + a * 0.3), max(gDet.b, dt2.b));
+          diffuseColor.rgb *= (1.0 - gDet.r * 0.62) * (1.0 - gDet.g * 0.30) * (1.0 - gDet.b * 0.26);` : ''}
           diffuseColor.rgb *= mix(1.0, 0.62 - gPud * 0.2, wetAmt);
           // kar: yolda yer yer örtü, birikintilerde kalın
           if (snowRd > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.95), snowRd * smoothstep(0.34, 0.62, a * 0.6 + b * 0.4));
@@ -48,6 +52,7 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
         #include <normal_fragment_maps>
         normal = normalize(mix(normal, nFlat, wetAmt * (0.45 + gPud * 0.5)));`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor - gDet.g * 0.14 - gDet.b * 0.22 + gDet.r * 0.1, 0.2, 1.0);
         roughnessFactor = mix(roughnessFactor, 0.34 - gPud * 0.24, wetAmt);`)
         .replace('#include <opaque_fragment>', `
         if (wetAmt > 0.01 && reflOn > 0.5) {
@@ -69,6 +74,19 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
         float ll = texture2D(lampMap, (vLW.xz + lwn.xz * 1.6 + ${W1}) / ${WW}).r;
         ll *= exp(-max(vLW.y - 4.5, 0.0) * 0.17) * (0.62 + 0.38 * clamp(lwn.y, -0.4, 1.0));
         totalEmissiveRadiance += diffuseColor.rgb * lampCol * ll * lampI * ${k.toFixed(2)};
+      }`);
+    f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      // oyuncunun kısa farı: iki lob, yakında geniş, bel hizasında kesilir
+      if (headI > 0.001) {
+        vec2 hr = vLW.xz - headP.xy; float hf = dot(hr, headP.zw), hs = dot(hr, vec2(-headP.w, headP.z));
+        if (hf > 0.2 && hf < 78.0) {
+          float w = hf * 0.30 + 0.55, a1 = (hs - headW) / w, a2 = (hs + headW) / w;
+          float lobe = exp(-a1 * a1 * 1.9) + exp(-a2 * a2 * 1.9) + 0.9 * exp(-hs * hs / (hf * hf * 0.018 + 1.2));
+          float hd = lobe * smoothstep(0.2, 10.0, hf) * smoothstep(78.0, 26.0, hf) / (1.0 + hf * hf / 420.0);
+          hd *= mix(0.10, 1.0, smoothstep(1.25, 0.55, vLW.y - hf * 0.004));
+          vec3 hn = inverseTransformDirection(normal, viewMatrix); float inc = vLW.y > 0.35 ? clamp(-dot(hn.xz, normalize(hr)), 0.0, 1.0) : 1.0;
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.93, 0.80) * hd * headI * inc;
+        }
       }`);
     sh.fragmentShader = f;
   });

@@ -1,6 +1,7 @@
 // Prosedürel 3D araç modelleri.
 // Gövde: kesitlerden "loft" (süper-elips kesitler), çamurluklarda gerçek kemer boşlukları.
 // Farlar, stoplar, plakalar, şeritler: gövde yüzeyine ışın atılarak (raycast) yapıştırılır.
+import { liveReflect } from './gfx.js';
 import * as THREE from 'three';
 import { GB, Batch, mtx } from './geom.js';
 import { curve, lerp, clamp } from './util.js';
@@ -224,6 +225,7 @@ function sharedMats() {
   shared.dolmusSign = new THREE.MeshStandardMaterial({ map: dsign, emissive: 0xffffff, emissiveMap: dsign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
+  liveReflect(shared.glass, { base: 0.5, coat: 1.1 });
   for (const k of ['tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
   return shared;
 }
@@ -249,7 +251,8 @@ function addFlake(m) {
   return m;
 }
 export function paintMaterial(hex) {
-  return lampLit(addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 })), { k: 0.9 });
+  const m = lampLit(addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.55, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.0 })), { k: 0.9 });
+  return liveReflect(m);
 }
 export function carMaterials() { return sharedMats(); }
 

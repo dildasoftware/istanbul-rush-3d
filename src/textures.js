@@ -57,29 +57,28 @@ function tileNoise(x, y, period, oct = 4) {
 }
 
 // ---------------- ASFALT ----------------
+// Taş agregası tek tek yerleştirilir: her taşın kendi rengi, yüksekliği ve pürüzlülüğü var; aradaki bitüm koyu ve çukurda kalır.
 export function makeAsphalt() {
-  const S = 256;
-  const rnd = mulberry32(11);
-  const [c, g] = makeCanvas(S, S);
-  const img = g.createImageData(S, S);
-  const height = new Float32Array(S * S);
-  const [rc, rg] = makeCanvas(S, S);
-  const rimg = rg.createImageData(S, S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const n = tileNoise(x / 32, y / 32, S / 32, 4);
-    const big = tileNoise(x / 128, y / 128, S / 128, 2);
-    const speck = rnd();
-    let v = 100 + n * 22 + (speck > 0.94 ? 26 : speck < 0.05 ? -18 : 0) - big * 12;
-    const i = (y * S + x) * 4;
-    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v - 3; img.data[i + 3] = 255;
-    height[y * S + x] = n * 0.6 + speck * 0.4;
-    // Pürüzlülük: büyük lekeler daha parlak (eskimiş/ıslak asfalt)
-    const r = 200 + n * 40 - (big > 0.62 ? 70 : 0);
-    rimg.data[i] = r; rimg.data[i + 1] = r; rimg.data[i + 2] = r; rimg.data[i + 3] = 255;
+  const S = 512, N = S * S, rnd = mulberry32(11);
+  const height = new Float32Array(N), alb = new Float32Array(N).fill(80), rough = new Float32Array(N).fill(232), tint = new Float32Array(N);
+  const stones = 15000;
+  for (let k = 0; k < stones; k++) {
+    const x0 = rnd() * S, y0 = rnd() * S, big = rnd(), r = 1.0 + big * big * 2.6, e = 0.7 + rnd() * 0.6, an = rnd() * 3.14, ca = Math.cos(an), sa = Math.sin(an);
+    const lum = 88 + rnd() * 26 + (rnd() > 0.975 ? 26 : 0) - (rnd() > 0.93 ? 14 : 0), h = 0.45 + rnd() * 0.55, rg = 176 + rnd() * 50, wm = (rnd() - 0.4) * 9, R = Math.ceil(r * 1.4);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const u = (dx * ca + dy * sa) / (r * e), v = (-dx * sa + dy * ca) / r, d = u * u + v * v; if (d > 1) continue;
+      const i = (((y0 + dy) | 0) + S) % S * S + (((x0 + dx) | 0) + S) % S, hh = h * Math.sqrt(1 - d * 0.85);
+      if (hh > height[i]) { height[i] = hh; alb[i] = lum * (0.78 + 0.22 * (1 - d)); rough[i] = rg; tint[i] = wm; }
+    }
   }
-  g.putImageData(img, 0, 0);
-  rg.putImageData(rimg, 0, 0);
-  return { map: tex(c), normalMap: heightToNormal(height, S, S, 1.2), roughnessMap: tex(rc, { srgb: false }) };
+  const [c, g] = makeCanvas(S, S), img = g.createImageData(S, S), [rc, rg2] = makeCanvas(S, S), rimg = rg2.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const q = y * S + x, i = q * 4, n = tileNoise(x / 64, y / 64, S / 64, 2), v = alb[q] * (0.86 + n * 0.28) + (rnd() - 0.5) * 7;
+    img.data[i] = v + tint[q]; img.data[i + 1] = v + tint[q] * 0.5; img.data[i + 2] = v - tint[q] * 0.4; img.data[i + 3] = 255;
+    const r = rough[q] - (n > 0.6 ? 22 : 0); rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = r; rimg.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); rg2.putImageData(rimg, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(height, S, S, 0.95), roughnessMap: tex(rc, { srgb: false }) };
 }
 
 // ---------------- PARKE TAŞI (kaldırım / meydan) ----------------

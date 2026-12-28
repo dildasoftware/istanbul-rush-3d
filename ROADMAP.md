@@ -139,3 +139,14 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Elle vites (ayarlardan): ▲ ▼, E/Q, kumandada RB/LB; devir kesici, motor freni, mükemmel vites, yüksek devirde vites düşürme koruması. Elektrikli ve skuterde yok
 - [x] tools/geartest.mjs
 - [ ] Sıradaki: lastik aşınması ve pit stop, podyum
+
+### 28.12.2026 20:06 · Grafik ve hız hissi
+- [x] Kaportada canlı çevre yansıması (src/gfx.js): küçük küp doku, karede en çok bir yüz; vernik ve metalik katman; ortam haritasına zemin ve bina ufku
+- [x] Asfalt: 512 px taş agregası, normal ve pürüzlülük haritası, çatlak, katran yaması, yağ lekesi
+- [x] Gölgeler: araç ve ağaç gölgesi belirgin, gölge alanı kameranın önüne kayar ve titremez
+- [x] Hızla açılan görüş açısı, hareket bulanıklığı (araç net), hız titreşimi; ikisi de ayarlardan kapanır
+- [x] Yaylı süspansiyon. Hata düzeltildi: araba virajda içe yatıyordu, artık dışa yatıyor
+- [x] Yoğun lastik dumanı, dişli lastik izi, yola vuran kısa far, yumuşak huzme
+- [x] Kaza kamerası duvara ve denize girmiyor
+- Ölçüm (yazılımsal çizici, 755x340 dokunmatik, orta): çizim 555 → 561, kare 307 → 318 ms. Bilgisayar düzeninde orta ayar yaklaşık %25 daha ağır
+- [ ] Araç gövde modellerinin ayrıntısı, gerçek telefonda FPS ölçümü

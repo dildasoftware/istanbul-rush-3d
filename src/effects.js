@@ -2,6 +2,16 @@
 import * as THREE from 'three';
 import * as T from './textures.js';
 
+// Lastik izi dokusu: kenarı yumuşak, uzunlamasına diş kanalları ve taşa sürtünme beneği
+function treadTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), im = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const u = x / 63, e = Math.min(1, Math.min(u, 1 - u) * 9), rib = 0.62 + 0.38 * Math.min(1, Math.abs(Math.sin(u * Math.PI * 4)) * 2.2), n = Math.random();
+    const i = (y * 64 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = 255 * e * rib * (n > 0.86 ? 0.45 : 0.8 + n * 0.2);
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+
 export class Skidmarks {
   constructor(scene, max = 3000) {
     this.max = max; this.n = 0; this.head = 0;
@@ -12,9 +22,10 @@ export class Skidmarks {
     for (let i = 0; i < max; i++) { const v = i * 4; idx.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6); }
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
+    this.uv = new Float32Array(max * 4 * 2); g.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: treadTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 1;
     scene.add(this.mesh);
     this.last = new Map();
@@ -23,19 +34,20 @@ export class Skidmarks {
   add(id, x, z, dx, dz, a, w = 0.26) {
     const prev = this.last.get(id);
     if (a < 0.08) { this.last.delete(id); return; }
-    if (!prev) { this.last.set(id, { x, z, a }); return; }
+    if (!prev) { this.last.set(id, { x, z, a, v: 0 }); return; }
     const L = Math.hypot(x - prev.x, z - prev.z);
     if (L < 0.35) return;
-    if (L > 3) { this.last.set(id, { x, z, a }); return; }
+    if (L > 9) { this.last.set(id, { x, z, a, v: 0 }); return; }
     const nx = -(z - prev.z) / L * w / 2, nz = (x - prev.x) / L * w / 2;
     const i = this.head; this.head = (this.head + 1) % this.max; this.n = Math.min(this.n + 1, this.max);
     const y = 0.06;
     this.pos.set([prev.x - nx, y, prev.z - nz, prev.x + nx, y, prev.z + nz, x + nx, y, z + nz, x - nx, y, z - nz], i * 12);
-    const c = 0.03;
-    this.col.set([c, c, c, prev.a * 0.55, c, c, c, prev.a * 0.55, c, c, c, a * 0.55, c, c, c, a * 0.55], i * 16);
+    const c = 0.022, v1 = prev.v + L * 1.6, fade = prev.v === 0 ? 0 : prev.a; // iz yumuşak başlar
+    this.uv.set([0, prev.v, 1, prev.v, 1, v1, 0, v1], i * 8); this.mesh.geometry.attributes.uv.needsUpdate = true;
+    this.col.set([c, c, c, fade * 0.72, c, c, c, fade * 0.72, c, c, c, a * 0.72, c, c, c, a * 0.72], i * 16);
     this.mesh.geometry.attributes.position.needsUpdate = true;
     this.mesh.geometry.attributes.color.needsUpdate = true;
-    this.last.set(id, { x, z, a });
+    this.last.set(id, { x, z, a, v: v1 });
   }
   clear() { this.pos.fill(0); this.col.fill(0); this.mesh.geometry.attributes.position.needsUpdate = true; this.last.clear(); }
 }
@@ -58,7 +70,7 @@ export class Particles {
       uniforms: { map: { value: tex }, scale: { value: 600 } },
       vertexShader: `attribute float size; attribute vec4 pcolor; varying vec4 vC;
         uniform float scale;
-        void main(){ vC = pcolor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+        void main(){ vC = pcolor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(size * scale / -mv.z, scale * 0.9); vC.a *= smoothstep(0.8, 3.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D map; varying vec4 vC;
         void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC.rgb, vC.a * t.a * 3.0); if(gl_FragColor.a < 0.01) discard; }`,
       transparent: true, depthWrite: false,

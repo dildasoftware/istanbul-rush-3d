@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createLodos } from './lodos.js';
 import { createWater } from './water.js';
+import { makeRoadDetail } from './gfx.js';
 import { lampU, wetU, lampLit, windowDepth, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -73,8 +74,9 @@ export function createWorld(renderer, scene, quality) {
         diffuseColor.rgb = mix(diffuseColor.rgb, gc, smoothstep(0.3, 0.7, park));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.95,1.0), snowAmt);`);
   };
-  asphalt.map.repeat.set(1 / 4, 1 / 4); asphalt.normalMap.repeat.set(1 / 4, 1 / 4); asphalt.roughnessMap.repeat.set(1 / 9, 1 / 9);
-  mats.road = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, normalScale: new THREE.Vector2(0.38, 0.38), roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  for (const k of ['map', 'normalMap', 'roughnessMap']) asphalt[k].repeat.set(1 / 3, 1 / 3);
+  wetU.roadDet.value = makeRoadDetail(low ? 256 : 512);
+  mats.road = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   mats.mark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   mats.curb = new THREE.MeshStandardMaterial({ color: 0xb8b3a8, roughness: 0.85 });
   const sea = world.sea = createWater(quality); mats.water = sea.mat;
@@ -140,11 +142,11 @@ export function createWorld(renderer, scene, quality) {
   const skyU = sky.material.uniforms;
   const sun = new THREE.DirectionalLight(0xffd2a8, 2.6);
   sun.castShadow = !low;
-  const sm = hi ? 2048 : 1024;
+  const phone = matchMedia('(pointer: coarse)').matches, sm = hi || !phone ? 2048 : 1024;
   sun.shadow.mapSize.set(sm, sm);
-  const SC = hi ? 115 : 85;
+  const SC = hi ? 72 : phone ? 50 : 62;
   Object.assign(sun.shadow.camera, { left: -SC, right: SC, top: SC, bottom: -SC, near: 1, far: 600 });
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07;
   scene.add(sun); scene.add(sun.target);
   const hemi = new THREE.HemisphereLight(0xffc8d8, 0x2a2730, 0.35);
   scene.add(hemi);
@@ -176,8 +178,8 @@ export function createWorld(renderer, scene, quality) {
 
   world.reflect = createReflection(renderer, scene, quality);
   const PRESETS = {
-    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc08e, sunI: 3.0, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 1.15, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.74, env: 1.05 },
-    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffeed6, sunI: 3.0, hemiSky: 0xd9e4f2, hemiG: 0x5c5444, hemiI: 1.05, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
+    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffb67e, sunI: 4.2, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 0.95, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.74, env: 1.05 },
+    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffeed6, sunI: 4.1, hemiSky: 0xd9e4f2, hemiG: 0x5c5444, hemiI: 0.72, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
     night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x6a6490, hemiG: 0x2a2018, hemiI: 0.62, fog: 0x2a2232, fogN: 90, fogF: 950, exposure: 0.92, env: 0.5 },
   };
   let lastEnvElev = -999, lastEnvKey = '';
@@ -222,6 +224,11 @@ export function createWorld(renderer, scene, quality) {
     }
     s2.material.uniforms.showSunDisc.value = 0;
     skyScene.add(s2);
+    { // zemin ve bina ufku: kaportada ve camda gökyüzü ile yol arasında gerçek bir ufuk çizgisi oluşur
+      const dk = (a, b, c) => new THREE.Color(...[0, 1, 2].map((i) => (mode === 'day' ? a : b)[i] * (1 - n0) + c[i] * n0)).multiplyScalar(wet || snow || over ? 0.6 : 1);
+      const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: dk([0.3, 0.29, 0.27], [0.16, 0.12, 0.11], [0.03, 0.024, 0.024]) })); gr.rotation.x = -Math.PI / 2; gr.position.y = -14; skyScene.add(gr);
+      const bd = new THREE.Mesh(new THREE.CylinderGeometry(690, 690, 130, 32, 1, true), new THREE.MeshBasicMaterial({ color: dk([0.62, 0.57, 0.5], [0.42, 0.26, 0.2], [0.03, 0.022, 0.025]), side: THREE.BackSide })); bd.position.y = 30; skyScene.add(bd);
+    }
     if (n0 > 0.3) { // gece: boya ve camlarda sokak lambası sıraları ile şehir ufku yansır
       const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.4, 2.6).multiplyScalar(n0) });
       for (let k = -6; k <= 6; k++) for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(16, 8, 6), lm); m.position.set(sx * 170, 130, k * 150); skyScene.add(m); }
@@ -722,7 +729,7 @@ export function createWorld(renderer, scene, quality) {
         if (!arr.length) continue;
         const tr = new THREE.InstancedMesh(geo, mats.trunk, arr.length);
         arr.forEach((t, i) => tr.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s, t.s)));
-        tr.castShadow = hi; root.add(tr);
+        tr.castShadow = !low; root.add(tr);
       }
       if (b.d.length) {
         const cm = new THREE.InstancedMesh(crownGeo, mats.leaf, b.d.length);
@@ -730,7 +737,7 @@ export function createWorld(renderer, scene, quality) {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (0.9 + t.tint * 0.2), t.s));
           leafCol.setHSL(0.2 + t.tint * 0.09, 0.42 + t.tint * 0.12, 0.36 + t.tint * 0.12); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = hi; cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi || (!low && !phone); cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
       }
       if (b.c.length) {
         const cm = new THREE.InstancedMesh(cypGeo, mats.cypress, b.c.length);
@@ -738,7 +745,7 @@ export function createWorld(renderer, scene, quality) {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s * 0.9, t.s, t.s * 0.9));
           leafCol.setHSL(0.3 + t.tint * 0.04, 0.42, 0.2 + t.tint * 0.06); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = hi; root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi || (!low && !phone); root.add(cm); world.treeMeshes.push(cm);
       }
     }
   }
@@ -1513,14 +1520,17 @@ export function createWorld(renderer, scene, quality) {
   }
 
   // ---------- GÜNCELLEME ----------
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   world.update = (dt, t, cam, focus) => {
     for (const u of world.updaters) u(dt, t, focus);
     skyU.time.value = t;
     // Gölge kamerası oyuncuyu takip eder (doku hücresine kilitli: titremesiz)
     const ld = world.lightDir || sunDir;
-    const snap = (SC * 2) / sm;
-    const fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
+    // gölge alanı kameranın baktığı yöne kaydırılır; ışık düzleminde doku hücresine kilitlenir (titremez)
+    const snap = (SC * 2) / sun.shadow.mapSize.x, cl = tmp2.set(0, 0, -1).applyQuaternion(cam.quaternion), cn = Math.hypot(cl.x, cl.z) || 1;
+    let fx = focus.x + cl.x / cn * SC * 0.55, fz = focus.z + cl.z / cn * SC * 0.55;
+    { const ly = Math.max(0.1, ld.y), hl = Math.hypot(ld.x, ld.z) || 1, ux = ld.x / hl, uz = ld.z / hl, sy = ly / Math.hypot(hl, ly);
+      const a = Math.round((fx * -uz + fz * ux) / snap) * snap, b = Math.round((fx * ux + fz * uz) * sy / snap) * snap / sy; fx = a * -uz + b * ux; fz = a * ux + b * uz; }
     sun.target.position.set(fx, 0, fz);
     sun.position.set(fx + ld.x * 300, Math.max(30, ld.y * 300), fz + ld.z * 300);
     sun.target.updateMatrixWorld();

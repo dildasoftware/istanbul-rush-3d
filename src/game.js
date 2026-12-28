@@ -9,17 +9,20 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 // Sinematik son işlem: hafif kontrast/doygunluk, vinyet, nitroda radyal hız bulanıklığı
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, vig: { value: 0.32 }, tint: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1.07 } },
+  uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, pan: { value: 0 }, vc: { value: new THREE.Vector2(0.5, 0.5) }, carC: { value: new THREE.Vector2(0.5, 0.4) }, carR: { value: new THREE.Vector2(0, 0) }, vig: { value: 0.32 }, tint: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1.07 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform float vig; uniform vec3 tint; uniform float sat; uniform float con; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float blur, pan; uniform vec2 vc, carC, carR; uniform float vig; uniform vec3 tint; uniform float sat; uniform float con; varying vec2 vUv;
+    float onCar(vec2 p){ if (carR.x <= 0.0) return 0.0; vec2 q = (p - carC) / carR; q *= q; return 1.0 - smoothstep(0.75, 1.25, sqrt(q.x * q.x + q.y * q.y)); }
     void main(){
       vec2 d = vUv - 0.5;
       vec4 col = texture2D(tDiffuse, vUv);
-      if (speed > 0.01) {
-        float k = speed * smoothstep(0.22, 0.72, length(d)) * 0.03;
-        vec4 acc = col;
-        for (int i = 1; i < 6; i++) acc += texture2D(tDiffuse, vUv - d * k * float(i));
-        col = acc / 6.0;
+      // hareket bulanıklığı: görüntü gidiş noktasından dışa akar (kenarda çok, ufukta az), aracın kendisi net kalır
+      if (blur > 0.004 || abs(pan) > 0.0006) {
+        vec2 dir = (vUv - vc) * blur + vec2(pan, 0.0); float me = onCar(vUv), L = length(dir); if (L > 0.07) dir *= 0.07 / L;
+        float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        vec3 acc = col.rgb; float ws = 1.0;
+        for (int i = 0; i < BLUR_N; i++) { vec2 p = vUv + dir * ((float(i) + 0.5 + j) / float(BLUR_N) - 0.5); float w = 1.0 - onCar(p); acc += texture2D(tDiffuse, p).rgb * w; ws += w; }
+        col.rgb = mix(acc / ws, col.rgb, me);
       }
       vec3 c = col.rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -52,6 +55,7 @@ import { createWalkers } from './walkers.js';
 import { createDamageFX } from './damagefx.js';
 import { createCrash, CRASH } from './crash.js';
 import { laneAssist } from './steer.js';
+import { createLiveReflection, liveU, makeBeamMaterial, Spring, speedFov } from './gfx.js';
 import { Radio } from './radio.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createWeekly } from './weekly.js';
@@ -99,7 +103,7 @@ export async function startGame() {
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
-  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, manual: false, pedals: true, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
+  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, manual: false, pedals: true, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, blur: true, fps: false }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
@@ -121,7 +125,7 @@ export async function startGame() {
 
   let composer = null, bloom = null, renderPass = null, fxaa = null, grade = null, cockpitPass = null;
   const cockpit = createCockpit();
-  const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, bloomOff: false, shadowOff: false };
+  const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, reflOff: false, bloomOff: false, shadowOff: false };
   function applyQuality() {
     const q = settings.quality;
     const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.5 : 1) * perf.scale;
@@ -129,7 +133,7 @@ export async function startGame() {
     renderer.setSize(innerWidth, innerHeight, false);
     if (world) {
       world.sun.castShadow = q !== 'low' && !perf.shadowOff;
-      const sm = q === 'high' ? 2048 : 1024;
+      const sm = q === 'high' || !touch ? 2048 : 1024;
       if (world.sun.shadow.mapSize.x !== sm) { world.sun.shadow.mapSize.set(sm, sm); if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; } }
     }
     if (q !== 'low' && !perf.bloomOff) {
@@ -141,7 +145,7 @@ export async function startGame() {
         cockpitPass = new RenderPass(cockpit.scene, cockpit.cam); cockpitPass.clear = false; cockpitPass.clearDepth = true; cockpitPass.enabled = false;
         composer.addPass(renderPass); composer.addPass(cockpitPass); composer.addPass(bloom); composer.addPass(new OutputPass());
         fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
-        grade = new ShaderPass(GradeShader); composer.addPass(grade);
+        grade = new ShaderPass(Object.assign({ defines: { BLUR_N: touch ? 6 : 10 } }, GradeShader)); grade.material.defines.BLUR_N = touch ? 6 : 10; composer.addPass(grade);
       }
       composer.setPixelRatio(dpr);
       composer.setSize(innerWidth, innerHeight);
@@ -423,7 +427,7 @@ export async function startGame() {
     car: (d) => { stepCar(d); showGarageCar(); save(); if (!$('workshop').classList.contains('hidden')) renderWorkshop(); },
     time: () => applyTimeSetting(true),
     weather: () => applyTimeSetting(true),
-    quality: () => { perf.scale = 1; perf.bloomOff = perf.shadowOff = false; applyQuality(); },
+    quality: () => { perf.scale = 1; perf.reflOff = perf.bloomOff = perf.shadowOff = false; applyQuality(); },
     go: () => goPressed(),
   });
   UI.showRecords(records, weekly.html());
@@ -600,7 +604,7 @@ export async function startGame() {
     const p = force !== undefined ? force : state === 'play';
     if (p && state === 'play') {
       state = 'paused'; $('pause').classList.remove('hidden'); audio.stopAll(); input.enabled = false;
-      $('perfInfo').textContent = `Performans: ${Math.round(perf.fps)} FPS · çözünürlük %${Math.round(perf.scale * 100)}${perf.bloomOff ? ' · parlama kapalı' : ''}${perf.shadowOff ? ' · gölge kapalı' : ''}`;
+      $('perfInfo').textContent = `Performans: ${Math.round(perf.fps)} FPS · çözünürlük %${Math.round(perf.scale * 100)}${perf.reflOff ? ' · canlı yansıma kapalı' : ''}${perf.bloomOff ? ' · parlama kapalı' : ''}${perf.shadowOff ? ' · gölge kapalı' : ''}`;
     }
     else if (!p && state === 'paused') { state = 'play'; $('pause').classList.add('hidden'); input.enabled = true; }
   }
@@ -687,8 +691,7 @@ export async function startGame() {
       const flames = car.lights.exhaust.map((p) => { const f = makeFlame(); f.position.copy(p); f.visible = false; car.visual.add(f); return f; });
       // Gece far huzmesi (hacimsel ışık hissi)
       const beamGeo = new THREE.ConeGeometry(3.0, 18, 32, 1, true); beamGeo.translate(0, -9, 0); beamGeo.rotateX(-Math.PI / 2);
-      const beamTex = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 128; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); const t = new THREE.CanvasTexture(c); return t; })();
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0d8, alphaMap: beamTex, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+      const beamMat = makeBeamMaterial();
       const beams = [-1, 1].map((sx) => { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(sx * (def.bike ? 0.06 : def.Wd * 0.32), 0.7, def.L / 2 - 0.05); b.rotation.x = 0.07; car.group.add(b); return b; });
       world.reflect.hide = world.reflect.hide.filter((o) => !o.userData.beam); for (const b of beams) { b.userData.beam = true; world.reflect.hide.push(b); }
       const spot = new THREE.SpotLight(0xfff1dc, 0, 90, 0.5, 0.45, 1.1);
@@ -1365,7 +1368,7 @@ export async function startGame() {
     const sp = v.speed;
     const velH = sp > 4 ? Math.atan2(v.vx, v.vz) : v.h;
     const back = v.vf < -2 && v.gear === -1;
-    let fov = 60 + Math.min(16, sp * 0.22) + (v.nitroOn ? 7 : 0);
+    let fov = 57 + speedFov(sp, v.nitroOn);
     if (camera.near !== 0.4) camera.near = 0.4;
     if (cam.mode === 0 || cam.mode === 1) {
       const targetH = back ? v.h : wrapAngle(v.h + wrapAngle(velH - v.h) * 0.45);
@@ -1416,6 +1419,10 @@ export async function startGame() {
       cam.look.set(v.x, 0.8, v.z);
     }
     camera.position.copy(cam.pos);
+    if (settings.ctl.shake && state === 'play' && !v.air) { // hız titreşimi: 80 km/s'den sonra hafifçe başlar
+      const q = clamp((v.kmh - 80) / 170, 0, 1), a = (q * q * 0.02 + (v.nitroOn ? 0.008 : 0)) * (cam.mode === 3 ? 0.5 : 1);
+      if (a > 0) { camera.position.y += (Math.sin(G.t * 47) * 0.6 + Math.sin(G.t * 71 + 1) * 0.4) * a; camera.position.x += Math.sin(G.t * 39 + 2) * a * 0.6; camera.position.z += Math.sin(G.t * 43 + 4) * a * 0.6; }
+    }
     if (cam.shake > 0) {
       const s = cam.shake * cam.shake * 0.35;
       camera.position.x += (Math.sin(G.t * 61) + Math.sin(G.t * 37)) * s;
@@ -1457,11 +1464,15 @@ export async function startGame() {
         const h = car.rider.children.find((c) => c.userData.head); if (h) { h.rotation.z = -car.lean * 0.55; h.rotation.y = damp(h.rotation.y, -v.steerA * 1.1 + car.lean * -0.25, 6, dt); h.visible = !(cam.mode === 2 && state !== 'photo'); }
       }
     } else {
-    const roll = clamp(v.accLat * 0.005 * (player.def.id === 'suv' ? 1.5 : 1), -0.085, 0.085);
-    const pitch = clamp(-v.accLong * 0.0045, -0.05, 0.05);
-    car.visual.rotation.z = damp(car.visual.rotation.z, -roll, 8, dt);
-    car.visual.rotation.x = damp(car.visual.rotation.x, pitch - v.slope, v.air ? 4 : 12, dt);
-    car.visual.position.y = Math.abs(car.visual.rotation.z) * 0.3;
+    // süspansiyon: gövde virajda dışa yatar, frende öne dalar, gazda arkaya çöker, vites geçişinde kafa sallar
+    const S = car.sus || (car.sus = { r: new Spring(1.75, 0.42), p: new Spring(1.9, 0.38), y: new Spring(2.3, 0.3), gear: v.gear }), soft = v.def.id === 'suv' || v.def.id === 'dolmus' ? 1.4 : v.def.id === 'v12' || v.def.id === 'gt' ? 0.75 : 1;
+    if (v.gear !== S.gear) { if (v.gear > S.gear && S.gear > 0 && input.state.throttle > 0.4) S.p.kick(0.16 * soft); S.gear = v.gear; }
+    const rough = Math.min(1, v.speed / 45); if (!v.air && v.speed > 3 && Math.random() < dt * (3 + v.speed * 0.25)) { S.y.kick((Math.random() - 0.5) * 0.16 * rough); S.r.kick((Math.random() - 0.5) * 0.045 * rough); }
+    if (S.air && !v.air) S.y.kick(-Math.min(1.1, (v.landV || 0) * 0.16)); S.air = v.air;
+    const roll = clamp(S.r.step(clamp(v.accLat * 0.0058 * soft, -0.085, 0.085), dt), -0.12, 0.12), pitch = clamp(S.p.step(clamp(-v.accLong * 0.0056 * soft, -0.055, 0.075), dt), -0.09, 0.1);
+    car.visual.rotation.z = roll;
+    car.slopeV = damp(car.slopeV || 0, v.slope, v.air ? 4 : 12, dt); car.visual.rotation.x = pitch - car.slopeV;
+    car.visual.position.y = Math.abs(roll) * 0.3 + clamp(S.y.step(0, dt), -0.07, 0.05);
     }
     for (const w of car.wheels) {
       if (w.front) w.pivot.rotation.y = -v.steerA;
@@ -1475,7 +1486,9 @@ export async function startGame() {
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
     player.spot.intensity = tmode() === 'night' ? (player.def.bike ? 105 : 160) : tmode() !== 'day' && world.weather !== 'clear' ? 60 : 0;
-    player.beamMat.opacity = player.def.bike && cam.mode === 2 ? 0 : tmode() === 'night' ? (world.weather === 'clear' ? 0.03 : 0.045) : tmode() !== 'day' && world.weather !== 'clear' ? 0.02 : 0;
+    { const nt = tmode() === 'night', dim = world.weather !== 'clear' && tmode() !== 'day', hazy = ['fog', 'rain', 'storm', 'snow'].includes(world.weather);
+      player.beamMat.uniforms.op.value = player.def.bike && cam.mode === 2 ? 0 : nt ? (world.weather === 'fog' ? 0.3 : hazy ? 0.2 : 0.09) : dim ? 0.08 : world.weather === 'fog' ? 0.05 : 0;
+      lampU.headP.value.set(v.x + Math.sin(v.h) * player.def.L / 2, v.z + Math.cos(v.h) * player.def.L / 2, Math.sin(v.h), Math.cos(v.h)); lampU.headW.value = player.def.bike ? 0.05 : player.def.Wd * 0.34; player.headI = nt ? 2.3 : dim ? 1.1 : hazy ? 0.5 : 0; }
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
   }
@@ -1495,17 +1508,17 @@ export async function startGame() {
     const wet = world.weather === 'rain' || world.weather === 'storm', snow = world.weather === 'snow';
     for (const [lx, lz, id] of wheelsList) {
       const [x, z] = w2w(lx, lz);
-      skid.add(id, x, z, fx, fz, snow ? v.skid * 0.5 : wet ? v.skid * 0.3 : v.skid);
-      if (v.skid > 0.35 && Math.random() < dt * (wet ? 30 : 20) * v.skid) {
+      skid.add(id, x, z, fx, fz, snow ? v.skid * 0.5 : wet ? v.skid * 0.3 : v.skid, d.bike ? 0.14 : d.wheelW || 0.26);
+      if (v.skid > 0.35) for (let em = Math.min(5, dt * (wet ? 30 : settings.quality === 'low' ? 24 : 52) * v.skid + Math.random()) | 0; em > 0; em--) {
         const lum = tmode() === 'night' ? 0.32 : tmode() === 'day' ? 0.9 : 0.7;
         const col = (wet ? [0.75, 0.82, 0.9] : snow ? [0.95, 0.97, 1] : [0.85, 0.85, 0.85]).map((q) => q * lum);
-        parts.emit(x, 0.3, z, -v.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.4 + Math.random() * 0.6, -v.vz * 0.12 + (Math.random() - 0.5) * 1.5, 1.0 + Math.random() * 0.8, 0.5, 1.5, col[0], col[1], col[2], wet ? 0.22 : 0.3);
+        const bk = Math.random() * dt; parts.emit(x - v.vx * bk, 0.3, z - v.vz * bk, -v.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.4 + Math.random() * 0.6, -v.vz * 0.12 + (Math.random() - 0.5) * 1.5, wet ? 1.0 : 1.3 + Math.random() * 1.1, 0.5 + Math.random() * 0.3, wet ? 1.5 : 2.4, col[0], col[1], col[2], wet ? 0.2 : 0.12 + 0.12 * v.skid);
       }
     }
     // Yağmurda tekerlek sıçraması
     if (wet && v.speed > 12 && Math.random() < dt * 30) {
       const [x, z] = w2w((Math.random() < 0.5 ? 1 : -1) * track, zr);
-      parts.emit(x, 0.2, z, -v.vx * 0.3, 1.5, -v.vz * 0.3, 0.7, 0.8, 2.5, 0.8, 0.85, 0.9, 0.3);
+      const l = tmode() === 'day' ? 0.8 : 0.42; parts.emit(x, 0.2, z, -v.vx * 0.3, 1.5, -v.vz * 0.3, 0.6, 0.4, 2.2, l, l * 1.05, l * 1.1, 0.07);
     }
     // Çarpma
     crashCheck();
@@ -1829,7 +1842,7 @@ export async function startGame() {
       for (const r of racers) {
         const v = r.veh;
         r.car.group.position.set(v.x, 0, v.z); r.car.group.rotation.y = v.h;
-        r.car.visual.rotation.z = damp(r.car.visual.rotation.z, -clamp(v.accLat * 0.004, -0.07, 0.07), 8, dt);
+        r.car.visual.rotation.z = damp(r.car.visual.rotation.z, clamp(v.accLat * 0.0045, -0.07, 0.07), 8, dt);
         for (const w of r.car.wheels) { if (w.front) w.pivot.rotation.y = -v.steerA; w.spin.rotation.x += (v.vf / r.def.wheelR) * dt * w.side; }
       }
       updatePlayerVisual(dt);
@@ -1850,6 +1863,7 @@ export async function startGame() {
           if (settings.ctl.fps) $('fpsBox').textContent = `${Math.round(perf.fps)} FPS · %${Math.round(perf.scale * 100)} · ${renderer.info.render.calls} çağrı`;
           let changed = false;
           if (perf.fps < 40 && perf.scale > 0.6) { perf.scale = Math.max(0.6, perf.scale - (perf.fps < 20 ? 0.2 : 0.1)); changed = true; }
+          else if (perf.fps < 40 && !perf.reflOff) { perf.reflOff = true; changed = true; }
           else if (perf.fps < 30 && !perf.bloomOff) { perf.bloomOff = true; changed = true; }
           else if (perf.fps < 26 && !perf.shadowOff) { perf.shadowOff = true; changed = true; }
           else if (perf.fps > 57 && perf.scale < 1) { perf.scale = Math.min(1, perf.scale + 0.1); changed = true; }
@@ -1873,6 +1887,7 @@ export async function startGame() {
       go: () => goPressed(),
     };
   }
+  const liveRefl = createLiveReflection(renderer, scene);
   // Fırtına: şimşek ve gök gürültüsü
   const bolt = { t: 4, f: 0 };
   function stormUpdate(dt) {
@@ -1883,6 +1898,9 @@ export async function startGame() {
   function render(sc, cm) {
     // garajda sokak lambası ve ıslaklık yok
     lampU.lampI.value = sc === garage ? 0 : world.lampOn || 0;
+    const live = sc === scene && player && state !== 'menu' && state !== 'loading';
+    lampU.headI.value = live ? player.headI || 0 : 0;
+    const q = settings.quality; liveRefl.update(player ? player.veh : cm.position, !live || q === 'low' || perf.reflOff || player.def.bike && cam.mode === 2 ? 0 : touch ? (q === 'high' ? 2 : 1) : q === 'high' ? 3 : 2, player ? [player.car.group, parts.points] : [], 1 / 60);
     world.viewH = renderer.domElement.height;
     if (sc === scene && state !== 'menu') { world.reflect.allowed = settings.quality !== 'low' && !perf.bloomOff; world.reflect.quality = settings.quality; world.reflect.render(cm); }
     renderer.toneMappingExposure = sc === garage ? 0.82 : (world.exposure || 0.6) * (1 + bolt.f * bolt.f * 1.3);
@@ -1894,8 +1912,21 @@ export async function startGame() {
       bloom.threshold = sc === garage ? 1.6 : tmode() === 'night' ? 0.85 : 1.25;
       if (grade) {
         const v = player && sc !== garage ? player.veh : null;
-        const sp = v ? Math.min(1, Math.max(0, (v.kmh - 150) / 110)) * 0.55 + (v.nitroOn ? 0.55 : 0) : 0;
-        grade.uniforms.speed.value = damp(grade.uniforms.speed.value, sp, 5, 1 / 60);
+        const U = grade.uniforms, on = v && settings.ctl.blur && (state === 'play' || state === 'paused') && !useCockpit && cam.mode !== 4;
+        // bulanıklık 60 km/s'de başlar, hızla artar
+        const am = on ? (clamp((v.kmh - 60) / 190, 0, 1) * 0.075 + (v.nitroOn ? 0.03 : 0)) * (cam.mode === 2 ? 0.45 : 1) : 0;
+        U.blur.value = damp(U.blur.value, am, 5, 1 / 60);
+        if (on) cm.updateMatrixWorld();
+        const nw = performance.now(), fd = clamp((nw - (cam.lastT || nw)) / 1000, 1 / 240, 0.25); cam.lastT = nw; // kare süresinden bağımsız
+        const yw = Math.atan2(cm.matrixWorld.elements[8], cm.matrixWorld.elements[10]), dy = wrapAngle(yw - (cam.lastYaw ?? yw)); cam.lastYaw = yw;
+        U.pan.value = on ? damp(U.pan.value, clamp(dy / fd / 60 * 0.4 * clamp(v.kmh / 60, 0, 1), -0.012, 0.012), 14, 1 / 60) : 0;
+        if (on) {
+          const vh = v.speed > 3 ? Math.atan2(v.vx, v.vz) : v.h; tmpV.set(v.x + Math.sin(vh) * 120, 1.2, v.z + Math.cos(vh) * 120).project(cm);
+          if (tmpV.z < 1) U.vc.value.set(clamp(tmpV.x * 0.5 + 0.5, -0.2, 1.2), clamp(tmpV.y * 0.5 + 0.5, 0.2, 0.8));
+          const h = player.def.bike ? 0.85 : 0.62; tmpV.set(v.x, v.y + h, v.z); const ds = tmpV.distanceTo(cm.position); tmpV.project(cm);
+          U.carC.value.set(tmpV.x * 0.5 + 0.5, tmpV.y * 0.5 + 0.5);
+          const k = 0.5 / (ds * Math.tan(cm.fov * Math.PI / 360)); if (cam.mode < 2) U.carR.value.set((player.def.bike ? 0.75 : player.def.Wd * 0.78) * k / cm.aspect, (player.def.bike ? 1.15 : 1.05) * k); else U.carR.value.set(0, 0);
+        }
         grade.uniforms.vig.value = sc === garage ? 0.45 : 0.3;
         const tn = photo.on ? photo.filter.tint : tmode() === 'sunset' ? [1.03, 1.0, 0.97] : tmode() === 'night' ? [0.96, 0.99, 1.05] : [1, 1, 1];
         grade.uniforms.tint.value.set(...tn);
@@ -1930,5 +1961,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { gv, crash, RX, setCam: (m) => { cam.mode = m; }, setInspect, get garageRot() { return garageRot; }, get garageCar() { return garageCar; }, setGarage: (r) => { garageHold = r; }, showGarageCar, police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, tramway, walkers, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
+  window.__irush = { liveRefl, liveU, gv, crash, RX, setCam: (m) => { cam.mode = m; }, setInspect, get garageRot() { return garageRot; }, get garageCar() { return garageCar; }, setGarage: (r) => { garageHold = r; }, showGarageCar, police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, tramway, walkers, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }
