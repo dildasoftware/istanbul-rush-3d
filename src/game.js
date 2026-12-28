@@ -826,10 +826,13 @@ export async function startGame() {
 
   function respawn() {
     const v = player.veh;
-    const p = M.nearestRoadPoint(v.x, v.z);
+    const ok = Number.isFinite(v.x + v.z) && Math.abs(v.x) < 540 && Math.abs(v.z) < 540;
+    const lg = G.lastGood || M.spawnPoint(G.mode || 'free');
+    const p = M.nearestRoadPoint(ok ? v.x : lg.x, ok ? v.z : lg.z);
     if (!p) return;
+    const hh = Number.isFinite(v.h) ? v.h : 0;
     let dx = p.dirx, dz = p.dirz;
-    if (dx * Math.sin(v.h) + dz * Math.cos(v.h) < 0) { dx = -dx; dz = -dz; }
+    if (dx * Math.sin(hh) + dz * Math.cos(hh) < 0) { dx = -dx; dz = -dz; }
     const off = Math.min(2.5, p.road.w / 4);
     v.reset(p.x + -dz * off, p.z + dx * off, Math.atan2(dx, dz));
     v.nitro = Math.max(0.3, v.nitro);
@@ -1358,6 +1361,10 @@ export async function startGame() {
         for (const c of traffic.cars) if (Math.abs(c.x - r.veh.x) < 8 && Math.abs(c.z - r.veh.z) < 8) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
       }
       if (G.wreckT > 0) { G.wreckT -= dt; player.veh.vx *= Math.exp(-3 * dt); player.veh.vz *= Math.exp(-3 * dt); if (G.wreckT <= 0) towDone(); }
+      // sayısal güvenlik: NaN/sonsuz değer ya da harita dışı → yola geri
+      { const v = player.veh; if (!Number.isFinite(v.x + v.z + v.h + v.vx + v.vz + v.y) || Math.abs(v.x) > 560 || Math.abs(v.z) > 560 || v.y < -2) { v.vx = v.vz = v.vy = 0; v.y = 0; v.air = false; v.yaw = 0; respawn(); } }
+      for (const r of racers) { const v = r.veh; if (!Number.isFinite(v.x + v.z + v.h)) { const p = M.samplePath(M.paths.race, r.s || 0); v.reset(p.x, p.z, Math.atan2(p.dx, p.dz)); } }
+      if (M.sdfAt(player.veh.x, player.veh.z) > 1.5 && Number.isFinite(player.veh.x)) G.lastGood = { x: player.veh.x, z: player.veh.z };
       // takılma güvenliği
       if (M.sdfAt(player.veh.x, player.veh.z) < -0.3) { G.stuck += dt; if (G.stuck > 0.6) { respawn(); G.stuck = 0; } } else G.stuck = 0;
       // trafik

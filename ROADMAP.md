@@ -36,7 +36,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [x] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
 - [x] Grafik: boya pulu (prosedürel, UV'siz), ıslak yol ışık şeritleri, Boğaz sisi (LUT yerine mevcut renk derecelendirme gölgelendiricisi ve fotoğraf filtreleri kullanılıyor).
-- [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
+- [x] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü (Faz 1.5).
 - [x] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
 - [x] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
 
