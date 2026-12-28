@@ -1015,6 +1015,7 @@ export async function startGame() {
   }
   function finishRun() {
     G.finished = true;
+    if (G.track === 'yarimada') weekly.add('yarimada', 1);
     const t = G.t;
     let title, body;
     if (G.mode === 'race') {

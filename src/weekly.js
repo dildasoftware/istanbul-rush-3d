@@ -16,6 +16,8 @@ const POOL = [
   { id: 'smash', key: 'smash', text: (n) => `${n} koni ya da manav kasası devir`, targets: [20, 35, 50], reward: 180 },
   { id: 'streets', key: 'streets', text: (n) => `${n} sokak rekoru koşusu tamamla`, targets: [3, 5, 8], reward: 200 },
   { id: 'night', key: 'nightDist', text: (n) => `Gece ${n} km sür`, targets: [3, 5, 8], reward: 220 },
+  // from: havuza giriş haftası (yıl*100+hafta). Süren haftanın görev seçimini bozmamak için yeni görevler sonraki haftadan başlar.
+  { id: 'yarimada', key: 'yarimada', text: (n) => `Tarihi Yarımada pistinde ${n} yarış ya da tur bitir`, targets: [2, 3, 5], reward: 260, from: 202701 },
 ];
 export function isoWeek(d = new Date()) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -29,7 +31,7 @@ export function createWeekly(records, save, onDone) {
   const wk = isoWeek(), tag = `${wk.year}-H${wk.week}`;
   if (!records.weekly || records.weekly.tag !== tag) records.weekly = { tag, prog: {}, done: {}, chest: false };
   const rnd = mulberry32(wk.year * 100 + wk.week);
-  const pool = POOL.slice();
+  const pool = POOL.filter((m) => !m.from || wk.year * 100 + wk.week >= m.from);
   W.list = [];
   while (W.list.length < 5 && pool.length) {
     const m = pool.splice(Math.floor(rnd() * pool.length), 1)[0];

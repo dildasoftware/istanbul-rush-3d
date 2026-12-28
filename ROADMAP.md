@@ -55,7 +55,6 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Müzik ve radyo (telifsiz, prosedürel).
 
 ## Sıradaki adaylar (küçükten büyüğe)
-- Yeni haftada haftalık görev havuzuna yarımada görevi (hafta ortasında havuz değişirse ilerleme karışır).
 - Büyük işler (Faz 4): Haliç ve Galata Köprüsü, eğimli arazi.
 
 ## İlerleme günlüğü
@@ -94,3 +93,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 05:05: Galata Kulesi gece projektörle aydınlanıyor (kopya malzeme gece ışığını almıyordu, düzeltildi). Ayarlar panelinin altına künye: geliştiren Dilara Bilişik, kaynak kodu bağlantısı.
 - 2026-12-28 05:09: Telefon düzeni: üst sol satır küçüldü ve sarılıyor (yakıt/hasar ikinci satırda, orta panelle çakışmıyor); dokunmatik telefonda yarış sıra listesi gizli (hız göstergesiyle çakışıyordu, sıra üst kutuda). Yarımada zamana karşı ve yarış bitişleri denendi: sonuç ekranı, pist başına rekor ve hayalet kaydı doğru.
 - 2026-12-28 05:10: Kariyer: Fatih'in ilk etkinliği "Sultanahmet Turu" oldu (Tarihi Yarımada'da zamana karşı, hedef 46 sn, araca göre ölçeklenir). İlk sürüş rehberi geri sayım bitince açılıyor (geri sayım rakamıyla üst üste biniyordu).
+- 2026-12-28 05:15: Haftalık görev havuzuna "Tarihi Yarımada pistinde N yarış ya da tur bitir" eklendi; süren haftanın seçimini bozmamak için 2027'nin 1. haftasından itibaren çıkar (bu haftanın 5 görevi aynı kaldı, denendi).
