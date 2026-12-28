@@ -9,12 +9,7 @@ export class Input {
     this.steerSmooth = 0;
     this.opts = { autoGas: false, tilt: false, sens: 1 };
     this.tiltSteer = 0;
-    addEventListener('deviceorientation', (e) => {
-      if (!this.opts.tilt || e.beta == null) return;
-      const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-      let v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
-      this.tiltSteer = clamp(v / 26, -1, 1);
-    });
+    this.tiltOn = false;
     this.handlers = {};
     this.enabled = true;
     addEventListener('keydown', (e) => {
@@ -49,6 +44,17 @@ export class Input {
     el.addEventListener('touchend', up, { passive: false });
     el.addEventListener('touchcancel', up, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  // Eğerek sürüş: yönelim dinleyicisi yalnızca açıldığında eklenir (izin verilmeyen ortamlarda uyarı çıkmasın)
+  enableTilt() {
+    if (this.tiltOn || typeof window.DeviceOrientationEvent === 'undefined') return;
+    this.tiltOn = true;
+    addEventListener('deviceorientation', (e) => {
+      if (!this.opts.tilt || e.beta == null) return;
+      const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+      const v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
+      this.tiltSteer = clamp(v / 26, -1, 1);
+    });
   }
   update(dt) {
     const k = this.keys, t = this.touch;

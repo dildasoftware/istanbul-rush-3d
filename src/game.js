@@ -669,6 +669,7 @@ export async function startGame() {
   function applyControls() {
     const c = settings.ctl;
     input.opts.autoGas = c.autoGas; input.opts.tilt = c.tilt; input.opts.sens = c.sens;
+    if (c.tilt) input.enableTilt();
     const t = $('touch'); t.style.setProperty('--tbs', c.tbSize); t.style.setProperty('--tbo', c.tbOp);
     audio.setVolume(c.vol);
     if (player) player.veh.assist = { abs: c.abs, esc: c.esc, drift: c.driftAssist };
