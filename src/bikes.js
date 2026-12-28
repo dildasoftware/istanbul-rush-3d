@@ -43,9 +43,9 @@ function bikeMats(S) {
   if (BM) return BM;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   BM = {
-    tire: std({ color: 0x17171a, roughness: 0.82 }), rubber: std({ color: 0x1a1a1c, roughness: 0.75 }), black: std({ color: 0x101113, roughness: 0.38, metalness: 0.35 }), matte: std({ color: 0x1b1c1f, roughness: 0.78 }),
-    alu: std({ color: 0xb4b8bd, roughness: 0.34, metalness: 0.9 }), cast: std({ color: 0x5a5d62, roughness: 0.5, metalness: 0.75 }), dark: std({ color: 0x2b2d31, roughness: 0.48, metalness: 0.7 }),
-    gold: std({ color: 0xc79a3a, roughness: 0.26, metalness: 0.95 }), chrome: std({ color: 0xf2f4f6, roughness: 0.07, metalness: 1 }), steel: std({ color: 0xa0a4a9, roughness: 0.28, metalness: 0.95 }), titan: std({ color: 0x8f8478, roughness: 0.3, metalness: 0.95 }),
+    tire: std({ color: 0x232327, roughness: 0.72 }), rubber: std({ color: 0x1a1a1c, roughness: 0.75 }), black: std({ color: 0x101113, roughness: 0.38, metalness: 0.35 }), matte: std({ color: 0x1b1c1f, roughness: 0.78 }),
+    alu: std({ color: 0x9a9ea3, roughness: 0.4, metalness: 0.88, envMapIntensity: 0.8 }), cast: std({ color: 0x5a5d62, roughness: 0.5, metalness: 0.75 }), dark: std({ color: 0x2b2d31, roughness: 0.48, metalness: 0.7 }),
+    gold: std({ color: 0xc79a3a, roughness: 0.26, metalness: 0.95 }), chrome: std({ color: 0xf2f4f6, roughness: 0.07, metalness: 1 }), steel: std({ color: 0x8e9297, roughness: 0.32, metalness: 0.92, envMapIntensity: 0.8 }), titan: std({ color: 0x8f8478, roughness: 0.3, metalness: 0.95 }),
     seat: std({ color: 0x18181a, roughness: 0.88 }), brown: std({ color: 0x5a3420, roughness: 0.62 }), white: std({ color: 0xeceef0, roughness: 0.35 }), amber: std({ color: 0xff8a1a, emissive: 0xff7a10, emissiveIntensity: 0.25, roughness: 0.3 }),
     spring: std({ color: 0xb3201f, roughness: 0.35, metalness: 0.4 }), mirror: std({ color: 0xaab6c2, roughness: 0.05, metalness: 1 }), liner: std({ color: 0x0e0f11, roughness: 0.9, side: THREE.BackSide }),
     screen: std({ color: 0x0c1a26, emissive: 0x7fc4ff, emissiveIntensity: 0.55, roughness: 0.25 }),
@@ -106,39 +106,77 @@ function onSkin(mesh, dir, quad, nu, nv, off) {
 
 // ---------------- sürücü ----------------
 // pose: { hip, sh (omuz ortası), hand (sol el), foot (sol ayak), lean başın eğimi }
-export function buildRider(pose, col, S) {
-  const g = new THREE.Group(), b = new Batch(), m = BM;
-  const mk = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const jac = mk(col.jacket, 0.62), pant = mk(col.pants, 0.82), glove = mk(0x141416, 0.7), boot = mk(0x17181a, 0.6), helm = new THREE.MeshPhysicalMaterial({ color: col.helmet, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), acc = mk(col.accent, 0.6);
-  const hip = V(...pose.hip), sh = V(...pose.sh), hand = pose.hand, foot = pose.foot;
-  // gövde: bel → göğüs → omuz, oval kesitli
-  const up = sh.clone().sub(hip), L = up.length(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), up.clone().normalize());
-  const torso = new THREE.LatheGeometry([[0.001, -0.1], [0.12, -0.08], [0.165, 0], [0.155, 0.12], [0.165, L * 0.55], [0.195, L * 0.82], [0.17, L * 0.98], [0.08, L + 0.05], [0.001, L + 0.06]].map((k) => new THREE.Vector2(...k)), 20);
-  torso.scale(1, 1, 0.68); const tp = torso.attributes.position; for (let i = 0; i < tp.count; i++) { const t = clamp(tp.getY(i) / L, 0, 1); tp.setZ(i, tp.getZ(i) - Math.sin(t * Math.PI) * 0.045); } torso.computeVertexNormals(); torso.applyQuaternion(q); torso.translate(hip.x, hip.y, hip.z); b.add(jac, torso);
-  const pel = new THREE.SphereGeometry(0.17, 16, 12); pel.scale(1.02, 0.75, 0.92); pel.translate(hip.x, hip.y - 0.02, hip.z + 0.02); b.add(pant, pel);
+let LTEX = null;
+function leather() { // ince deri dokusu (kabartma)
+  if (LTEX) return LTEX;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 128, 128);
+  let q = 11; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 1500; k++) { const v = 90 + r() * 120 | 0; g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.lineWidth = 0.6 + r(); g.beginPath(); const x = r() * 128, y = r() * 128; g.moveTo(x, y); g.lineTo(x + r() * 7 - 3.5, y + r() * 7 - 3.5); g.stroke(); }
+  LTEX = new THREE.CanvasTexture(c); LTEX.wrapS = LTEX.wrapT = THREE.RepeatWrapping; LTEX.repeat.set(5, 7); return LTEX;
+}
+// Tek bir pozun geometrisi. Bütün pozlar aynı köşe sırasını üretir, böylece aralarında yumuşak geçiş yapılabilir.
+function riderPose(pose, M, k) { // k: { dx, sx, dy, dz, kl, kr } duruş farkları
+  const g = new THREE.Group(), b = new Batch(), m = BM, { jac, pant, glove, boot, acc, pad } = M;
+  const hip = V(k.dx || 0, pose.hip[1] - (k.hy || 0), pose.hip[2] - (k.hz || 0)), sh = V(k.sx || 0, pose.sh[1] - (k.dy || 0), pose.sh[2] + (k.dz || 0)), hand = pose.hand, foot = pose.foot;
+  const up = sh.clone().sub(hip), L = up.length(), dir = up.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), back = V(0, 0, -1).applyQuaternion(q);
+  const torso = new THREE.LatheGeometry([[0.001, -0.1], [0.12, -0.08], [0.158, 0], [0.142, 0.1], [0.15, L * 0.42], [0.178, L * 0.68], [0.192, L * 0.84], [0.165, L * 0.98], [0.085, L + 0.045], [0.001, L + 0.055]].map((e) => new THREE.Vector2(...e)), 28);
+  torso.scale(1, 1, 0.7); const tp = torso.attributes.position; for (let i = 0; i < tp.count; i++) { const t = clamp(tp.getY(i) / L, 0, 1); tp.setZ(i, tp.getZ(i) - Math.sin(t * Math.PI) * 0.05); } torso.computeVertexNormals(); torso.applyQuaternion(q); torso.translate(hip.x, hip.y, hip.z); b.add(jac, torso);
+  const on = (t, o, x = 0) => hip.clone().addScaledVector(dir, L * t).addScaledVector(back, o).add(V(x, 0, 0));
+  // sırt: omurga koruyucu, aerodinamik kambur, yan paneller, kemer, yaka
+  const hump = new THREE.SphereGeometry(1, 16, 12); hump.scale(0.075, 0.15, 0.06); hump.applyQuaternion(q); { const c = on(0.86, 0.13); hump.translate(c.x, c.y, c.z); } b.add(M.sport ? jac : pad, hump);
+  if (M.sport) { b.add(acc, limb(on(0.8, 0.172), on(0.3, 0.155), 0.034, 0.02, 10)); for (const s of [1, -1]) b.add(acc, limb(on(0.74, 0.03, s * 0.158), on(0.16, 0.03, s * 0.13), 0.03, 0.022, 10)); }
+  else for (const s of [1, -1]) b.add(pad, limb(on(0.7, 0.14, s * 0.07), on(0.34, 0.15, s * 0.06), 0.022, 0.018, 8));
+  const belt = new THREE.TorusGeometry(0.147, 0.016, 8, 28); belt.rotateX(Math.PI / 2); belt.scale(1, 1, 0.75); belt.applyQuaternion(q); { const c = on(0.1, 0.018); belt.translate(c.x, c.y, c.z); } b.add(pad, belt);
+  const pel = new THREE.SphereGeometry(0.168, 20, 14); pel.scale(1.04, 0.78, 1.0); pel.translate(hip.x, hip.y - 0.015, hip.z + 0.015); b.add(pant, pel);
   const ik = (a, c, l1, l2, hint) => { const d = c.clone().sub(a), D = Math.min(d.length(), l1 + l2 - 0.005); d.normalize(); const x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), u = hint.clone().addScaledVector(d, -hint.dot(d)).normalize(); return a.clone().addScaledVector(d, x).addScaledVector(u, h); };
   for (const s of [1, -1]) {
-    const S0 = sh.clone().add(V(s * 0.19, -0.02, 0)), Hn = V(s * hand[0], hand[1], hand[2]), E = ik(S0, Hn, 0.29, 0.27, V(s * 0.75, -0.75, -0.25));
-    b.add(jac, limb(S0, E, 0.072, 0.052)); b.add(jac, limb(E, Hn, 0.053, 0.037)); b.add(acc, limb(S0.clone().add(V(0, 0.012, 0)), S0.clone().lerp(E, 0.3).add(V(s * 0.012, 0.012, 0)), 0.07, 0.06));
-    const gl = new THREE.SphereGeometry(0.047, 12, 10); gl.scale(1.15, 0.85, 1); gl.translate(Hn.x, Hn.y + 0.008, Hn.z); b.add(glove, gl); b.add(glove, limb(Hn, Hn.clone().lerp(E, 0.22), 0.042, 0.045));
-    for (let k = 0; k < 4; k++) b.add(glove, limb(Hn.clone().add(V((k - 1.5) * 0.021, 0.012, 0.035)), Hn.clone().add(V((k - 1.5) * 0.021, -0.022, 0.04)), 0.0115, 0.0105, 6));
-    const H0 = hip.clone().add(V(s * 0.1, -0.03, 0.03)), F = V(s * foot[0], foot[1], foot[2]), An = F.clone().add(V(0, 0.09, -0.04)), Kn = ik(H0, An, 0.43, 0.42, V(s * (pose.kneeOut ?? 0.35), 0.45, 1));
-    b.add(pant, limb(H0, Kn, 0.095, 0.064)); b.add(pant, limb(Kn, An, 0.064, 0.05)); b.add(boot, limb(Kn.clone().lerp(An, 0.62), An, 0.056, 0.052));
-    const bt = new THREE.SphereGeometry(1, 14, 10); bt.scale(0.048, 0.045, 0.135); bt.translate(F.x, F.y + 0.035, F.z + 0.03); b.add(boot, bt); const so = new THREE.BoxGeometry(0.085, 0.02, 0.25); so.translate(F.x, F.y + 0.006, F.z + 0.03); b.add(m.black, so);
-    const kp = new THREE.SphereGeometry(0.06, 12, 8); kp.scale(0.9, 1.05, 0.7); kp.translate(Kn.x, Kn.y, Kn.z + 0.022); b.add(boot, kp);
+    const S0 = sh.clone().add(V(s * 0.178, -0.025, 0)), Hn = V(s * hand[0], hand[1], hand[2]), E = ik(S0, Hn, 0.29, 0.27, V(s * 0.42, -0.85, -0.2));
+    b.add(jac, limb(S0, E, 0.07, 0.05, 14)); b.add(jac, limb(E, Hn, 0.052, 0.034, 14)); const out = V(s * 0.012, 0.014, -0.004);
+    const sc = new THREE.SphereGeometry(0.076, 14, 10); sc.scale(1, 0.82, 1); sc.translate(S0.x + s * 0.008, S0.y + 0.012, S0.z); b.add(M.sport ? acc : pad, sc); const ec = new THREE.SphereGeometry(0.052, 12, 8); ec.translate(E.x + s * 0.006, E.y - 0.004, E.z - 0.01); b.add(pad, ec);
+    b.add(acc, limb(S0.clone().lerp(E, 0.35).add(out), S0.clone().lerp(E, 0.82).add(out), 0.05, 0.042, 10));
+    const gl = new THREE.SphereGeometry(0.045, 14, 10); gl.scale(1.15, 0.85, 1); gl.translate(Hn.x, Hn.y + 0.008, Hn.z); b.add(glove, gl); b.add(glove, limb(Hn, Hn.clone().lerp(E, 0.3), 0.04, 0.048, 12)); b.add(acc, limb(Hn.clone().lerp(E, 0.29), Hn.clone().lerp(E, 0.33), 0.0485, 0.0485, 12));
+    for (let f = 0; f < 4; f++) b.add(glove, limb(Hn.clone().add(V((f - 1.5) * 0.021, 0.012, 0.035)), Hn.clone().add(V((f - 1.5) * 0.021, -0.022, 0.04)), 0.0115, 0.0105, 6));
+    const kn = s > 0 ? (k.kl ?? pose.kneeOut ?? 0.35) : (k.kr ?? pose.kneeOut ?? 0.35), H0 = hip.clone().add(V(s * 0.095, -0.035, 0.03)), F = V(s * foot[0], foot[1], foot[2]), An = F.clone().add(V(0, 0.09, -0.04)), Kn = ik(H0, An, 0.43, 0.42, V(s * kn, 0.45, 1));
+    b.add(pant, limb(H0, Kn, 0.094, 0.062, 16)); b.add(pant, limb(Kn, An, 0.06, 0.044, 14)); const ot = V(s * 0.016, 0.006, 0);
+    b.add(M.sport ? acc : pad, limb(H0.clone().lerp(Kn, 0.3).add(ot.clone().multiplyScalar(1.3)), H0.clone().lerp(Kn, 0.78).add(ot), 0.07, 0.056, 10));
+    const calf = Kn.clone().lerp(An, 0.42); b.add(boot, limb(calf, An, 0.06, 0.05, 14)); b.add(acc, limb(calf.clone().add(V(0, 0.004, 0)), calf.clone().lerp(An, 0.07), 0.0615, 0.0605, 14)); b.add(pad, limb(calf.clone().add(V(0, 0, 0.022)), An.clone().add(V(0, 0.02, 0.03)), 0.04, 0.034, 10));
+    const bt = new THREE.SphereGeometry(1, 16, 12); bt.scale(0.047, 0.046, 0.135); bt.translate(F.x, F.y + 0.036, F.z + 0.03); b.add(boot, bt); const so = new THREE.BoxGeometry(0.084, 0.02, 0.25); so.translate(F.x, F.y + 0.006, F.z + 0.03); b.add(m.black, so); const hl = new THREE.BoxGeometry(0.066, 0.03, 0.06); hl.translate(F.x, F.y + 0.004, F.z - 0.07); b.add(m.black, hl);
+    const kp = new THREE.SphereGeometry(0.06, 14, 10); kp.scale(0.88, 1.1, 0.72); kp.translate(Kn.x, Kn.y, Kn.z + 0.022); b.add(pad, kp); const ks = new THREE.SphereGeometry(0.042, 12, 8); ks.scale(0.45, 1, 1); ks.translate(Kn.x + s * 0.055, Kn.y + 0.004, Kn.z + 0.002); b.add(M.sport ? acc : pad, ks);
+  }
+  const nk = sh.clone().addScaledVector(dir, 0.05), hc = nk.clone().add(V((k.sx || 0) * 0.25, 0.15 - (k.hd || 0), 0.055 + (k.hd || 0) * 0.5));
+  b.add(jac, limb(nk, hc, 0.066, 0.06, 14));
+  b.build(g); g.userData.headPos = hc; return g;
+}
+export function buildRider(pose, col, S, dyn = false) {
+  const m = BM, mk = (c, r = 0.75, t = false) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...(t ? { bumpMap: leather(), bumpScale: 0.6 } : {}) });
+  const M = { sport: !!col.sport, jac: mk(col.jacket, 0.5, true), pant: mk(col.pants, 0.62, true), glove: mk(0x1b1c1f, 0.6, true), boot: mk(0x1d1e21, 0.42), acc: mk(col.accent, 0.42), pad: mk(0x2a2c31, 0.38) };
+  const g = riderPose(pose, M, {});
+  if (dyn) { // viraj ve hız pozları: sola sark, sağa sark, depoya yat
+    const a = pose.move ?? 0.5, ko = pose.kneeOut ?? 0.35;
+    const T = [{ dx: 0.1 * a, sx: 0.15 * a, dy: 0.05 * a, kl: ko + 1.7 * a, kr: ko * 0.3 }, { dx: -0.1 * a, sx: -0.15 * a, dy: 0.05 * a, kr: ko + 1.7 * a, kl: ko * 0.3 }, { dy: 0.11 * a, dz: 0.07 * a, hz: 0.05 * a, hd: 0.05 * a }].map((k) => riderPose(pose, M, k));
+    g.children.forEach((c, i) => {
+      if (!c.isMesh) return;
+      c.geometry.morphAttributes.position = T.map((t) => t.children[i].geometry.attributes.position); c.geometry.morphAttributes.normal = T.map((t) => t.children[i].geometry.attributes.normal); c.updateMorphTargets(); c.frustumCulled = false;
+    });
+    g.userData.heads = T.map((t) => t.userData.headPos.clone().sub(g.userData.headPos));
   }
   // kask
-  const hd = new THREE.Group(); hd.userData.head = true; const hb = new Batch(), nk = sh.clone().add(up.clone().normalize().multiplyScalar(0.05)), hc = nk.clone().add(V(0, 0.155, 0.05));
-  b.add(jac, limb(nk, hc, 0.065, 0.062));
-  const he = new THREE.SphereGeometry(0.142, 28, 20); he.scale(0.9, 1.0, 1.1); const hp = he.attributes.position; for (let i = 0; i < hp.count; i++) { const y = hp.getY(i), z = hp.getZ(i); if (y < 0 && z > 0) hp.setZ(i, z + (-y) * 0.32); if (y < -0.09) hp.setY(i, -0.09 - (-(y + 0.09)) * 0.35); } he.computeVertexNormals(); hb.add(helm, he);
-  const vi = new THREE.SphereGeometry(0.1455, 24, 8, Math.PI * 0.5 - 1.02, 2.04, Math.PI * 0.36, Math.PI * 0.2); vi.scale(0.9, 1, 1.1); hb.add(m.visor || (m.visor = new THREE.MeshPhysicalMaterial({ color: 0x0b0d12, roughness: 0.06, metalness: 0.5, clearcoat: 1 })), vi);
-  for (const s of [-1, 1]) { const st = new THREE.SphereGeometry(0.1435, 20, 12, s > 0 ? 0.15 : Math.PI - 0.65, 0.5, 0.15, 0.9); st.scale(0.9, 1, 1.1); hb.add(acc, st); }
+  const helm = new THREE.MeshPhysicalMaterial({ color: col.helmet, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), acc = M.acc;
+  const hd = new THREE.Group(); hd.userData.head = true; hd.userData.flatten = false; const hb = new Batch(), hc = g.userData.headPos;
+  const he = new THREE.SphereGeometry(0.142, 36, 26); he.scale(0.9, 1.0, 1.1); const hp = he.attributes.position; for (let i = 0; i < hp.count; i++) { const y = hp.getY(i), z = hp.getZ(i); if (y < 0 && z > 0) hp.setZ(i, z + (-y) * 0.32); if (z < 0 && y > 0.02) hp.setZ(i, z * (1 + 0.1 * y / 0.142)); if (y < -0.09) hp.setY(i, -0.09 - (-(y + 0.09)) * 0.35); } he.computeVertexNormals(); hb.add(helm, he);
+  const vi = new THREE.SphereGeometry(0.1455, 28, 10, Math.PI * 0.5 - 1.02, 2.04, Math.PI * 0.36, Math.PI * 0.2); vi.scale(0.9, 1, 1.1); hb.add(m.visor || (m.visor = new THREE.MeshPhysicalMaterial({ color: 0x0b0d12, roughness: 0.06, metalness: 0.5, clearcoat: 1 })), vi);
+  for (const s of [-1, 1]) {
+    const st = new THREE.SphereGeometry(0.1435, 24, 14, s > 0 ? 0.15 : Math.PI - 0.65, 0.5, 0.15, 0.9); st.scale(0.9, 1, 1.12); hb.add(acc, st);
+    const pv = cylX(0.02, 0.012, 16); pv.translate(s * 0.129, 0.012, 0.03); hb.add(m.black, pv);
+  }
+  if (col.sport) { const sp = new THREE.SphereGeometry(1, 16, 8); sp.scale(0.07, 0.02, 0.055); sp.rotateX(0.5); sp.translate(0, 0.085, -0.13); hb.add(helm, sp); } // rüzgârlık
+  const vt = new THREE.BoxGeometry(0.045, 0.012, 0.03); vt.rotateX(0.45); vt.translate(0, 0.132, 0.055); hb.add(m.black, vt); const cb = new THREE.TorusGeometry(0.098, 0.014, 8, 24); cb.rotateX(Math.PI / 2); cb.scale(0.95, 1, 1.12); cb.translate(0, -0.107, 0.012); hb.add(m.black, cb);
   hb.build(hd); hd.position.copy(hc); hd.rotation.x = pose.head ?? 0; g.add(hd);
-  b.build(g); g.userData.headPos = hc; void S; return g;
+  void S; return g;
 }
 const LOOKS = [
-  { jacket: 0x1b1d22, pants: 0x20232a, helmet: 0xd61f26, accent: 0xd61f26 }, { jacket: 0xb9bdc2, pants: 0x23262e, helmet: 0x15171b, accent: 0x2f6fd0 },
-  { jacket: 0x5a3a24, pants: 0x2b3550, helmet: 0xe9e4d8, accent: 0x3c2517 }, { jacket: 0xe06a12, pants: 0x1d1f24, helmet: 0x1d1f24, accent: 0xffffff },
+  { jacket: 0x2b2e36, pants: 0x2b2e36, helmet: 0xd61f26, accent: 0xc81c24, sport: true }, { jacket: 0xaeb3b9, pants: 0x2d3340, helmet: 0x15171b, accent: 0x2f6fd0 },
+  { jacket: 0x5a3a24, pants: 0x2b3550, helmet: 0xe9e4d8, accent: 0x3c2517 }, { jacket: 0xe06a12, pants: 0x2a2d35, helmet: 0x1d1f24, accent: 0xffffff },
 ];
 
 // ---------------- motorlar ----------------
@@ -232,13 +270,13 @@ export function buildBike(def, opts, S, makePaint) {
     add(m.seat, shell([[-0.13, 0.78, 0.865, 0.085, 3], [-0.24, 0.79, 0.855, 0.135, 3.2], [-0.38, 0.81, 0.865, 0.15, 3.4], [-0.48, 0.84, 0.91, 0.13, 3]], { seg: 18, M: 24 }));
     const tail = shell([[-0.2, 0.7, 0.8, 0.12, 3], [-0.36, 0.74, 0.85, 0.135, 3], [-0.52, 0.8, 0.94, 0.12, 2.8], [-0.7, 0.88, 0.985, 0.085, 2.6], [-0.84, 0.945, 0.99, 0.045, 2.4]], { seg: 24, M: 26 }); const tailMesh = place(tail, paint, [[(x, y, z) => (0.79 + (-z - 0.2) * 0.22) - y, (x, y, z) => z + 0.42]]);
     add(m.seat, shell([[-0.5, 0.915, 0.95, 0.085, 3], [-0.6, 0.94, 0.985, 0.098, 3.2], [-0.72, 0.965, 1.005, 0.075, 3]], { seg: 12, M: 20 }));
-    const tl = add(S.tail, onSkin(tailMesh, [0, 0, 1], [[-0.04, 0.985, 0], [0.04, 0.985, 0], [0.034, 0.957, 0], [-0.034, 0.957, 0]], 8, 3, 0.003)); lights.tail.push(tl);
+    const tl = add(S.tail, onSkin(tailMesh, [0, 0, 1], [[-0.052, 0.988, 0], [0.052, 0.988, 0], [0.044, 0.948, 0], [-0.044, 0.948, 0]], 10, 5, 0.004)); lights.tail.push(tl);
     // arka çamurluk ve plaka askısı
     const h = mud(Rr, B.wR + 0.03, 1.35, 2.3); h.translate(0, Rr, zR); add(m.black, h);
     add(m.black, rod(V(0, 0.9, -0.74), V(0, 0.68, -0.93), 0.013, 8)); plateAt(visual, 0, 0.66, -0.955, 0.42); for (const s of [1, -1]) signal(visual, s, 0.12, 0.76, -0.88, false);
     // ayaklıklar
     for (const s of [1, -1]) { add(m.alu, box(0.012, 0.15, 0.09, s * 0.165, 0.42, -0.21, -0.3)); add(m.steel, rod(V(s * 0.17, 0.39, -0.24), V(s * 0.27, 0.392, -0.24), 0.012, 10)); add(m.steel, tube([[s * 0.185, 0.385, -0.2], [s * 0.2, 0.36, -0.1], [s * 0.215, 0.375, -0.07]], 0.006, 8, 6)); }
-    add(m.black, tube([[0.1, 0.27, -0.05], [0.17, 0.12, -0.1], [0.24, 0.025, -0.13]], 0.011, 10, 8)); add(m.black, box(0.06, 0.012, 0.04, 0.25, 0.012, -0.13)); // yan ayak
+    if (opts.rider === false) { add(m.black, tube([[0.1, 0.27, -0.05], [0.17, 0.12, -0.1], [0.24, 0.025, -0.13]], 0.011, 10, 8)); add(m.black, box(0.06, 0.012, 0.04, 0.25, 0.012, -0.13)); } // yan ayak: yalnızca park hâlinde
     if (!naked) {
       // grenaj: burundan karına tek akıcı kabuk; motoru gösteren kesimlerle
       const fair = shell([[0.83, 0.845, 0.872, 0.026, 2.2], [0.77, 0.77, 0.94, 0.1, 2.5], [0.66, 0.7, 1.015, 0.165, 2.7], [0.52, 0.56, 1.055, 0.208, 2.9], [0.36, 0.26, 1.03, 0.232, 3], [0.16, 0.165, 0.9, 0.236, 3.1], [-0.06, 0.16, 0.62, 0.205, 3], [-0.24, 0.19, 0.4, 0.15, 2.8], [-0.36, 0.235, 0.3, 0.1, 2.6]], { seg: 54, M: 44 });
@@ -296,7 +334,7 @@ export function buildBike(def, opts, S, makePaint) {
     // yuvarlak far, çift gösterge, yüksek gidon
     { const c = along(0, Lf / Math.cos(rake) - 0.1, 0.1); const bw = new THREE.SphereGeometry(0.093, 28, 16, 0, 6.283, 0, Math.PI / 2); bw.rotateX(-Math.PI / 2); bw.scale(1, 1, 1.15); bw.translate(c.x, c.y, c.z + 0.02); add(m.black, bw, U); const r = new THREE.TorusGeometry(0.09, 0.009, 10, 40); r.translate(c.x, c.y, c.z + 0.024); add(m.chrome, r, U); const f = new THREE.SphereGeometry(0.15, 28, 10, 0, 6.283, 0, 0.62); f.rotateX(Math.PI / 2); f.translate(c.x, c.y, c.z + 0.024 - 0.122); lights.head.push(add(S.head, f, U)); for (const s of [1, -1]) { add(m.black, rod(V(s * 0.095, c.y, c.z), along(s * 0.095, Lf / Math.cos(rake) - 0.1), 0.01, 8), U); signal(U, s, 0.18, c.y - 0.02, c.z - 0.03, true); const k = V(s * 0.05, c.y + 0.115, c.z - 0.04); add(m.chrome, cylV(0.043, 0.05, k, V(0, 0.75, -0.66).normalize()), U); const d = new THREE.CircleGeometry(0.037, 24); d.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(0, 0.75, -0.66).normalize())); d.translate(k.x, k.y + 0.75 * 0.0265, k.z - 0.66 * 0.0265); add(m.screen, d, U); mirrorAt(U, s, 0.27, 1.05, 0.2, 0.38, 1.22, 0.2); } }
     add(m.chrome, tube([[-0.22, 1.045, 0.24], [-0.1, 1.0, 0.3], [0, 0.985, 0.31], [0.1, 1.0, 0.3], [0.22, 1.045, 0.24]], 0.0115, 24, 10), U); grips(U, 0.2, 0.385, 1.04, 1.045, 0.25, 0.15);
-    for (const s of [1, -1]) add(m.rubber, rod(V(s * 0.14, 0.31, -0.03), V(s * 0.27, 0.312, -0.03), 0.016, 12)); add(m.black, tube([[0.12, 0.25, -0.05], [0.19, 0.12, -0.08], [0.26, 0.02, -0.1]], 0.011, 10, 8));
+    for (const s of [1, -1]) add(m.rubber, rod(V(s * 0.14, 0.31, -0.03), V(s * 0.27, 0.312, -0.03), 0.016, 12)); if (opts.rider === false) add(m.black, tube([[0.12, 0.25, -0.05], [0.19, 0.12, -0.08], [0.26, 0.02, -0.1]], 0.011, 10, 8));
   } else { // ---------------- skuter ----------------
     // ön kalkan ve gövde önü
     const shd = shell([[0.52, 0.36, 0.5, 0.1, 2.6], [0.47, 0.32, 0.78, 0.165, 2.8], [0.4, 0.3, 0.93, 0.19, 3.2], [0.33, 0.29, 0.95, 0.185, 3.4], [0.27, 0.29, 0.9, 0.16, 3.2]], { seg: 30, M: 40 });
@@ -331,7 +369,7 @@ export function buildBike(def, opts, S, makePaint) {
   // sürücü
   let rider = null;
   if (opts.rider !== false) {
-    rider = buildRider(B.pose, LOOKS[opts.look ?? B.look], S); rider.userData.flatten = opts.detail === 'low'; visual.add(rider);
+    rider = buildRider(B.pose, LOOKS[opts.look ?? B.look], S, opts.detail !== 'low'); rider.userData.flatten = opts.detail === 'low'; visual.add(rider);
   }
   const wheels = [
     { pivot: st.pivot, mount: pF, spin: wF, front: true, side: 1, baseY: R },
@@ -346,7 +384,7 @@ export function buildBike(def, opts, S, makePaint) {
   };
   group.userData = { def };
   return {
-    optimize() { if (rider) rider.userData.flatten = false; merge(visual); merge(U); if (rider) { const h = rider.children.find((c) => c.userData.head); if (h) { h.userData.flatten = false; merge(h); } merge(rider); } merge(wF); merge(wR); },
+    optimize() { if (rider) rider.userData.flatten = false; merge(visual); merge(U); if (rider) { const h = rider.children.find((c) => c.userData.head); if (h) { h.userData.flatten = false; merge(h); } } merge(wF); merge(wR); },
     flattenAll() { group.traverse((o) => { o.userData.flatten = true; }); merge(group); for (const c of [...group.children]) if (!c.isMesh) group.remove(c); },
     group, visual, wheels, lights, bodyMesh: null, cabMesh: null, paint, open: null, rider, bike: true,
     headPos: rider ? rider.userData.headPos : V(0, 1.45, 0),
@@ -359,13 +397,13 @@ function cylV(r, h, c, dir) { const g = new THREE.CylinderGeometry(r, r, h, 22);
 
 // Araç listesine eklenen motor tanımları (kabin/gövde yok; bike alanı ölçüleri taşır)
 const POSE = {
-  sport: { hip: [0, 0.93, -0.3], sh: [0, 1.27, 0.05], hand: [0.3, 0.955, 0.275], foot: [0.225, 0.39, -0.24], head: -0.12, kneeOut: 0.3 },
-  naked: { hip: [0, 0.93, -0.3], sh: [0, 1.36, -0.08], hand: [0.335, 1.08, 0.255], foot: [0.225, 0.39, -0.24], head: 0, kneeOut: 0.35 },
+  sport: { hip: [0, 0.93, -0.3], sh: [0, 1.27, 0.05], hand: [0.3, 0.955, 0.275], foot: [0.225, 0.39, -0.24], head: -0.12, kneeOut: 0.3, move: 1 },
+  naked: { hip: [0, 0.93, -0.3], sh: [0, 1.36, -0.08], hand: [0.335, 1.08, 0.255], foot: [0.225, 0.39, -0.24], head: 0, kneeOut: 0.35, move: 0.75 },
   classic: { hip: [0, 0.92, -0.32], sh: [0, 1.4, -0.24], hand: [0.335, 1.045, 0.18], foot: [0.21, 0.315, -0.04], head: 0, kneeOut: 0.3 },
   scooter: { hip: [0, 0.88, -0.32], sh: [0, 1.37, -0.27], hand: [0.29, 1.0, 0.225], foot: [0.1, 0.285, 0.12], head: 0, kneeOut: 0.12 },
 };
 export const BIKE_DEFS = [
-  { id: 'poyraz', name: 'Poyraz RS', tag: 'Spor motor', desc: 'Yere yapışık, sivri burunlu, çok hızlı. Virajda dizini yere değdirir.', L: 2.05, Wd: 0.74, wheelR: 0.305, wheelW: 0.12, rimColor: 0xd9dde2, paints: ['#c4141c', '#f2f3f5', '#123c9c', '#16181c', '#f0b400', '#0f7a55'],
+  { id: 'poyraz', name: 'Poyraz RS', tag: 'Spor motor', desc: 'Yere yapışık, sivri burunlu, çok hızlı. Virajda dizini yere değdirir.', L: 2.05, Wd: 0.74, wheelR: 0.305, wheelW: 0.12, rimColor: 0x8b9096, paints: ['#c4141c', '#f2f3f5', '#123c9c', '#16181c', '#f0b400', '#0f7a55'],
     bike: { type: 'sport', wb: 1.4, head: [0.95, 0.42], off: 0.03, wF: 0.12, wR: 0.18, rim: 0.218, style: 'y', discF: 0.155, discR: 0.11, pivot: [0.44, -0.2], pose: POSE.sport, look: 0 },
     stats: { maxSpeed: 80, accel: 13.8, grip: 9.4, brake: 17, steer: 0.42, mass: 280, wb: 1.4, drift: 0.32 } },
   { id: 'karayel', name: 'Karayel 700', tag: 'Sokak motoru', desc: 'Çıplak motor, geniş gidon. Şehir içinde çevik, gazı her viteste diri.', L: 2.05, Wd: 0.8, wheelR: 0.305, wheelW: 0.12, rimColor: 0x1b1c1f, paints: ['#2b3a4d', '#f0b400', '#c4141c', '#3c4046', '#e9ebee', '#1d6b4f'],

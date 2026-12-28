@@ -177,7 +177,7 @@ export function createWorld(renderer, scene, quality) {
 
   world.reflect = createReflection(renderer, scene, quality);
   const PRESETS = {
-    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc08e, sunI: 3.0, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 1.15, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.64, env: 0.95 },
+    sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc08e, sunI: 3.0, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 1.15, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.74, env: 1.05 },
     day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffeed6, sunI: 3.0, hemiSky: 0xd9e4f2, hemiG: 0x5c5444, hemiI: 1.05, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
     night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x6a6490, hemiG: 0x2a2018, hemiI: 0.62, fog: 0x2a2232, fogN: 90, fogF: 950, exposure: 0.92, env: 0.5 },
   };

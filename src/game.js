@@ -122,7 +122,7 @@ export async function startGame() {
   const perf = { t: 0, n: 0, fps: 60, scale: 1, warm: 0, bloomOff: false, shadowOff: false };
   function applyQuality() {
     const q = settings.quality;
-    const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.15 : 0.9) * perf.scale;
+    const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.5 : 1) * perf.scale;
     renderer.setPixelRatio(dpr);
     renderer.setSize(innerWidth, innerHeight, false);
     if (world) {
@@ -853,8 +853,11 @@ export async function startGame() {
     tiltBusy = false;
     if (r !== 'ok') { settings.ctl.tilt = input.tilt.on = false; save(); }
     syncTilt();
+    if (r === 'none' && !quiet) { $('tiltHelp').classList.remove('hidden'); if (state === 'play') togglePause(); return; }
     UI.toast(r === 'ok' ? 'Eğerek sürüş açık: telefonu sağa ya da sola eğ' : r === 'denied' ? 'Hareket izni verilmedi, tuşlarla sürebilirsin' : 'Eğme burada çalışmıyor, ◀ ▶ ile sür. Eğmek için oyunu Chrome ya da Safari’de aç', 3000);
   }
+  $('thClose').onclick = () => { $('tiltHelp').classList.add('hidden'); if (state === 'paused') togglePause(); };
+  $('thCopy').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText($('thUrl').textContent); ok = true; } catch (_) { const r = document.createRange(); r.selectNodeContents($('thUrl')); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); try { ok = document.execCommand('copy'); } catch (_e) { /* elle kopyalanır */ } } $('thCopy').textContent = ok ? 'Kopyalandı' : 'Bağlantıya basılı tutup kopyala'; };
   $('tiltBtn').classList.toggle('hidden', !touch);
   $('tiltBtn').onclick = () => setTilt(!(settings.ctl.tilt && input.tilt.active));
   $('tiltMid').onclick = () => { input.tilt.recenter(); UI.toast('Düz konum ayarlandı', 1200); };
@@ -1336,7 +1339,13 @@ export async function startGame() {
       car.visual.rotation.x = damp(car.visual.rotation.x, clamp(-v.accLong * 0.0024, -0.045, 0.03) - v.slope, v.air ? 4 : 10, dt);
       car.visual.position.y = car.visual.rotation.x < 0 ? -car.visual.rotation.x * 0.62 * (v.air ? 0 : 1) : 0;
       if (car.rider) {
-        car.rider.position.x = damp(car.rider.position.x, -car.lean * 0.07, 6, dt); // sürücü ağırlığını içe kaydırır
+        // sürücü viraja sarkar, iç dizini açar; hızlandıkça depoya yatar
+        const kR = clamp(car.lean / 0.7, 0, 1), kL = clamp(-car.lean / 0.7, 0, 1), kT = clamp((v.kmh - 55) / 110 + (v.nitroOn ? 0.3 : 0), 0, 1) * (1 - Math.max(kL, kR) * 0.7) * (v.brake > 0.2 ? 0 : 1);
+        const mi = car.mi || (car.mi = [0, 0, 0]); mi[0] = damp(mi[0], kL, 7, dt); mi[1] = damp(mi[1], kR, 7, dt); mi[2] = damp(mi[2], kT, 4, dt);
+        for (const c of car.rider.children) if (c.isMesh && c.morphTargetInfluences) for (let q = 0; q < 3; q++) c.morphTargetInfluences[q] = mi[q];
+        // motor titreşimi ve yol sarsıntısı
+        car.rider.position.y = Math.sin(G.t * 31) * 0.0012 * clamp(v.kmh / 60, 0.4, 1.6) + Math.sin(G.t * 9.3) * 0.003 * clamp(v.kmh / 80, 0, 1);
+        { const hh = car.rider.children.find((c) => c.userData.head), hs = car.rider.userData.heads; if (hh && hs) { hh.position.copy(car.rider.userData.headPos); for (let q = 0; q < 3; q++) hh.position.addScaledVector(hs[q], mi[q]); } }
         const h = car.rider.children.find((c) => c.userData.head); if (h) { h.rotation.z = -car.lean * 0.55; h.rotation.y = damp(h.rotation.y, -v.steerA * 1.1 + car.lean * -0.25, 6, dt); h.visible = !(cam.mode === 2 && state !== 'photo'); }
       }
     } else {
@@ -1357,7 +1366,7 @@ export async function startGame() {
     const night = tmode() === 'night' || world.weather !== 'clear';
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
-    player.spot.intensity = tmode() === 'night' ? 180 : tmode() !== 'day' && world.weather !== 'clear' ? 60 : 0;
+    player.spot.intensity = tmode() === 'night' ? (player.def.bike ? 105 : 160) : tmode() !== 'day' && world.weather !== 'clear' ? 60 : 0;
     player.beamMat.opacity = player.def.bike && cam.mode === 2 ? 0 : tmode() === 'night' ? (world.weather === 'clear' ? 0.03 : 0.045) : tmode() !== 'day' && world.weather !== 'clear' ? 0.02 : 0;
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
@@ -1726,7 +1735,7 @@ export async function startGame() {
           perf.fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
           if (settings.ctl.fps) $('fpsBox').textContent = `${Math.round(perf.fps)} FPS · %${Math.round(perf.scale * 100)} · ${renderer.info.render.calls} çağrı`;
           let changed = false;
-          if (perf.fps < 40 && perf.scale > 0.55) { perf.scale = Math.max(0.55, perf.scale - (perf.fps < 20 ? 0.2 : 0.1)); changed = true; }
+          if (perf.fps < 40 && perf.scale > 0.6) { perf.scale = Math.max(0.6, perf.scale - (perf.fps < 20 ? 0.2 : 0.1)); changed = true; }
           else if (perf.fps < 30 && !perf.bloomOff) { perf.bloomOff = true; changed = true; }
           else if (perf.fps < 26 && !perf.shadowOff) { perf.shadowOff = true; changed = true; }
           else if (perf.fps > 57 && perf.scale < 1) { perf.scale = Math.min(1, perf.scale + 0.1); changed = true; }

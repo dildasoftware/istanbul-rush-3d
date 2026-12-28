@@ -329,6 +329,13 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
 .kinds button.sel{color:#fff;background:rgba(255,255,255,.12);border-color:var(--line)}
 .kinds small{font-size:11px;color:var(--dim);margin-left:4px;font-variant-numeric:tabular-nums}
 @media (max-height:520px){.kinds{margin:0 0 2px}.kinds button{padding:3px 10px;font-size:11px}.carinfo .tag{display:none}}
+#tiltHelp{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.66);overflow:auto}
+#tiltHelp.hidden{display:none}
+.thBox{max-width:420px;margin:auto;padding:18px;border-radius:18px;background:#181b21;border:1px solid var(--line);color:#fff;font-size:14px;line-height:1.45}
+.thBox>b{font-size:18px}.thBox p{margin:8px 0;color:rgba(255,255,255,.8)}.thBox ol{margin:0 0 12px;padding-left:20px}
+.thBox code{display:block;padding:10px;border-radius:10px;background:#0c0e12;font-size:12px;word-break:break-all;user-select:all;-webkit-user-select:all}
+.thRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.thRow button{flex:1 1 150px;min-height:44px;border-radius:12px;font-weight:800;color:#fff;background:rgba(255,255,255,.12)}.thRow #thCopy{background:var(--gold);color:#111}
+@media (max-height:420px){#tiltHelp{padding:8px}.thBox{max-width:640px;padding:12px 16px;font-size:12.5px;line-height:1.35}.thBox>b{font-size:15px}.thBox p{margin:4px 0}.thBox ol{margin-bottom:6px}.thBox code{padding:6px 10px}.thRow{margin-top:8px}.thRow button{min-height:40px}}
 /* ---------- Yol seçici ---------- */
 .road{margin-top:6px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.28);border:1px solid var(--line)}
 .road canvas{display:block;width:100%;height:auto}
@@ -483,6 +490,12 @@ body.bikeSel #carBar .nb{display:none}
 
 <div id="rotate"><div class="ph">📱</div><div class="title" style="font-size:26px">Telefonu yan çevir</div><div style="color:#a6abb8;font-size:13px">En iyi deneyim için yatay ekranda oyna.</div><button class="obtn" id="rotateOk" style="margin-top:10px">Dikey devam et</button></div>
 
+<div id="tiltHelp" class="hidden" role="dialog" aria-modal="true" aria-labelledby="thT"><div class="thBox">
+<b id="thT">Eğerek sürmek için Chrome’da aç</b>
+<p>Şu an oyunu bir uygulamanın içinde açtın ve bu uygulama telefonun hareket sensörünü oyuna vermiyor.</p>
+<ol><li>Aşağıdaki bağlantıyı kopyala.</li><li>Chrome’u aç, adres çubuğuna yapıştır.</li><li>Hareket izni sorulursa izin ver, sonra yarışta 📱 tuşuna bas.</li></ol>
+<code id="thUrl">https://claude.ai/artifact/4aj1T5c5JfLyGjMzWrm8Lq</code>
+<div class="thRow"><button id="thCopy">Bağlantıyı kopyala</button><button id="thClose">Tuşlarla devam et</button></div></div></div>
 <script type="module">/*__BUNDLE__*/</script>
 </body>
 </html>
