@@ -108,3 +108,12 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 12:13: Üç yeni araba (Tosbağa 63, Bozkır 1.6, Paşa L); bütün arabalarda yeni kaporta kesiti, çamurluk ağzı, tampon, ızgara, silecek, düzeltilmiş jantlar, garajda saydam cam ve iç mekân. Marka adı, logo ve birebir tasarım kullanılmadı.
 - 2026-12-28 12:13: LED ışıklı garaj salonu; trafikte kuryeler ve motorlar; pencere derinliği, bina dibi ve araç altı temas gölgeleri, karlı yollar. 15 araç × 4 pist otomatik sürüş testi temiz.
 - 2026-12-28 14:09: Motor sürücüsü yenilendi: virajda sarkar ve iç dizini açar, hızlanınca depoya yatar (pozlar arası yumuşak geçiş); deri tulum, koruyucular, kask ayrıntıları. Telefonda görüntü keskinliği artırıldı. Hareket sensörü verilmeyen uygulamada 📱 tuşu Chrome'da açma ekranını gösterir.
+
+### 28.12.2026 15:03 · Boğaz suyu, kazalar ve yarış ayrıntıları
+- [x] Yeni deniz (src/water.js): akıntı, kıyıda turkuaz ve köpük, güneş pırıltısı, dümen suyu, gece ışık yansımaları, lodosta sert dalga; Marmara'da demirli gemiler
+- [x] İskeleye yanaşan vapurun yola taşması düzeltildi
+- [x] Kaza sistemi (src/crash.js): motordan düşme, ölüm, arabada takla ve hurda; ağır çekim ve kaza kamerası; ayarlardan kapatılabilir
+- [x] Rüzgâr çekişi, kıl payı geçiş, mükemmel kalkış, tek teker
+- [x] Hareket izni geç gelince eğmenin kapanması düzeltildi; uygulama içi için kaydırarak direksiyon
+- [ ] Gerçek telefonda eğme, su ve kare hızı denemesi
+- [ ] Sıradaki: lastik aşınması ve pit stop, tekrar izleme, podyum, sıralama turu, yarış bayrakları

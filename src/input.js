@@ -27,7 +27,7 @@ export class Input {
       if (k === 'KeyL') this.emit('lights');
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); for (const k in this.touch) this.touch[k] = false; });
+    addEventListener('blur', () => { this.keys.clear(); for (const k in this.touch) this.touch[k] = false; this.slideV = null; });
     this.padPrev = {};
   }
   on(ev, fn) { this.handlers[ev] = fn; }
@@ -57,8 +57,19 @@ export class Input {
       l.classList.toggle('on', t.left); r.classList.toggle('on', t.right);
     };
     const at = (x) => { const a = l.getBoundingClientRect(), b = r.getBoundingClientRect(); return x < (a.left + a.right + b.left + b.right) / 4 ? -1 : 1; };
+    // Kaydırarak direksiyon: parmağın ilk değdiği yer orta kabul edilir, ne kadar kaydırırsan o kadar döner
+    let id0 = null, x0 = 0;
+    const slide = (e) => {
+      const live = [...e.touches].filter((t) => l.contains(t.target) || r.contains(t.target));
+      let t = live.find((q) => q.identifier === id0);
+      if (!t && live.length) { t = live[live.length - 1]; id0 = t.identifier; x0 = t.clientX; }
+      if (!t) { id0 = null; this.slideV = null; this.touch.left = this.touch.right = false; l.style.setProperty('--sx', '0px'); return; }
+      const full = 74, d = clamp(t.clientX - x0, -full, full); if (Math.abs(t.clientX - x0) > full) x0 = t.clientX - Math.sign(t.clientX - x0) * full; // ters yöne dönünce hemen tepki
+      this.slideV = Math.sign(d) * Math.pow(Math.abs(d) / full, 1.25); l.style.setProperty('--sx', d * 0.7 + 'px');
+    };
     const onTouch = (e) => {
       e.preventDefault();
+      if (this.opts.slide) { slide(e); return; }
       const live = [...e.touches].filter((t) => l.contains(t.target) || r.contains(t.target));
       order = order.filter((id) => live.some((t) => t.identifier === id));
       for (const t of live) if (!order.includes(t.identifier)) order.push(t.identifier);
@@ -93,6 +104,7 @@ export class Input {
     if (this.opts.sens > 1 && steerRaw !== 0) steer = clamp(this.steerSmooth * this.opts.sens, -1, 1);
     // Eğerek sürüş: tuşa basılıyken tuş geçerli, değilse telefonun eğimi
     if (this.tilt.on && this.tilt.active) { const ts = this.tilt.steer(dt); if (!steerRaw) steer = ts; }
+    if (this.opts.slide && this.slideV != null) steer = clamp(this.slideV * this.opts.sens, -1, 1);
     // Otomatik gaz: fren basılı değilken gaz açık
     if (this.opts.autoGas && !brk) thr = 1;
     // Kumanda
@@ -111,6 +123,8 @@ export class Input {
       edge(3, 'camera'); edge(9, 'pause'); edge(2, 'reset');
       break;
     }
+    // geri sayımda gaza basma anı: tam zamanında basılırsa iyi kalkış
+    if (thr && !this.prevThr) this.thrAt = performance.now(); this.prevThr = thr;
     if (!this.enabled) { thr = 0; brk = 0; steer = 0; hand = false; nitro = false; }
     Object.assign(this.state, { throttle: thr, brake: brk, steer, handbrake: hand, nitro, horn });
     return this.state;

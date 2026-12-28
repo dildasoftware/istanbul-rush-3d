@@ -2,6 +2,7 @@
 // köprüler, camiler, Galata, Kız Kulesi, vapurlar, martılar, gökyüzü ve hava durumu.
 import * as THREE from 'three';
 import { createLodos } from './lodos.js';
+import { createWater } from './water.js';
 import { lampU, wetU, lampLit, windowDepth, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -34,7 +35,6 @@ export function createWorld(renderer, scene, quality) {
   const tiles = T.makeRoofTiles();
   const stoneT = T.makeStone([196, 186, 166]);
   const quayT = T.makeStone([150, 140, 125]);
-  const waterN = T.makeWaterNormal();
   for (const t of [asphalt.map, asphalt.normalMap, asphalt.roughnessMap, pave.map, pave.normalMap, grass.map]) t.anisotropy = Math.min(8, maxAniso);
 
   // ---------- malzemeler ----------
@@ -77,8 +77,7 @@ export function createWorld(renderer, scene, quality) {
   mats.road = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, normalScale: new THREE.Vector2(0.38, 0.38), roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   mats.mark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   mats.curb = new THREE.MeshStandardMaterial({ color: 0xb8b3a8, roughness: 0.85 });
-  mats.water = new THREE.MeshStandardMaterial({ color: 0x0b3346, roughness: 0.07, metalness: 0.2, normalMap: waterN, normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 1.25 });
-  waterN.repeat.set(60, 60);
+  const sea = world.sea = createWater(quality); mats.water = sea.mat;
   mats.quay = new THREE.MeshStandardMaterial({ map: quayT.map, normalMap: quayT.normalMap, roughness: 0.9 });
   mats.coping = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.8 });
   const facadeMat = (f) => new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: 0.05, vertexColors: true, normalMap: f.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) });
@@ -248,6 +247,7 @@ export function createWorld(renderer, scene, quality) {
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 7 : wet || snow ? 2.5 : 0.15;
     // sokak lambaları: gece tam, karanlık havada kısık
+    sea.setLook(n, mode === 'sunset' ? 1 : 0, weather);
     const lampOn = Math.max(n, (wet || snow || fogW) && mode !== 'day' ? 0.55 : storm ? 0.4 : 0);
     world.lampOn = lampU.lampI.value = lampOn * 2.1;
     world.glow.set(lampOn, storm ? 1 : wet ? 0.85 : fogW ? 1.2 : snow ? 0.8 : over ? 0.4 : 0.28);
@@ -310,7 +310,9 @@ export function createWorld(renderer, scene, quality) {
   water.rotation.x = -Math.PI / 2; water.position.y = M.WATER_Y; water.receiveShadow = true;
   root.add(water); world.reflect.hide.push(water, sky, stars, sunSprite);
   world.waterSpeed = 1; let wT = 0;
-  world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; waterN.offset.set(wT * 0.0035, wT * 0.0022); });
+  world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; sea.U.t.value = wT; sea.U.sunD.value.copy(sun.position).sub(sun.target.position).normalize();
+    if (!sea.fleet && world.ferries) sea.fleet = [...world.ferries.map((f) => ({ o: f.f, L: 38 })), ...(world.boats || []).map((b) => ({ o: b.b, L: 7 }))].slice(0, 6);
+    if (sea.fleet) sea.wakes(sea.fleet, dt); });
   world.lodos = createLodos(world, quality);
 
   // ---------- RIHTIM DUVARI + KORKULUK ----------
@@ -1197,7 +1199,7 @@ export function createWorld(renderer, scene, quality) {
     bt.add(mats.paintWhite, ex(stadium(19, 6.2), 2.4), mtx(0, 5.2, 0));
     wb.add(mats.win, ex(stadium(28.2, 7.4), 1.1), mtx(0, 3.6, 0));
     wb.add(mats.win, ex(stadium(19.2, 6.4), 1.0), mtx(0, 6.1, 0));
-    bt.add(mats.paintWhite, new THREE.CylinderGeometry(0.95, 1.05, 4.2, 14), mtx(0, 9.6, 0));
+    bt.add(new THREE.MeshStandardMaterial({ color: 0xd9a21e, roughness: 0.55 }), new THREE.CylinderGeometry(0.95, 1.05, 4.2, 14), mtx(0, 9.6, 0));
     bt.add(mats.black, new THREE.CylinderGeometry(0.98, 0.98, 1.0, 14), mtx(0, 11.4, 0));
     bt.add(mats.pole, new THREE.CylinderGeometry(0.08, 0.08, 6, 6), mtx(6, 10, 0));
     bt.build(ferryProto); wb.build(ferryProto, { cast: false });
@@ -1206,7 +1208,7 @@ export function createWorld(renderer, scene, quality) {
       const A = M.landmarks.piers[a], B = M.landmarks.piers[b];
       const f = ferryProto.clone();
       root.add(f);
-      const ax = A.x + A.side * 15, bx = B.x + B.side * 15; // iskele ucunda dur
+      const ax = A.x - A.side * 25, bx = B.x - B.side * 25; // iskele ucunda dur
       const len = Math.hypot(bx - ax, B.z - A.z);
       const st = { f, ax, az: A.z, bx, bz: B.z, len, t: k * 0.37, dur: len / 6 + 24 };
       world.ferries.push(st);
@@ -1224,6 +1226,20 @@ export function createWorld(renderer, scene, quality) {
         st.f.rotation.z = Math.sin(t * 0.9 + st.az) * 0.015;
       }
     });
+  }
+
+  // ---------- MARMARA'DA DEMİRLİ GEMİLER ----------
+  {
+    const bt = new Batch(), hull = (L, B) => { const q = new THREE.Shape(), h = L / 2; q.moveTo(-h, -B * 0.42); q.lineTo(h * 0.7, -B / 2); q.quadraticCurveTo(h * 0.97, -B * 0.32, h, 0); q.quadraticCurveTo(h * 0.97, B * 0.32, h * 0.7, B / 2); q.lineTo(-h, B * 0.42); q.closePath(); return q; };
+    const ext = (q, d) => { const g = new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: false, curveSegments: 8 }); g.rotateX(-Math.PI / 2); return g; };
+    const dk = new THREE.MeshStandardMaterial({ color: 0x24303c, roughness: 0.6 }), cs = [0xa8432e, 0x2f6a8a, 0xc9a13a, 0x4c7a52].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+    [[-70, 640, 96, 0.3, 1], [90, 720, 120, 2.7, 0], [10, 860, 150, 0.1, 1], [-190, 800, 88, 1.2, 0]].forEach(([dx, z, L, a, box], k) => {
+      if (low && k > 1) return; const B = L * 0.15, x = M.xc(500) + dx, at = (g, m, lx, y, lz) => { g.translate(lx, y, lz); g.rotateY(a); bt.add(m, g, mtx(x, M.WATER_Y, z)); };
+      at(ext(hull(L, B), 2), mats.red, 0, -0.8, 0); at(ext(hull(L * 1.004, B * 1.01), 7), k % 2 ? dk : mats.black, 0, 1, 0); at(new THREE.BoxGeometry(L * 0.1, 13, B * 0.86), mats.paintWhite, -L * 0.4, 14, 0); at(new THREE.BoxGeometry(L * 0.07, 1.6, B * 1.02), mats.black, -L * 0.385, 19, 0); at(new THREE.CylinderGeometry(1.6, 2, 6, 10), dk, -L * 0.44, 23, 0);
+      if (box) for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const hh = 1 + ((i * 7 + j * 3 + k) % 3); for (let q = 0; q < hh; q++) at(new THREE.BoxGeometry(L * 0.075, 2.5, B * 0.21), cs[(i + j * 2 + q) % 4], -L * 0.29 + i * L * 0.083, 9.3 + q * 2.6, (j - 1.5) * B * 0.22); }
+      else for (let i = 0; i < 4; i++) { at(new THREE.BoxGeometry(L * 0.12, 1.6, B * 0.6), dk, -L * 0.24 + i * L * 0.17, 8.8, 0); at(new THREE.CylinderGeometry(0.35, 0.5, 12, 6), mats.paintWhite, -L * 0.16 + i * L * 0.17, 14, 0); }
+    });
+    bt.build(root, { cast: false });
   }
 
   // ---------- BALIKÇI TEKNELERİ ----------
@@ -1460,9 +1476,7 @@ export function createWorld(renderer, scene, quality) {
       pts.material = w === 'lodos' ? dustMat : snowMat;
       // Lodos: dalgalı, köpüklü, yeşile çalan Boğaz suyu
       const lod = w === 'lodos';
-      mats.water.normalScale.set(lod ? 1.15 : 0.45, lod ? 1.15 : 0.45);
-      mats.water.color.set(lod ? 0x14424b : 0x0b3346); mats.water.roughness = lod ? 0.16 : 0.07;
-      world.waterSpeed = lod ? 4.2 : 1;
+      world.waterSpeed = lod ? 2.2 : w === 'storm' ? 1.8 : 1;
       const snow = w === 'snow' ? 1 : 0;
       groundUniforms.snowAmt.value = snow * 0.8;
       mats.road.roughness = w === 'snow' ? 0.7 : 1;

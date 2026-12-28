@@ -47,20 +47,36 @@ export class Tilt {
   recenter() { this.center = lim(this.raw, -TILT.maxCenter, TILT.maxCenter); this.deg = this.raw; }
   // iOS izni kullanıcı dokunuşu içinde istenmeli; Claude'un tarayıcı görüntüleyicisi ayrıca kendi iznini sorar.
   // Dönen değer: 'ok' | 'denied' | 'none' (sensör verisi gelmiyor)
-  async start() {
+  // izin nesnesi geç gelebilir (dakikaya kadar): oyun açılır açılmaz istenir, düğmeye basınca hazır olur
+  prep() { if (this.perm === undefined) { try { this.perm = window.claude && window.claude.use ? window.claude.use('permissions').catch(() => null) : null; } catch (_) { this.perm = null; } } return this.perm; }
+  // Dönen değer: 'ok' | 'denied' | 'app' (uygulama sensörü vermiyor) | 'wait' (izin verildi, sayfa yenilenecek) | 'none'
+  async start(onWait = () => {}) {
     this.on = true;
     if (this.active) return 'ok';
     const E = window.DeviceOrientationEvent;
     if (!E) return 'none';
-    if (E.requestPermission) { try { if (await E.requestPermission() !== 'granted') return 'denied'; } catch (_) { /* aşağıda veri bekle */ } }
+    const pp = this.prep();
+    if (!pp && E.requestPermission) { try { if (await E.requestPermission() !== 'granted') return 'denied'; } catch (_) { /* aşağıda veri bekle */ } }
     this.listen();
-    await this.wait(1200);
+    await this.wait(900);
     if (this.active) return 'ok';
-    try {
-      const p = window.claude && window.claude.use && await Promise.race([window.claude.use('permissions'), new Promise((r) => setTimeout(r, 4000, null))]);
-      if (p && p.request) { await p.request(['motion']); await this.wait(1200); }
-    } catch (_) { /* izin yok */ }
-    return this.active ? 'ok' : 'none';
+    if (!pp) return 'none';
+    onWait();
+    const p = await Promise.race([pp, this.wait(45000).then(() => null)]);
+    if (this.active) return 'ok';
+    if (!p) return 'app';
+    let st = null;
+    try { st = p.state ? String(await p.state('motion')) : null; } catch (_) { /* bilinmiyor */ }
+    if (st && /unavail/.test(st)) return 'app';
+    let res = null;
+    try { res = p.request ? await p.request(['motion']) : null; } catch (_) { return 'denied'; }
+    if (E.requestPermission) { try { await E.requestPermission(); } catch (_) { /* izin sayfa yenilenince geçerli olur */ } }
+    await this.wait(1800);
+    if (this.active) return 'ok';
+    let t = ''; try { t = JSON.stringify(res) || ''; } catch (_) { /* boş */ }
+    if (/den(ied|y)|refus/i.test(t)) return 'denied';
+    if (/unavail/i.test(t)) return 'app';
+    return /grant|allow|true/i.test(t) ? 'wait' : 'none';
   }
   wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
   steer(dt) {

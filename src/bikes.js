@@ -154,6 +154,7 @@ export function buildRider(pose, col, S, dyn = false) {
   if (dyn) { // viraj ve hız pozları: sola sark, sağa sark, depoya yat
     const a = pose.move ?? 0.5, ko = pose.kneeOut ?? 0.35;
     const T = [{ dx: 0.1 * a, sx: 0.15 * a, dy: 0.05 * a, kl: ko + 1.7 * a, kr: ko * 0.3 }, { dx: -0.1 * a, sx: -0.15 * a, dy: 0.05 * a, kr: ko + 1.7 * a, kl: ko * 0.3 }, { dy: 0.11 * a, dz: 0.07 * a, hz: 0.05 * a, hd: 0.05 * a }].map((k) => riderPose(pose, M, k));
+    T.push(riderPose({ hip: [0, 0.93, 0], sh: [0, 1.4, 0], hand: [0.6, 1.62, 0.12], foot: [0.27, 0.12, 0.05], kneeOut: 0.5 }, M, {})); // yere savrulmuş
     g.children.forEach((c, i) => {
       if (!c.isMesh) return;
       c.geometry.morphAttributes.position = T.map((t) => t.children[i].geometry.attributes.position); c.geometry.morphAttributes.normal = T.map((t) => t.children[i].geometry.attributes.normal); c.updateMorphTargets(); c.frustumCulled = false;

@@ -336,6 +336,20 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
 .thBox code{display:block;padding:10px;border-radius:10px;background:#0c0e12;font-size:12px;word-break:break-all;user-select:all;-webkit-user-select:all}
 .thRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.thRow button{flex:1 1 150px;min-height:44px;border-radius:12px;font-weight:800;color:#fff;background:rgba(255,255,255,.12)}.thRow #thCopy{background:var(--gold);color:#111}
 @media (max-height:420px){#tiltHelp{padding:8px}.thBox{max-width:640px;padding:12px 16px;font-size:12.5px;line-height:1.35}.thBox>b{font-size:15px}.thBox p{margin:4px 0}.thBox ol{margin-bottom:6px}.thBox code{padding:6px 10px}.thRow{margin-top:8px}.thRow button{min-height:40px}}
+/* ---------- Kaza, rüzgâr çekişi, kaydırarak direksiyon ---------- */
+body.crashing #touch,body.crashing #speedo,body.crashing #minimap,body.crashing #modebox{opacity:0;pointer-events:none;transition:opacity .25s}
+body.crashing::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,0,0,.55));animation:hitv .5s ease-out}
+body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);transition:filter 1.6s}
+@keyframes hitv{from{opacity:0;background-color:rgba(255,255,255,.7)}to{opacity:1}}
+#deadBox{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}#deadBox.hidden{display:none}#deadBox .thBox{margin:0}
+#deadRetry{background:var(--red,#e3202e)!important}
+#draft{position:fixed;left:50%;bottom:38%;transform:translateX(-50%);opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;z-index:5}#draft.show{opacity:1}
+#draft b{display:block;font-size:12px;font-style:italic;color:#bfe9ff;text-shadow:0 1px 4px #000}#draft i{display:block;width:130px;height:4px;margin:4px auto 0;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}#draft u{display:block;height:100%;background:#7fd4ff;transform-origin:left;transform:scaleX(0)}
+.thBox small{display:block;margin-top:10px;font-size:11px;color:rgba(255,255,255,.5)}
+body.slide #tRight{opacity:0}
+body.slide #tLeft{width:calc(196px * var(--tbs,1));border-radius:46px;font-size:0!important;z-index:2}
+body.slide #tLeft::before{content:"";width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.5);transform:translateX(var(--sx,0px));box-shadow:0 2px 10px rgba(0,0,0,.4)}
+body.slide #tLeft::after{content:"◀ kaydır ▶";position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.7)}
 /* ---------- Yol seçici ---------- */
 .road{margin-top:6px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.28);border:1px solid var(--line)}
 .road canvas{display:block;width:100%;height:auto}
@@ -457,6 +471,8 @@ body.bikeSel #carBar .nb{display:none}
   <div class="setGrid">
     <section><h4>KONTROLLER</h4>
       <label class="tg"><input type="checkbox" data-k="autoGas"><span>Otomatik gaz <small>Telefonda sadece direksiyon ve fren</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="slide"><span>Kaydırarak direksiyon (telefon)</span></label>
+      <label class="tg"><input type="checkbox" data-k="crash"><span>Ağır kazada düşme ve takla</span></label>
       <label class="tg"><input type="checkbox" data-k="tilt"><span>Eğerek sür <small>Telefonu sağa eğ: sağ, sola eğ: sol</small></span></label>
       <label class="sl"><span>Eğme hassasiyeti</span><input type="range" min="0.6" max="1.6" step="0.05" data-k="tiltSens"></label>
       <label class="sl"><span>Direksiyon hassasiyeti</span><input type="range" min="0.5" max="1.5" step="0.05" data-k="sens"></label>
@@ -490,12 +506,14 @@ body.bikeSel #carBar .nb{display:none}
 
 <div id="rotate"><div class="ph">📱</div><div class="title" style="font-size:26px">Telefonu yan çevir</div><div style="color:#a6abb8;font-size:13px">En iyi deneyim için yatay ekranda oyna.</div><button class="obtn" id="rotateOk" style="margin-top:10px">Dikey devam et</button></div>
 
+<div id="draft" aria-hidden="true"><b>RÜZGÂR ÇEKİŞİ</b><i><u id="draftBar"></u></i></div>
+<div id="deadBox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="deadT"><div class="thBox"><b id="deadT"></b><p id="deadP"></p><div class="thRow"><button id="deadRetry">Tekrar dene</button><button id="deadGarage">Garaja dön</button></div></div></div>
 <div id="tiltHelp" class="hidden" role="dialog" aria-modal="true" aria-labelledby="thT"><div class="thBox">
 <b id="thT">Eğerek sürmek için Chrome’da aç</b>
-<p>Şu an oyunu bir uygulamanın içinde açtın ve bu uygulama telefonun hareket sensörünü oyuna vermiyor.</p>
+<p id="thP"></p>
 <ol><li>Aşağıdaki bağlantıyı kopyala.</li><li>Chrome’u aç, adres çubuğuna yapıştır.</li><li>Hareket izni sorulursa izin ver, sonra yarışta 📱 tuşuna bas.</li></ol>
 <code id="thUrl">https://claude.ai/artifact/4aj1T5c5JfLyGjMzWrm8Lq</code>
-<div class="thRow"><button id="thCopy">Bağlantıyı kopyala</button><button id="thClose">Tuşlarla devam et</button></div></div></div>
+<div class="thRow"><button id="thCopy">Bağlantıyı kopyala</button><button id="thSlide">Parmakla kaydırarak sür</button><button id="thClose">Kapat</button></div><small id="thInfo"></small></div></div>
 <script type="module">/*__BUNDLE__*/</script>
 </body>
 </html>
