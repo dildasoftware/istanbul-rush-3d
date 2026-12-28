@@ -35,7 +35,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Toplanabilirler 2.0: kırılabilir yol çalışması konileri, bariyerler ve manav kasaları; nazar boncukları için yakınlık ipucu.
 - [x] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [x] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
-- [ ] Grafik: prosedürel LUT renk derecelendirme, boya pulu (flake), ıslak yol ışık şeritleri, lodos ve Boğaz sisi.
+- [x] Grafik: boya pulu (prosedürel, UV'siz), ıslak yol ışık şeritleri, Boğaz sisi (LUT yerine mevcut renk derecelendirme gölgelendiricisi ve fotoğraf filtreleri kullanılıyor).
 - [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
 - [x] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
 - [ ] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
@@ -69,3 +69,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:50: Polis kovalamacası 5 yıldıza çıktı (35 sn'de bir artar; 1-2-3-3-4 polis), 3 yıldızdan itibaren oyuncunun 140–220 m önüne çapraz park etmiş iki polis aracıyla barikat (haritada turuncu), yıldız arttıkça iz kaybettirme süresi uzar (6 sn + 1,6 sn/yıldız).
 - 2026-12-28 03:55: Serbest sürüşte 6 yol çalışması bölgesi (şerit kapatan koniler, bariyerler) ve 14 manav tezgâhı (portakal, elma, domates kasaları): çarpınca savrulup düşüyor, 30 sn sonra yerine dönüyor; YIKIM kombo ve ₺. Nazar boncuğuna 55 m yaklaşınca ipucu. Haftalık havuza "koni/kasa devir" görevi eklendi.
 - 2026-12-28 04:05: Sokak rekorları: 24 adlı caddede (Barbaros Bulvarı, Bağdat Caddesi, Çırağan Caddesi …) uçtan 8 m'deki çizgiyi geçince süre başlar, yoldan çıkınca ya da geri dönünce iptal, sonda rekor ve ₺; HUD'da canlı süre ve yüzde. Başlangıç tespiti kare hızından bağımsız (çizgi geçişi).
+- 2026-12-28 04:12: Grafik: araç boyasında bakış açısına göre parlayan metalik pullar (nesne uzayında, UV gerektirmez); yağmurda (gün batımı/gece) en yakın 40 lambanın ıslak asfalttaki yansıması kameraya doğru uzayan ışık şeritleri olarak çiziliyor.

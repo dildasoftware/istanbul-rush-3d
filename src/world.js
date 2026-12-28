@@ -744,6 +744,45 @@ export function createWorld(renderer, scene, quality) {
     }
   }
 
+  // ---------- ISLAK YOL IŞIK ŞERİTLERİ (yağmurda lamba yansımaları kameraya doğru uzar) ----------
+  {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,190,120,0)'); gr.addColorStop(0.15, 'rgba(255,190,120,0.9)'); gr.addColorStop(1, 'rgba(255,190,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
+    const gx = g.createLinearGradient(0, 0, 32, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, 32, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const NS = 40;
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0.5);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10, toneMapped: true });
+    const im = new THREE.InstancedMesh(geo, mat, NS);
+    im.frustumCulled = false; im.visible = false; im.renderOrder = 3;
+    root.add(im);
+    const heads = M.lamps.map((l) => [l.x + Math.sin(l.ang) * 1.75, l.z + Math.cos(l.ang) * 1.75]);
+    const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const near = [];
+    world.updaters.push((dt, t, focus) => {
+      const on = world.weather === 'rain' && (world.timeMode !== 'day') && world.camera;
+      im.visible = !!on;
+      if (!on) return;
+      const cam = world.camera.position;
+      near.length = 0;
+      for (const h of heads) { const dx = h[0] - cam.x, dz = h[1] - cam.z, d2 = dx * dx + dz * dz; if (d2 < 160 * 160 && d2 > 16) near.push([d2, h]); }
+      near.sort((a, b) => a[0] - b[0]);
+      const n = Math.min(NS, near.length);
+      for (let i = 0; i < n; i++) {
+        const h = near[i][1], dx = cam.x - h[0], dz = cam.z - h[1], d = Math.sqrt(near[i][0]);
+        q.setFromAxisAngle(up, Math.atan2(dx, dz));
+        sc.set(1.4, 1, Math.min(26, d * 0.55));
+        ps.set(h[0], 0.07, h[1]);
+        mm.compose(ps, q, sc); im.setMatrixAt(i, mm);
+      }
+      im.count = n; im.instanceMatrix.needsUpdate = true;
+      mat.opacity = 0.5 + (world.nightAmt || 0) * 0.45;
+    });
+  }
+
   // ---------- TABELALAR ----------
   {
     const bt = new Batch();

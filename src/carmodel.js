@@ -170,8 +170,28 @@ function sharedMats() {
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
   return shared;
 }
+// Metalik boya pulu: nesne uzayında sabit, bakış açısına göre parlayan küçük benekler (UV gerektirmez)
+function addFlake(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlakeP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlakeP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlakeP;\nfloat flakeHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 cell = floor(vFlakeP * 160.0);
+          float h = flakeHash(cell);
+          float tw = flakeHash(cell + 7.31);
+          vec3 vd = normalize(vViewPosition);
+          float facing = pow(max(dot(normal, vd), 0.0), 3.0);
+          float glint = step(0.9, h) * smoothstep(0.55, 1.0, fract(tw + dot(vd, vec3(2.3, 1.7, 3.1)) * 0.6));
+          totalEmissiveRadiance += diffuseColor.rgb * glint * facing * 0.22 + vec3(glint * facing * 0.05);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'paintFlake1';
+  return m;
+}
 export function paintMaterial(hex) {
-  return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+  return addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }));
 }
 export function carMaterials() { return sharedMats(); }
 

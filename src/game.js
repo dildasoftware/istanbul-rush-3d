@@ -147,6 +147,7 @@ export async function startGame() {
   await nextFrame();
   let world = null;
   world = createWorld(renderer, scene, settings.quality);
+  world.camera = camera;
   applyQuality();
   applyTimeSetting(true);
   setLoad(0.55, 'Trafik İstanbul usulü ayarlanıyor…');
