@@ -378,6 +378,19 @@ export async function startGame() {
   $('photoExit').onclick = () => exitPhoto();
   $('photoShot').onclick = () => savePhoto();
   $('photoClose').onclick = () => $('photoOut').classList.add('hidden');
+  // Claude içindeki görüntüleyicide dosya kaydetme izin isteyerek yapılır; GitHub Pages'te normal indirme bağlantısı çalışır
+  let dlApi = null;
+  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((a) => { dlApi = a; }).catch(() => {}); } catch (e) { /* yok */ }
+  $('photoDl').onclick = (e) => {
+    if (!dlApi) return;
+    e.preventDefault();
+    const url = $('photoImg').src, b64 = url.split(',')[1] || '';
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    dlApi.save({ filename: 'istanbul-rush.jpg', data: bytes })
+      .then(() => UI.toast('Fotoğraf kaydedildi', 1800))
+      .catch((err) => { if (err && err.code !== 'declined') UI.toast(err && err.code === 'host_unavailable' ? 'Bu uygulama dosya kaydedemiyor: görsele basılı tut' : 'Kaydedilemedi: görsele basılı tutup kaydet', 2600); });
+  };
   $('photoFilters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; photo.filter = FILTERS[+b.dataset.i]; [...$('photoFilters').children].forEach((c) => c.classList.toggle('on', c === b)); };
   input.on('photo', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') enterPhoto(); });
   $('restartBtn').onclick = () => { togglePause(false); startRun(); };
