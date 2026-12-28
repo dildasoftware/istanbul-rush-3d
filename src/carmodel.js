@@ -183,11 +183,12 @@ function addFlake(m) {
           float tw = flakeHash(cell + 7.31);
           vec3 vd = normalize(vViewPosition);
           float facing = pow(max(dot(normal, vd), 0.0), 3.0);
-          float glint = step(0.9, h) * smoothstep(0.55, 1.0, fract(tw + dot(vd, vec3(2.3, 1.7, 3.1)) * 0.6));
-          totalEmissiveRadiance += diffuseColor.rgb * glint * facing * 0.22 + vec3(glint * facing * 0.05);
+          float near = smoothstep(14.0, 4.0, length(vViewPosition));
+          float glint = step(0.94, h) * smoothstep(0.7, 1.0, fract(tw + dot(vd, vec3(2.3, 1.7, 3.1)) * 0.6)) * near;
+          totalEmissiveRadiance += diffuseColor.rgb * glint * facing * 0.16 + vec3(glint * facing * 0.03);
         }`);
   };
-  m.customProgramCacheKey = () => 'paintFlake1';
+  m.customProgramCacheKey = () => 'paintFlake2';
   return m;
 }
 export function paintMaterial(hex) {

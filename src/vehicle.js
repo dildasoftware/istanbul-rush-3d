@@ -234,6 +234,7 @@ export class Vehicle {
         if (rel < 0) {
           const j = -1.3 * rel * k;
           this.vx += j * nx; this.vz += j * nz;
+          if (-rel > hit && -rel > this.impact) this.impactN = [nx, nz];
           hit = Math.max(hit, -rel);
           this.yaw += (fx * a * nz - fz * a * nx) * -rel * 0.03;
         }

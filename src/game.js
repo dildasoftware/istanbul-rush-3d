@@ -47,6 +47,7 @@ import * as UI from './ui.js';
 import { GhostSystem } from './ghost.js';
 import { createCockpit } from './cockpit.js';
 import { createCityLife } from './citylife.js';
+import { createDamageFX } from './damagefx.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createWeekly } from './weekly.js';
 import { CLUBS, findEvent, carUnlocked, unlockText, timeTarget, renderCareer } from './career.js';
@@ -526,6 +527,7 @@ export async function startGame() {
       car.group.traverse((o) => { if (o.isMesh && o !== shadowBlob) o.castShadow = true; });
       scene.add(car.group);
       player = { car, def, paint: def.paints[pi], veh: new Vehicle(def), tailM, headM, flames, spot, beamMat, shadowBlob, setNeon: addNeon(car, def) };
+      player.dfx = createDamageFX(car, def);
     }
     applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
@@ -822,6 +824,7 @@ export async function startGame() {
   }
   function updateDamageHUD() {
     const d = player.veh.damage, el = $('dmg');
+    if (player.dfx) { player.dfx.setCrack(d >= 0.55); if (d < 0.02 && player.dfxDirty) { player.dfx.repair(); player.dfxDirty = false; } if (d > 0.05) player.dfxDirty = true; }
     if (d < 0.01) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     el.classList.toggle('bad', d >= 0.7);
@@ -1168,6 +1171,17 @@ export async function startGame() {
       audio.impact(v.impact);
       if (G.taxi && G.taxi.phase === 'drop') G.taxi.damage += v.impact;
       addDamage((v.impact - 5) * 0.012);
+      if (v.impact > 7 && player.dfx) {
+        // çarpma yönü: engelden uzağa bakan SDF eğimi → aracın yerel koordinatına çevir
+        const g = v.impactN || M.sdfGrad(v.x, v.z);
+        const gx = g[0], gz = g[1];
+        const c = Math.cos(v.h), sn = Math.sin(v.h);
+        // dünya → yerel: yerel x = (c, -s), yerel z = (s, c)
+        const nx = -(gx * c - gz * sn), nz = -(gx * sn + gz * c);
+        const hx = player.def.Wd / 2, hz = player.def.L / 2;
+        const sc = 1 / Math.max(Math.abs(nx) / hx, Math.abs(nz) / hz);
+        player.dfx.dent(nx * sc, 0.62, nz * sc, nx, nz, Math.min(0.24, (v.impact - 6) * 0.016));
+      }
       const [nx, nz] = v.impactN;
       for (let i = 0; i < Math.min(24, v.impact * 1.5); i++) {
         parts.emit(v.x - nx * 1.0, 0.6, v.z - nz * 1.0, (Math.random() - 0.5) * 8 + nx * 4, Math.random() * 5, (Math.random() - 0.5) * 8 + nz * 4, 0.5 + Math.random() * 0.4, 0.12, -0.1, 1.0, 0.7, 0.25, 1, 1);
