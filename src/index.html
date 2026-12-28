@@ -218,6 +218,8 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
   .ibtn{width:36px;height:36px;font-size:15px;border-radius:10px}
   #hud .tl{gap:6px;flex-wrap:wrap;max-width:calc(50vw - 140px)}
   #zone{padding:5px 9px;font-size:11px} #money{padding:6px 9px;font-size:12px} #fuel{padding:5px 8px}
+  /* dokunmatik telefonda sıra listesi hız göstergesiyle çakışıyordu; sıra zaten üstteki kutuda yazıyor (2/4) */
+  body.touch #board{display:none}
 }
 @media (orientation:portrait){
   .mleft{left:12px;right:12px;width:auto;top:auto;bottom:calc(250px + env(safe-area-inset-bottom));max-height:30vh}
