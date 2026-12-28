@@ -108,18 +108,22 @@ export function createWalkers(scene, world, quality) {
       if (!w.alive) { for (const p of meshes) { p[0].setMatrixAt(i, hidden); p[1].setMatrixAt(i, hidden); } umb.setMatrixAt(i, hidden); continue; }
       // arabadan kaç
       let fr = M.shoreFrame(w.side, w.z, w.u);
-      if (car) {
-        const dx = car.x - fr.x, dz = car.z - fr.z, d = Math.hypot(dx, dz);
-        if (d < 8 && car.speed > 1.5) {
+      if (car && car.speed > 1.5) {
+        // aracın önümüzdeki ~1,3 sn'lik yoluna yakın mıyız? (hızlı gelen araca da zamanında kaçsınlar)
+        const rx = fr.x - car.x, rz = fr.z - car.z, v2 = car.vx * car.vx + car.vz * car.vz;
+        const tc = Math.max(0, Math.min(1.3, (rx * car.vx + rz * car.vz) / Math.max(v2, 1e-3)));
+        const cx = car.x + car.vx * tc, cz = car.z + car.vz * tc;
+        const ox = fr.x - cx, oz = fr.z - cz, d = Math.hypot(ox, oz);
+        if (d < 3.2 || Math.hypot(rx, rz) < 6) {
           w.scare = 1.2;
-          // kıyıya dik eksende arabadan uzaklaş (u: kıyıdan içeri mesafe)
-          const toWater = dx * fr.nx + dz * fr.nz; // araba suya bakan taraftaysa pozitif → içeri kaç
-          w.du = toWater > 0 ? 1 : -1;
+          // kıyıya dik eksende aracın yolundan uzaklaş (u: kıyıdan içeri mesafe; n suya bakar)
+          const side = -(ox * fr.nx + oz * fr.nz); // + ise yaya aracın yolunun kara tarafında
+          w.du = Math.abs(side) > 0.2 ? Math.sign(side) : (w.u > 4.3 ? -1 : 1);
         }
       }
       if (w.scare > 0) {
         w.scare -= dt;
-        w.u = Math.max(1.0, Math.min(7.6, w.u + w.du * 4.5 * dt));
+        w.u = Math.max(1.0, Math.min(7.6, w.u + w.du * 6 * dt));
       } else {
         w.u += (w.u0 - w.u) * Math.min(1, dt * 0.8);
         w.z += w.dir * w.sp * dt * fr.tz;
