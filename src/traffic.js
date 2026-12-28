@@ -4,7 +4,7 @@ import { CAR_DEFS, trafficCar, paintMaterial, buildCar } from './carmodel.js';
 import { paths, samplePath, projectOnPath } from './map.js';
 import { Vehicle } from './vehicle.js';
 import { buildBus, buildDolmus, bigVehicleMats } from './bigvehicles.js';
-import { makeRadial } from './textures.js';
+import { makeCarShadow } from './textures.js';
 import { clamp, damp, wrapAngle, mulberry32 } from './util.js';
 
 const COLORS = ['#e9ecef', '#1b1d22', '#6c757d', '#9e2a2b', '#355070', '#adb5bd', '#2a9d8f', '#8d6e63', '#0b3d91', '#f1f3f5'];
@@ -64,7 +64,7 @@ export class Traffic {
     for (const c of this.cars) { if (!this.byLane.has(c.lane)) this.byLane.set(c.lane, []); this.byLane.get(c.lane).push(c); }
     // araçların altında yumuşak temas gölgesi (tek çizim)
     const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
-    this.blob = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: makeRadial('rgba(0,0,0,0.82)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), this.cars.length);
+    this.blob = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: makeCarShadow(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), this.cars.length);
     this.blob.frustumCulled = false; this.blob.renderOrder = 1; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.v4 = new THREE.Vector3(); this.s4 = new THREE.Vector3(); scene.add(this.blob);
     this.update(0, []);
   }
@@ -76,7 +76,7 @@ export class Traffic {
       const L = lane.path.len;
       for (let i = 0; i < arr.length; i++) {
         const c = arr[i];
-        let target = c.cruise;
+        let target = c.cruise, near = false;
         if (arr.length > 1) {
           const ahead = arr[(i + 1) % arr.length];
           let gap = (ahead.s - c.s + L) % L - (ahead.len + c.len) / 2 + 4.4;
@@ -86,12 +86,17 @@ export class Traffic {
         for (const o of obstacles) {
           const dx = o.x - c.x, dz = o.z - c.z;
           const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
-          if (along > 0 && along < 20 + c.len / 2 && side < (c.bike ? 1.5 : 2.8) + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
+          if (along > 0 && along < 20 + c.len / 2 && side < (c.bike ? 1.5 : 2.8) + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); if (along < 9 && c.speed < 1) near = true; }
         }
         if (this.stopAhead) { const d = this.stopAhead(c.x, c.z, fx, fz); if (d != null) target = Math.min(target, Math.max(0, (d - 1) * 0.9)); }
+        // burun buruna kalınca sonsuza kadar beklemez: 1,6 sn sonra korna çalıp geri çekilir, sonra yanından geçer
+        c.block = near ? (c.block || 0) + dt : Math.max(0, (c.block || 0) - dt * 0.5);
+        if (c.block > 1.6 && !(c.back > 0)) { const bh = arr[(i - 1 + arr.length) % arr.length]; c.back = arr.length > 1 && bh !== c && (c.s - bh.s + L) % L < 12 ? 0.01 : 2.2; c.hornT = 1; c.block = 0; if (c.back < 1) c.slip = 5; }
+        if (c.slip > 0) { c.slip -= dt; c.bx += Math.cos(c.h) * -5 * dt; c.bz += Math.sin(c.h) * 5 * dt; target = Math.max(target, 3); }
+        if (c.back > 0) { c.back -= dt; target = -3.4; if (c.back <= 0) c.slip = 4; }
         const a = target > c.speed ? 3 : 9;
-        c.speed = Math.max(0, c.speed + clamp(target - c.speed, -a * dt, a * dt));
-        c.s = (c.s + c.speed * dt) % L;
+        c.speed = Math.max(c.back > 0 ? -3.4 : 0, c.speed + clamp(target - c.speed, -a * dt, a * dt));
+        c.s = (c.s + c.speed * dt + L) % L;
         const p = samplePath(lane.path, c.s, lane.lane);
         const p2 = samplePath(lane.path, c.s + (c.big === 'bus' ? 5 : 2.5), lane.lane);
         c.bx = damp(c.bx, 0, 1.5, dt); c.bz = damp(c.bz, 0, 1.5, dt);

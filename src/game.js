@@ -240,7 +240,7 @@ export async function startGame() {
     const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(2, 10, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); key.shadow.radius = 6; garage.add(key);
   }
-  const garageShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: T.makeRadial('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+  const garageShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: T.makeCarShadow(), transparent: true, depthWrite: false }));
   garageShadow.name = 'golge'; garageShadow.rotation.x = -Math.PI / 2; garageShadow.position.y = 0.09;
   const garageCarHolder = new THREE.Group(); garage.add(garageCarHolder); garageCarHolder.add(garageShadow);
   let garageCar = null, garageRot = 0.6, garageHold = null;
@@ -357,17 +357,23 @@ export async function startGame() {
   const cam = { mode: Math.max(0, Math.min(4, settings.cam | 0)), pos: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, shake: 0, orbit: 0 };
 
   // Kontrol noktası kapısı
-  const gateMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.4, 2.8), toneMapped: false, transparent: true, opacity: 0.9 });
-  const finishTex = T.makeChecker(); finishTex.repeat.set(4, 1);
-  const finishMat = new THREE.MeshBasicMaterial({ map: finishTex, toneMapped: false });
+  const gateSteel = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.45, metalness: 0.7 }), gateBase = new THREE.MeshStandardMaterial({ color: 0xb9b4a8, roughness: 0.9 });
+  const banner = (txt, col) => { const map = T.makeBanner(txt, col); return new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.18, roughness: 0.75 }); };
+  const gateMat = banner('KONTROL', '#c8202a'), finishMat = banner('BİTİŞ', '#14171c');
+  const gateLed = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 0.95, 0.55) });
+  // Çelik kafes yarış kapısı: iki ayak, üstte kafes kiriş, bez pankart, küçük uyarı ışıkları
   function makeGate(width, finish) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(), b = new Batch(), H = 6.2, bar = (x0, y0, z0, x1, y1, z1, r = 0.035) => { const a = new THREE.Vector3(x0, y0, z0), v = new THREE.Vector3(x1, y1, z1).sub(a), q = new THREE.CylinderGeometry(r, r, v.length(), 6); b.add(gateSteel, q, new THREE.Matrix4().compose(a.addScaledVector(v, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize()), new THREE.Vector3(1, 1, 1))); };
     for (const sd of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 6, 10), gateMat); p.position.set(sd * width / 2, 3, 0); g.add(p);
+      const x = sd * width / 2; b.add(gateBase, new THREE.BoxGeometry(1.1, 0.5, 1.1), mtx(x, 0.25, 0));
+      for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) bar(x + dx, 0.4, dz, x + dx, H + 1, dz, 0.045);
+      for (let k = 0; k < 9; k++) { const y0 = 0.5 + k * 0.72, y1 = y0 + 0.72, s = k % 2 ? 1 : -1; for (const q of [-0.2, 0.2]) { bar(x - 0.2 * s, y0, q, x + 0.2 * s, y1, q, 0.02); bar(x + q, y0, -0.2 * s, x + q, y1, 0.2 * s, 0.02); } }
     }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(width, 0.9, 0.2), finish ? finishMat : gateMat); top.position.y = 6; g.add(top);
-    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(width, 5.6), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    curtain.position.y = 2.8; g.add(curtain);
+    for (const [y, z] of [[H, -0.2], [H, 0.2], [H + 1, -0.2], [H + 1, 0.2]]) bar(-width / 2, y, z, width / 2, y, z, 0.045);
+    for (let k = 0; k < 18; k++) { const x0 = -width / 2 + k * width / 18, x1 = x0 + width / 18, s = k % 2; bar(x0, s ? H : H + 1, -0.2, x1, s ? H + 1 : H, -0.2, 0.02); }
+    b.build(g, { cast: true, receive: false });
+    for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(width - 1, 1.05), finish ? finishMat : gateMat); p.position.set(0, H + 0.5, 0.26 * f); if (f < 0) p.rotation.y = Math.PI; g.add(p); }
+    for (const sd of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), gateLed); l.position.set(sd * width / 2, H + 1.15, 0); g.add(l); }
     scene.add(g); g.visible = false;
     return g;
   }
@@ -684,7 +690,7 @@ export async function startGame() {
       const car = buildCar(def, { paint: def.paints[pi], uniqueWheels: 'player-' + def.id, tint: getTune(def.id).tint });
       // Oyuncuya özel ışık malzemeleri (fren lambası vb.)
       const S = carMaterials();
-      const tailM = S.tail.clone(), headM = S.head.clone();
+      const tailM = (def.bike ? S.tail : S.tailC).clone(), headM = (def.bike ? S.head : S.headC).clone();
       car.lights.tail.forEach((m) => (m.material = tailM));
       car.lights.head.forEach((m) => (m.material = headM));
       car.optimize();
@@ -697,7 +703,7 @@ export async function startGame() {
       const spot = new THREE.SpotLight(0xfff1dc, 0, 90, 0.5, 0.45, 1.1);
       spot.position.set(0, 0.8, def.L / 2); spot.target.position.set(0, 0, def.L / 2 + 25);
       car.group.add(spot, spot.target);
-      const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(def.Wd * 1.25, def.L * 1.15), new THREE.MeshBasicMaterial({ map: T.makeRadial('rgba(0,0,0,0.7)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+      const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(def.Wd * (def.bike ? 1.1 : 1.42), def.L * 1.2), new THREE.MeshBasicMaterial({ map: T.makeCarShadow(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
       shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; shadowBlob.material.transparent = true; car.group.add(shadowBlob);
       car.group.traverse((o) => { if (o.isMesh && o !== shadowBlob) o.castShadow = true; });
       scene.add(car.group);
@@ -1819,7 +1825,7 @@ export async function startGame() {
       }
       // Hiç girdi gelmiyorsa yardım ipucu
       G.hintT = (G.hintT || 0) + dt;
-      if (!G.hinted && G.hintT > 7 && Math.abs(player.veh.vf) < 1 && G.countdown <= 0) {
+      if (!G.hinted && G.hintT > 7 && Math.abs(player.veh.vf) < 1 && G.countdown <= 0 && performance.now() - (input.lastKey ?? -1e9) > 6000 && !input.state.throttle && player.veh.damage === 0) {
         G.hinted = true;
         if (!crash.on) UI.toast(touch ? 'Sürmek için sağ alttaki GAZ düğmesine basılı tut' : 'Klavye çalışmıyorsa oyunun üstüne bir kez tıkla, sonra W ya da ↑ tuşuna bas', 4200);
       }
@@ -1903,7 +1909,7 @@ export async function startGame() {
     const q = settings.quality; liveRefl.update(player ? player.veh : cm.position, !live || q === 'low' || perf.reflOff || player.def.bike && cam.mode === 2 ? 0 : touch ? (q === 'high' ? 2 : 1) : q === 'high' ? 3 : 2, player ? [player.car.group, parts.points] : [], 1 / 60);
     world.viewH = renderer.domElement.height;
     if (sc === scene && state !== 'menu') { world.reflect.allowed = settings.quality !== 'low' && !perf.bloomOff; world.reflect.quality = settings.quality; world.reflect.render(cm); }
-    renderer.toneMappingExposure = sc === garage ? 0.82 : (world.exposure || 0.6) * (1 + bolt.f * bolt.f * 1.3);
+    renderer.toneMappingExposure = sc === garage ? 0.72 : (world.exposure || 0.6) * (1 + bolt.f * bolt.f * 1.3);
     const useCockpit = sc === scene && cam.mode === 2 && player && !player.def.bike && state !== 'menu' && state !== 'loading' && state !== 'photo';
     if (composer) {
       renderPass.scene = sc; renderPass.camera = cm;

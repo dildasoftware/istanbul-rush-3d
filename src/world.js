@@ -246,11 +246,11 @@ export function createWorld(renderer, scene, quality) {
     stars.material.opacity = !wet && !snow && !over && !fogW ? 0.9 * clamp((n0 - 0.4) / 0.5, 0, 1) : 0;
     moon.visible = night && !wet && !snow && !over && !fogW;
     // Gece ışıkları
-    const n = world.nightAmt;
-    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 1.05;
-    mats.glass.emissiveIntensity = n * 0.8;
+    const n = world.nightAmt, nw = mode === 'sunset' ? Math.max(n, 0.32) : n; // akşamüstü evlerin ve dükkânların ışıkları yanmaya başlar
+    mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = nw * 1.05;
+    mats.glass.emissiveIntensity = nw * 0.8;
     mats.stone.emissiveIntensity = n * 0.22; mats.ochre.emissiveIntensity = n * 0.2; mats.brick.emissiveIntensity = n * 0.2; if (world.towerMat) world.towerMat.emissiveIntensity = n * 0.32; // Galata Kulesi gece projektörle aydınlanır mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
-    mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
+    mats.win.emissiveIntensity = nw * 1.6; mats.gold.emissiveIntensity = n * 0.8;
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 7 : wet || snow ? 2.5 : 0.15;
     // sokak lambaları: gece tam, karanlık havada kısık
@@ -1532,7 +1532,7 @@ export function createWorld(renderer, scene, quality) {
     { const ly = Math.max(0.1, ld.y), hl = Math.hypot(ld.x, ld.z) || 1, ux = ld.x / hl, uz = ld.z / hl, sy = ly / Math.hypot(hl, ly);
       const a = Math.round((fx * -uz + fz * ux) / snap) * snap, b = Math.round((fx * ux + fz * uz) * sy / snap) * snap / sy; fx = a * -uz + b * ux; fz = a * ux + b * uz; }
     sun.target.position.set(fx, 0, fz);
-    sun.position.set(fx + ld.x * 300, Math.max(30, ld.y * 300), fz + ld.z * 300);
+    sun.position.set(fx + ld.x * 300, Math.max(72, ld.y * 300), fz + ld.z * 300);
     sun.target.updateMatrixWorld();
     sunSprite.position.copy(cam.position).addScaledVector(tmp.copy(sunDir).normalize(), 3000);
     sky.position.copy(cam.position);

@@ -150,3 +150,10 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Kaza kamerası duvara ve denize girmiyor
 - Ölçüm (yazılımsal çizici, 755x340 dokunmatik, orta): çizim 555 → 561, kare 307 → 318 ms. Bilgisayar düzeninde orta ayar yaklaşık %25 daha ağır
 - [ ] Araç gövde modellerinin ayrıntısı, gerçek telefonda FPS ölçümü
+
+### 28.12.2026 21:25 · Dilara'nın laptop kaydından çıkan düzeltmeler
+- [x] Araba ayrıntısı: iç yapılı far ve stoplar, hacimli tamponlar, kaput ve bagaj çizgileri, düzgün cam fitili, Turbo Hatch'in görünmeyen stopları
+- [x] Araç altı temas gölgesi, akşamüstü daha belirgin güneş gölgesi, akşam yanmaya başlayan pencereler
+- [x] Neon kontrol noktası yerine çelik kafes yarış kapısı ve pankart
+- [x] Burun buruna kalınca trafikteki araç geri çekilip yana kayıyor
+- [x] Klavye uyarısı yalnızca hiç tuşa basılmadıysa çıkıyor; garaj ışığı kısıldı

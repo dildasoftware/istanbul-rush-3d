@@ -74,7 +74,7 @@ export const CAR_DEFS = [
     cabin: { a: 0.34, b: 0.76, ws: 0.13, rw: 0.11, roof: 1.4, wBot: 0.9, wTop: 0.78, n: 4.8, pillar: 0.55 },
     head: { type: 'round', xs: [0.62, 0.8], y: 0.7, r: 0.075 },
     tail: { type: 'rect', xs: [0.6, 0.88], y: 0.76, h: 0.1 },
-    grille: { y: 0.7, w: 0.95, h: 0.16 }, plateY: 0.48, plateRY: 0.5,
+    grille: { y: 0.7, w: 0.95, h: 0.16 }, plateY: 0.36, plateRY: 0.67,
     rim: 'classic', rimColor: 0xd9dde2, caliper: 0x444444, exhaust: 'single',
     extras: ['chrome'],
     stats: { maxSpeed: 46, accel: 5.2, grip: 6.4, brake: 10.5, steer: 0.62, mass: 1050, wb: 2.5, drift: 1.0 },
@@ -90,7 +90,7 @@ export const CAR_DEFS = [
     },
     cabin: { a: 0.33, b: 0.975, ws: 0.21, rw: 0.07, roof: 1.44, wBot: 0.9, wTop: 0.7, n: 3.6, roofBlack: true },
     head: { type: 'rect', xs: [0.48, 0.82], y: 0.72, h: 0.11 },
-    tail: { type: 'vert', x: 0.84, y: 0.98, h: 0.18, w: 0.16 },
+    tail: { type: 'vert', x: 0.77, y: 0.79, h: 0.17, w: 0.17 },
     grille: { y: 0.38, w: 1.0, h: 0.2 }, plateY: 0.52, plateRY: 0.62,
     rim: 'spokes', rimColor: 0x1d1f22, caliper: 0x1f6feb, exhaust: 'dual',
     extras: ['roofSpoiler', 'drl'],
@@ -215,6 +215,10 @@ function sharedMats() {
   shared.housing = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.2, metalness: 0.6 });
   shared.head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 0.9, roughness: 0.15 });
   shared.tail = new THREE.MeshStandardMaterial({ color: 0x3a0000, emissive: 0xff1208, emissiveIntensity: 0.7, roughness: 0.2 });
+  { const hm = T.makeLampMaps('head'), tm = T.makeLampMaps('tail');
+    shared.headC = new THREE.MeshPhysicalMaterial({ color: 0xffffff, ...hm, emissive: 0xfff3dc, emissiveIntensity: 0.9, roughness: 0.22, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03 });
+    shared.tailC = new THREE.MeshPhysicalMaterial({ color: 0xffffff, ...tm, emissive: 0xff1c10, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04 });
+    shared.reflector = new THREE.MeshStandardMaterial({ color: 0x8c0d0f, roughness: 0.25, emissive: 0x500505, emissiveIntensity: 0.4 }); }
   shared.drl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 1.2, roughness: 0.2 });
   shared.policeBlue = new THREE.MeshStandardMaterial({ color: 0x1d4fb8, roughness: 0.35, metalness: 0.2 });
   shared.checker = new THREE.MeshStandardMaterial({ map: T.makeChecker(), roughness: 0.4 });
@@ -409,7 +413,7 @@ export function buildCar(def, opts = {}) {
       const cx = Math.abs(pos.getX(i)) / Math.max(0.01, wAt);
       const ramp = t < C.a + C.ws * 0.95 || t > C.b - C.rw * 0.95;
       const isAPillar = ramp && cx > 0.6 && cx < 0.97 && k > 0.3 && k < 0.97;
-      const isSeal = k < 0.1;
+      const isSeal = k < 0.1 && yt - yb > 0.2;
       roofFlags.push(isRoof || isAPillar ? 1 : isPillar || isSeal ? 2 : 0);
     }
   }
@@ -509,9 +513,40 @@ export function buildCar(def, opts = {}) {
     return m;
   }
   const lin = (a, b, n) => [...Array(n)].map((_, i) => a + (b - a) * (i / (n - 1)));
+  // Eğri boyunca süpürülen profil (tampon, çamurluk, çıta): pts [{p, n}], prof [[dışa, yukarı]]
+  const sweep = (pts, prof, mat, vertical = true, taper = 2) => {
+    const gb = new GB(), rows = [], up = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3(), b2 = new THREE.Vector3();
+    pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)].p, c = pts[Math.min(pts.length - 1, i + 1)].p; tg.subVectors(c, a).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); const e = Math.min(1, Math.min(i, pts.length - 1 - i) / taper + (taper > 2 ? 0.02 : 0.25)); rows.push(prof.map(([o, u]) => gb.v(q.p.x + (q.n.x * o + b2.x * u) * e, q.p.y + (q.n.y * o + b2.y * u) * e, q.p.z + (q.n.z * o + b2.z * u) * e, 0, 0, 0, 0, 0))); });
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < prof.length; j++) { const k = (j + 1) % prof.length, q = pts[i], mo = (prof[j][0] + prof[k][0]) / 2, mu = (prof[j][1] + prof[k][1]) / 2; const co = prof.reduce((s2, v) => s2 + v[0], 0) / prof.length; tg.subVectors(pts[i].p, pts[i - 1].p).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); gb.quad(rows[i - 1][j], rows[i][j], rows[i][k], rows[i - 1][k], q.n.x * (mo - co) + b2.x * mu, q.n.y * (mo - co) + b2.y * mu, q.n.z * (mo - co) + b2.z * mu); }
+    const g = gb.build(false); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); visual.add(m); return m;
+  };
+  const wrap = (front, y, back) => { // ön ya da arka yüzü köşelerden dolanan yatay eğri
+    const o = [], n = high ? 14 : 6, zs = front ? L / 2 - back : -L / 2 + back, W0 = HW * 0.9;
+    const flat = (h) => { h.n.y = 0; h.n.normalize(); return h; };
+    for (let k = 0; k <= 3; k++) { const h = hit(-6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), 1, 0, 0); if (h) o.push(flat(h)); }
+    for (let k = 0; k <= n; k++) { const h = hit(lerp(-W0, W0, k / n), y, front ? 6 : -6, 0, 0, front ? -1 : 1); if (h) o.push(flat(h)); }
+    for (let k = 3; k >= 0; k--) { const h = hit(6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), -1, 0, 0); if (h) o.push(flat(h)); }
+    return o.filter((q, i) => i === 0 || q.p.distanceTo(o[i - 1].p) > 0.02);
+  };
+  const bumpProf = (h, d) => [[-0.02, -h / 2], [d * 0.8, -h / 2], [d, -h * 0.3], [d, h * 0.3], [d * 0.8, h / 2], [-0.02, h / 2]];
+  // Gövde renginde tampon: gövdeden ayrı, hafif taşan hacim. Lamba, ızgara ve plaka bunun yüzeyine oturur.
+  // eşit aralıklı yeniden örnekle ve yumuşat: köşede kıvrım ve kırık kalmaz
+  const smooth = (o) => {
+    if (o.length < 4) return o; const L0 = [0]; for (let k = 1; k < o.length; k++) L0.push(L0[k - 1] + o[k].p.distanceTo(o[k - 1].p)); const T0 = L0[L0.length - 1], n = high ? 44 : 12; let q = [];
+    for (let k = 0; k <= n; k++) { const d = T0 * k / n; let j = 1; while (j < o.length - 1 && L0[j] < d) j++; const f = clamp((d - L0[j - 1]) / Math.max(1e-5, L0[j] - L0[j - 1]), 0, 1); q.push({ p: o[j - 1].p.clone().lerp(o[j].p, f), n: new THREE.Vector3() }); }
+    for (let it = 0; it < (high ? 8 : 1); it++) q = q.map((v, k) => (k === 0 || k === n ? v : { p: v.p.clone().multiplyScalar(0.5).addScaledVector(q[k - 1].p, 0.25).addScaledVector(q[k + 1].p, 0.25), n: v.n }));
+    q.forEach((v, k) => { const a = q[Math.max(0, k - 1)].p, b = q[Math.min(n, k + 1)].p; v.n.set(b.z - a.z, 0, a.x - b.x).normalize(); if (v.n.x * v.p.x + v.n.z * v.p.z < 0) v.n.negate(); v.p.addScaledVector(v.n, 0.006); }); return q;
+  };
+  { const E = def.extras; if (!['blackBumper', 'chromeBumper', 'chrome', 'cladding'].some((k) => E.includes(k))) for (const f of [true, false]) {
+    const h = f ? 0.2 : 0.24, y = B.bottom + (f ? 0.14 : 0.17), w = smooth(wrap(f, y, 0.26)); if (w.length < 6) continue;
+    const m = sweep(w, [[-0.03, -h / 2], [0.012, -h / 2], [0.03, -h * 0.34], [0.034, h * 0.1], [0.026, h * 0.36], [0.008, h / 2], [-0.03, h / 2]], paint, true, high ? 9 : 2); m.userData.bumper = true;
+    const rm = new THREE.Mesh(m.geometry, rayMat); rayBody.add(rm); rayBody.updateMatrixWorld(true);
+    if (high) sweep(w.map((q) => ({ p: q.p.clone().setY(y + h / 2 + 0.002), n: q.n })), [[-0.02, -0.004], [0.007, -0.004], [0.007, 0.004], [-0.02, 0.004]], S.black);
+  } }
   const lights = { head: [], tail: [] };
 
   // Farlar
+  const cellUV = (m, i) => { if (!m) return m; const uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, (i + 0.01 + uv.getX(k) * 0.98) / 4); return m; };
   const H = def.head;
   // çamurluk üstünde duran yuvarlak lamba (krom çerçeve, bombeli cam)
   const pod = (x, y, r2, front, mat, list) => {
@@ -519,14 +554,14 @@ export function buildCar(def, opts = {}) {
     const f = front ? 1 : -1, z = h.p.z + f * 0.05, g = new THREE.Group(); g.position.set(x, y, z); if (!front) g.rotation.y = Math.PI; g.rotation.x = front ? -0.1 : 0.1; visual.add(g);
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(r2 * 1.06, r2 * 1.12, 0.24, 28), paint); bowl.rotation.x = Math.PI / 2; bowl.position.z = -0.12; g.add(bowl);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r2 * 1.03, 0.014, 10, 32), S.chrome); g.add(ring);
-    const lens = new THREE.SphereGeometry(r2 * 1.7, 24, 8, 0, Math.PI * 2, 0, 0.62); lens.rotateX(Math.PI / 2); lens.translate(0, 0, -r2 * 1.38); const m = new THREE.Mesh(lens, mat); g.add(m); list.push(m);
+    const lens = new THREE.SphereGeometry(r2 * 1.7, 24, 8, 0, Math.PI * 2, 0, 0.62); lens.rotateX(Math.PI / 2); lens.translate(0, 0, -r2 * 1.38); const m = new THREE.Mesh(lens, mat); { const P = lens.attributes.position, uv = lens.attributes.uv, w = r2 * 1.7 * Math.sin(0.62) * 2; for (let k = 0; k < uv.count; k++) uv.setXY(k, P.getX(k) / w + 0.5, P.getY(k) / w + 0.5); } cellUV(m, 2); g.add(m); list.push(m);
   };
   if (H.type === 'pod') { /* çamurluklar kurulduktan sonra eklenir */ }
   else if (H.type === 'round') {
     for (const sx of [-1, 1]) for (const x of H.xs) {
       const h = hit(sx * x, H.y, 6, 0, 0, -1);
       if (!h) continue;
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(H.r, 18), S.head);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(H.r, 24), S.headC); cellUV(disc, 2);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(H.r + 0.012, 0.013, 6, 20), S.chrome);
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n);
       for (const m of [disc, ring]) { m.position.copy(h.p).addScaledVector(h.n, 0.008); m.quaternion.copy(q); visual.add(m); }
@@ -537,19 +572,8 @@ export function buildCar(def, opts = {}) {
       const xs = lin(sx * H.xs[0], sx * H.xs[1], high ? 12 : 3), vl = (a, b) => (high ? lin(a, b, 6) : [a, b]);
       const hh = H.h, slant = H.type === 'slim' ? 0.035 : 0;
       strip(S.housing, 'front', lin(sx * (H.xs[0] - 0.02), sx * (H.xs[1] + 0.02), high ? 12 : 3), vl(H.y - hh / 2 - 0.02, H.y + hh / 2 + 0.02), 0.004);
-      const m = strip(S.head, 'front', xs, vl(H.y - hh / 2 + slant, H.y + hh / 2), 0.009);
+      const m = cellUV(strip(S.headC, 'front', xs, vl(H.y - hh / 2 + slant, H.y + hh / 2), 0.009), H.type === 'slim' ? 1 : 0);
       if (m) lights.head.push(m);
-      if (high) {
-        for (const f of [0.3, 0.7]) {
-          const px = sx * lerp(H.xs[0], H.xs[1], f);
-          const h2 = hit(px, H.y + slant / 2, 6, 0, 0, -1);
-          if (!h2) continue;
-          const lens = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.045, hh * 0.42), 16), S.chrome);
-          lens.position.copy(h2.p).addScaledVector(h2.n, 0.012);
-          lens.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h2.n);
-          visual.add(lens);
-        }
-      }
       if (def.extras.includes('drl') && high) strip(S.drl, 'front', xs, [H.y - hh / 2 - 0.012, H.y - hh / 2 - 0.002], 0.011);
     }
   }
@@ -557,16 +581,18 @@ export function buildCar(def, opts = {}) {
   const TL = def.tail;
   if (TL.type === 'pod') { /* aşağıda */ }
   else if (TL.type === 'bar') {
-    const m = strip(S.tail, 'rear', lin(-TL.x, TL.x, high ? 26 : 5), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 4) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009);
+    const m = cellUV(strip(S.tailC, 'rear', lin(-TL.x, TL.x, high ? 26 : 5), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 4) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009), 1);
     if (m) lights.tail.push(m);
   } else if (TL.type === 'vert') {
     for (const sx of [-1, 1]) {
-      const m = strip(S.tail, 'rear', lin(sx * (TL.x - TL.w), sx * TL.x, 3), [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.008);
+      strip(S.housing, 'rear', lin(sx * (TL.x - TL.w - 0.012), sx * (TL.x + 0.012), 5), lin(TL.y - TL.h / 2 - 0.012, TL.y + TL.h / 2 + 0.012, 4), 0.004);
+      const m = cellUV(strip(S.tailC, 'rear', lin(sx * (TL.x - TL.w), sx * TL.x, 5), lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 5), 0.009), 3);
       if (m) lights.tail.push(m);
     }
   } else {
     for (const sx of [-1, 1]) {
-      const m = strip(S.tail, 'rear', lin(sx * TL.xs[0], sx * TL.xs[1], high ? 10 : 3), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 6) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009);
+      strip(S.housing, 'rear', lin(sx * (TL.xs[0] - 0.012), sx * (TL.xs[1] + 0.012), high ? 10 : 3), lin(TL.y - TL.h / 2 - 0.012, TL.y + TL.h / 2 + 0.012, high ? 6 : 2), 0.004);
+      const m = cellUV(strip(S.tailC, 'rear', lin(sx * TL.xs[0], sx * TL.xs[1], high ? 10 : 3), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 6) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009), 0);
       if (m) lights.tail.push(m);
     }
   }
@@ -588,22 +614,6 @@ export function buildCar(def, opts = {}) {
   strip(S.plate, 'rear', lin(0.26, -0.26, 4), [def.plateRY - 0.055, def.plateRY + 0.055], 0.01);
   if (high) for (const [d, y] of [['front', def.plateY], ['rear', def.plateRY]]) strip(S.plastic, d, lin(-0.275, 0.275, 4), [y - 0.066, y + 0.066], 0.007);
 
-  // Eğri boyunca süpürülen profil (tampon, çamurluk, çıta): pts [{p, n}], prof [[dışa, yukarı]]
-  const sweep = (pts, prof, mat, vertical = true) => {
-    const gb = new GB(), rows = [], up = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3(), b2 = new THREE.Vector3();
-    pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)].p, c = pts[Math.min(pts.length - 1, i + 1)].p; tg.subVectors(c, a).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); const e = Math.min(1, Math.min(i, pts.length - 1 - i) / 2 + 0.25); rows.push(prof.map(([o, u]) => gb.v(q.p.x + (q.n.x * o + b2.x * u) * e, q.p.y + (q.n.y * o + b2.y * u) * e, q.p.z + (q.n.z * o + b2.z * u) * e, 0, 0, 0, 0, 0))); });
-    for (let i = 1; i < rows.length; i++) for (let j = 0; j < prof.length; j++) { const k = (j + 1) % prof.length, q = pts[i], mo = (prof[j][0] + prof[k][0]) / 2, mu = (prof[j][1] + prof[k][1]) / 2; const co = prof.reduce((s2, v) => s2 + v[0], 0) / prof.length; tg.subVectors(pts[i].p, pts[i - 1].p).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); gb.quad(rows[i - 1][j], rows[i][j], rows[i][k], rows[i - 1][k], q.n.x * (mo - co) + b2.x * mu, q.n.y * (mo - co) + b2.y * mu, q.n.z * (mo - co) + b2.z * mu); }
-    const g = gb.build(false); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); visual.add(m); return m;
-  };
-  const wrap = (front, y, back) => { // ön ya da arka yüzü köşelerden dolanan yatay eğri
-    const o = [], n = high ? 14 : 6, zs = front ? L / 2 - back : -L / 2 + back, W0 = HW * 0.9;
-    const flat = (h) => { h.n.y = 0; h.n.normalize(); return h; };
-    for (let k = 0; k <= 3; k++) { const h = hit(-6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), 1, 0, 0); if (h) o.push(flat(h)); }
-    for (let k = 0; k <= n; k++) { const h = hit(lerp(-W0, W0, k / n), y, front ? 6 : -6, 0, 0, front ? -1 : 1); if (h) o.push(flat(h)); }
-    for (let k = 3; k >= 0; k--) { const h = hit(6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), -1, 0, 0); if (h) o.push(flat(h)); }
-    return o.filter((q, i) => i === 0 || q.p.distanceTo(o[i - 1].p) > 0.02);
-  };
-  const bumpProf = (h, d) => [[-0.02, -h / 2], [d * 0.8, -h / 2], [d, -h * 0.3], [d, h * 0.3], [d * 0.8, h / 2], [-0.02, h / 2]];
   const X0 = def.extras;
   if (X0.includes('blackBumper')) { for (const f of [true, false]) { sweep(wrap(f, 0.5, 0.36), bumpProf(0.17, 0.075), S.plastic); if (high) sweep(wrap(f, 0.545, 0.36), bumpProf(0.018, 0.081), S.chrome); } }
   if (X0.includes('chromeBumper')) for (const f of [true, false]) {
@@ -623,8 +633,8 @@ export function buildCar(def, opts = {}) {
     }
     rayBody.updateMatrixWorld(true);
   }
-  if (H.type === 'pod') for (const sx of [-1, 1]) pod(sx * H.xs[0], H.y, H.r, true, S.head, lights.head);
-  if (TL.type === 'pod') for (const sx of [-1, 1]) pod(sx * TL.xs[0], TL.y, TL.r, false, S.tail, lights.tail);
+  if (H.type === 'pod') for (const sx of [-1, 1]) pod(sx * H.xs[0], H.y, H.r, true, S.headC, lights.head);
+  if (TL.type === 'pod') for (const sx of [-1, 1]) pod(sx * TL.xs[0], TL.y, TL.r, false, S.tailC, lights.tail);
   if (high && !X0.includes('fenders')) {
     // çamurluk ağzı fitili
     const am = X0.includes('chrome') || X0.includes('chromeLine') ? S.chrome : X0.includes('cladding') || X0.includes('blackBumper') ? S.plastic : S.black;
@@ -637,7 +647,7 @@ export function buildCar(def, opts = {}) {
     if (!X0.includes('blackBumper') && !X0.includes('chrome')) for (const sx of [-1, 1]) {
       const yl = B.bottom + 0.16, xi = Math.max(G.w / 2 + 0.06, HW * 0.52), xo = HW * 0.83;
       if (xo - xi > 0.08) { strip(S.black, 'front', lin(sx * xi, sx * xo, 7), [yl - 0.045, yl, yl + 0.045], 0.004); const h = hit(sx * (xi + xo) / 2, yl, 6, 0, 0, -1); if (h) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.03, 18), S.chrome); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n); f.position.copy(h.p).addScaledVector(h.n, 0.008); visual.add(f); } }
-      strip(S.tail, 'rear', lin(sx * HW * 0.58, sx * HW * 0.78, 5), [B.bottom + 0.15, B.bottom + 0.175], 0.006);
+      strip(S.reflector, 'rear', lin(sx * HW * 0.58, sx * HW * 0.78, 5), [B.bottom + 0.15, B.bottom + 0.175], 0.006);
       strip(S.plastic, 'rear', lin(sx * 0.0, sx * HW * 0.8, 9), [B.bottom + 0.03, B.bottom + 0.11], 0.004);
     }
     // silecekler
@@ -645,7 +655,7 @@ export function buildCar(def, opts = {}) {
   }
   if (X0.includes('sideTrim')) for (const side of ['left', 'right']) { strip(S.plastic, side, lin(zF - archR - 0.05, zRr + archR + 0.05, high ? 12 : 4), [0.5, 0.57], 0.012); if (high) strip(S.chrome, side, lin(zF - archR - 0.05, zRr + archR + 0.05, 12), [0.565, 0.573], 0.0135); }
   if (X0.includes('cornerLamp')) for (const sx of [-1, 1]) { if (!shared.amber) shared.amber = new THREE.MeshStandardMaterial({ color: 0xe87a12, emissive: 0xff7a10, emissiveIntensity: 0.12, roughness: 0.25 }); strip(shared.amber, 'front', lin(sx * (H.xs[1] + 0.015), sx * (H.xs[1] + 0.045), 2), [H.y - H.h / 2, H.y + H.h / 2], 0.009); strip(shared.amber, 'rear', lin(sx * (TL.xs[1] - 0.075), sx * TL.xs[1], 3), [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.011); }
-  if (X0.includes('chromeLine') && high) for (const side of ['left', 'right']) { strip(S.chrome, side, lin(zF - archR - 0.04, zRr + archR + 0.04, 14), [0.36, 0.372], 0.007); strip(S.chrome, side, lin(zOf(C.a + 0.02), zOf(C.b - 0.02), 18), (z) => { const y = topY((L / 2 - z) / L); return [y - 0.03, y - 0.012]; }, 0.007); }
+  if (X0.includes('chromeLine') && high) for (const side of ['left', 'right']) { strip(S.chrome, side, lin(zF - archR - 0.04, zRr + archR + 0.04, 14), [0.36, 0.372], 0.007); strip(S.chrome, side, lin(zOf(C.a + 0.02), zOf(C.b - Math.max(0.02, C.rw * 0.75)), 18), (z) => { const y = topY((L / 2 - z) / L); return [y - 0.03, y - 0.012]; }, 0.007); }
   if (X0.includes('rack')) { // tavan bagajı ve bavullar
     const zc = zOf(C.a + (C.b - C.a) * 0.42), h = hit(0, 4, zc, 0, -1, 0, rayCab), y = (h ? h.p.y : C.roof) + 0.07, w = 0.84, d = 0.92, bar = (a, b) => { const v = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, v.length(), 8), S.chrome); m.position.copy(a).addScaledVector(v, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); visual.add(m); }, Q = (x, yy, z) => new THREE.Vector3(x, yy, zc + z);
     for (const sx of [-1, 1]) { bar(Q(sx * w / 2, y, -d / 2), Q(sx * w / 2, y, d / 2)); bar(Q(-w / 2, y, sx * d / 2), Q(w / 2, y, sx * d / 2)); bar(Q(sx * w / 2, y + 0.07, -d / 2), Q(sx * w / 2, y + 0.07, d / 2)); for (const q of [-1, 1]) bar(Q(sx * w / 2, y - 0.13, q * d * 0.42), Q(sx * w / 2, y + 0.07, q * d * 0.42)); }
@@ -673,7 +683,7 @@ export function buildCar(def, opts = {}) {
   // Marşpiyel (koyu alt şerit) ve cam altı fitil çizgisi
   for (const side of ['left', 'right']) {
     strip(S.plastic, side, lin(zF - archR - 0.04, zRr + archR + 0.04, high ? 10 : 4), [B.bottom + 0.04, B.bottom + 0.15], 0.004);
-    if (high) strip(def.extras.includes('chrome') ? S.chrome : S.black, side, lin(zOf(C.a + 0.01), zOf(C.b - 0.01), 16), (z) => { const t = (L / 2 - z) / L; const y = topY(t); return [y - 0.055, y - 0.03]; }, 0.003);
+    if (high) strip(def.extras.includes('chrome') ? S.chrome : S.black, side, lin(zOf(C.a + 0.01), zOf(C.b - Math.max(0.3 * (C.b - C.a) * (C.roofBlack ? 1 : 0), 0.01, C.rw * 0.75)), 16), (z) => { const t = (L / 2 - z) / L; const y = topY(t); return [y - 0.055, y - 0.03]; }, 0.003);
   }
   // Ekstralar
   const X = def.extras;
@@ -691,7 +701,7 @@ export function buildCar(def, opts = {}) {
     const z = zOf(C.b) + 0.12;
     const h = hit(0, 4, z + 0.1, 0, -1, 0, rayCab);
     const y = h ? h.p.y : C.roof;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(halfW(C.b) * 1.35, 0.04, 0.32), S.black);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(halfW(C.b) * C.wTop * 1.36, 0.035, 0.24), S.black);
     sp.position.set(0, y - 0.01, z - 0.12); sp.rotation.x = 0.12; visual.add(sp);
   }
   if (X.includes('splitter')) {
@@ -746,8 +756,7 @@ export function buildCar(def, opts = {}) {
     strip(S.plastic, 'rear', lin(-0.9, 0.9, high ? 10 : 4), [0.45, 0.55], 0.004);
   }
   if (X.includes('chrome')) {
-    strip(S.chrome, 'front', lin(-0.82, 0.82, high ? 12 : 4), [0.46, 0.58], 0.012);
-    strip(S.chrome, 'rear', lin(-0.82, 0.82, high ? 12 : 4), [0.5, 0.62], 0.012);
+    for (const f of [true, false]) { const y = f ? 0.5 : 0.52; sweep(wrap(f, y, 0.3), bumpProf(0.095, 0.085), S.chrome); if (high) { sweep(wrap(f, y, 0.3), bumpProf(0.022, 0.092), S.plastic); for (const sx of [-1, 1]) { const h = hit(sx * 0.34, y, f ? 6 : -6, 0, 0, f ? -1 : 1); if (h) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.1, 4, 10), S.chrome); b.position.set(sx * 0.34, y, h.p.z + (f ? 0.095 : -0.095)); visual.add(b); } } } }
     for (const side of ['left', 'right']) strip(S.chrome, side, lin(zOf(0.06), zOf(0.95), high ? 18 : 5), [0.66, 0.685], 0.004);
   }
   // Yan aynalar: gövdeye bağlı sap + yuvarlatılmış kapak + ayna camı
@@ -765,6 +774,16 @@ export function buildCar(def, opts = {}) {
       const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.05), S.black);
       stalk.position.set(bx + sx * 0.045, y - 0.03, z + 0.01); visual.add(stalk);
     }
+  }
+  // Kaput ve bagaj kesik çizgileri
+  if (high && !opts.openings && !X0.includes('fenders')) {
+    const groove = [[-0.006, -0.0035], [0.004, -0.0035], [0.004, 0.0035], [-0.006, 0.0035]], topLine = (P) => { const o = P.map(([x, z]) => hit(x, 4, z, 0, -1, 0)).filter(Boolean); if (o.length > 3) sweep(o, groove, S.black, false); };
+    const zh = zOf(0.045), zw = zOf(C.a + 0.012), hx = (t) => halfW(t) * 0.8;
+    for (const sx of [-1, 1]) topLine(lin(zh, zw, 12).map((z) => [sx * hx((L / 2 - z) / L), z])); topLine(lin(-hx(0.045), hx(0.045), 13).map((x) => [x, zh]));
+    const deck = L * (1 - C.b) > 0.45, tx = HW * 0.74, yTop = topY(0.985) - 0.03, yLow = Math.min(yTop - 0.12, Math.max(B.bottom + 0.33, def.plateRY - 0.1));
+    if (deck) for (const sx of [-1, 1]) topLine(lin(zOf(C.b + 0.004), zOf(0.975), 8).map((z) => [sx * tx, z]));
+    const back = (P) => { const o = P.map(([x, y]) => hit(x, y, -6, 0, 0, 1)).filter(Boolean); if (o.length > 3) sweep(o, groove, S.black, false); };
+    for (const sx of [-1, 1]) back(lin(yLow, yTop, 8).map((y) => [sx * tx, y])); back(lin(-tx, tx, 14).map((x) => [x, yLow]));
   }
   // Kapı çizgileri ve kolları (yüksek detay)
   if (high) {
@@ -923,7 +942,7 @@ export function trafficCar(def, paintMat, paintHex, look = 0, box = null) {
     const S = sharedMats();
     const dark = new Set([S.black, S.plastic, S.well, S.housing, S.tire]);
     const metal = new Set([S.chrome, S.disc]);
-    const remap = (m) => (dark.has(m) || m.side === THREE.DoubleSide ? S.black : metal.has(m) || m.metalness > 0.8 ? S.chrome : m === S.drl ? S.head : m);
+    const remap = (m) => (dark.has(m) || m.side === THREE.DoubleSide ? S.black : metal.has(m) || m.metalness > 0.8 ? S.chrome : m === S.drl ? S.head : m === S.reflector ? S.black : m);
     // tekerlekler dahil hepsini birleştir (trafikte teker dönüşü önemsiz)
     tpl.group.children.forEach((c) => { c.userData.flatten = true; });
     flattenInto(tpl.group, { keep: (o) => o === tpl.cabMesh, remap });
