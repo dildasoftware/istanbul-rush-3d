@@ -226,7 +226,7 @@ export function createWorld(renderer, scene, quality) {
     const n = world.nightAmt;
     mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 0.75;
     mats.glass.emissiveIntensity = n * 0.9;
-    mats.stone.emissiveIntensity = n * 0.22; mats.ochre.emissiveIntensity = n * 0.2; mats.brick.emissiveIntensity = n * 0.2; mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
+    mats.stone.emissiveIntensity = n * 0.22; mats.ochre.emissiveIntensity = n * 0.2; mats.brick.emissiveIntensity = n * 0.2; if (world.towerMat) world.towerMat.emissiveIntensity = n * 0.32; // Galata Kulesi gece projektörle aydınlanır mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
     mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 4 : wet || snow ? 1.5 : 0.15;
