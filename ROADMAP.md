@@ -163,3 +163,12 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Yaprak dokusu dal ve yaprak ölçeğinde, iki taç biçimi, kart tabanlı servi, çınar kabuğu, ışık geçirgenliği, rüzgârda sallanma
 - [x] Yayalar: yüz, saç, mont, kot, ayakkabı çeşitleri (personMat)
 - Ölçüm (yazılımsal çizici, orta): çizim çağrısı aynı; kare süresi telefon düzeninde %2-12, bilgisayar düzeninde %8-12 arttı
+
+### 29.12.2026 01:47 · Büyük harita
+- [x] Harita 1040 m kareden 1600 m kareye büyüdü (alan 2,4 kat, yol 20 km'den 43 km'ye); boyut artık `M.W` ile tek yerden değişir
+- [x] Yeni bölgeler: Belgrad Ormanı, Polonezköy, Tarabya, Rumeli Feneri, Eyüpsultan, Bayrampaşa, Topkapı surları, Bakırköy, Ataşehir, Çamlıca, Kozyatağı, Maltepe, Bostancı
+- [x] Yeni yapılar (`src/newlands.js`): Yavuz Sultan Selim Köprüsü (eğik askılı), Çamlıca Kulesi, stadyum, kara surları, iki deniz feneri, Prens Adaları, sınır korkuluğu
+- [x] 3 yeni pist (Büyük Boğaz Turu, Belgrad Ormanı, Marmara Sahili), 4 yeni çıkış yolu, 6 trafik döngüsü, 5 istasyon, 3 radar, 2 drift bölgesi, 34 nazar boncuğu
+- [x] Düzeltildi: çimen maskesi kuzey-güney ters düşüyordu; eğik kıyıda sahil yolu daralıyordu; 560 m sınırı oyuncuyu geri ışınlıyordu; `lastGood` önceki sürüşten kalıyordu
+- [x] Uzaktaki ayrıntı çizilmez (`lodAt`), köşe verisi sıkıştırıldı (`compact`), GB tipli dizi kullanır
+- Ölçüm (yazılımsal çizici, orta): telefon düzeninde kare süresi eskiyle aynı ya da biraz düşük, bilgisayar düzeninde yaklaşık %10 yüksek; yükleme yaklaşık 1 sn uzadı; JS belleği 340 MB

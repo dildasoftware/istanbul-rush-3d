@@ -353,7 +353,7 @@ export async function startGame() {
   let racers = [];
   let state = 'loading';
   const G = {};
-  const TKEY = { bogaz: '', yarimada: '_y', kopru: '_k', anadolu: '_a' }; // pist başına ayrı rekor
+  const TKEY = { bogaz: '', yarimada: '_y', kopru: '_k', anadolu: '_a', buyuk: '_b', orman: '_o', marmara: '_m' }; // pist başına ayrı rekor
   const cam = { mode: Math.max(0, Math.min(4, settings.cam | 0)), pos: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, shake: 0, orbit: 0 };
 
   // Kontrol noktası kapısı
@@ -763,6 +763,7 @@ export async function startGame() {
       G.countdown = 3.6;
       input.enabled = false;
     } else {
+      G.lastGood = null; // önceki sürüşün konumuna geri atmasın
       const sp = M.routeSpawn(ev ? 'sahil' : settings.route || 'sahil');
       veh.reset(sp.x, sp.z, sp.heading);
       input.enabled = true;
@@ -1139,7 +1140,7 @@ export async function startGame() {
 
   function respawn() {
     const v = player.veh;
-    const ok = Number.isFinite(v.x + v.z) && Math.abs(v.x) < 540 && Math.abs(v.z) < 540;
+    const ok = Number.isFinite(v.x + v.z) && Math.abs(v.x) < M.W + 20 && Math.abs(v.z) < M.W + 20;
     const lg = G.lastGood || M.spawnPoint(G.mode || 'free');
     const p = M.nearestRoadPoint(ok ? v.x : lg.x, ok ? v.z : lg.z);
     if (!p) return;
@@ -1803,14 +1804,14 @@ export async function startGame() {
       if (crash.on) { crash.update(dt, dt0); const th = crash.thud(); if (th) audio.impact(th); if (crash.state.real > G.crashEnd) crashDone(); }
       if (G.wreckT > 0) { G.wreckT -= dt; player.veh.vx *= Math.exp(-3 * dt); player.veh.vz *= Math.exp(-3 * dt); if (G.wreckT <= 0) towDone(); }
       // sayısal güvenlik: NaN/sonsuz değer ya da harita dışı → yola geri
-      { const v = player.veh; if (!Number.isFinite(v.x + v.z + v.h + v.vx + v.vz + v.y) || Math.abs(v.x) > 560 || Math.abs(v.z) > 560 || v.y < -2) { v.vx = v.vz = v.vy = 0; v.y = 0; v.air = false; v.yaw = 0; respawn(); } }
+      { const v = player.veh; if (!Number.isFinite(v.x + v.z + v.h + v.vx + v.vz + v.y) || Math.abs(v.x) > M.W + 40 || Math.abs(v.z) > M.W + 40 || v.y < -2) { v.vx = v.vz = v.vy = 0; v.y = 0; v.air = false; v.yaw = 0; respawn(); } }
       for (const r of racers) { const v = r.veh; if (!Number.isFinite(v.x + v.z + v.h)) { const p = M.samplePath(M.paths.race, r.s || 0); v.reset(p.x, p.z, Math.atan2(p.dx, p.dz)); } }
       if (M.sdfAt(player.veh.x, player.veh.z) > 1.5 && Number.isFinite(player.veh.x)) G.lastGood = { x: player.veh.x, z: player.veh.z };
       // takılma güvenliği
       if (!crash.on && M.sdfAt(player.veh.x, player.veh.z) < -0.3) { G.stuck += dt; if (G.stuck > 0.6) { respawn(); G.stuck = 0; } } else G.stuck = 0;
       // trafik
       traffic.night = world.nightAmt;
-      traffic.update(dt, [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh)]);
+      traffic.focus = player.veh; traffic.update(dt, [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh)]);
       if (G.mode === 'police') {
         const res = police.update(dt, player.veh, time);
         police.syncVisuals(dt);

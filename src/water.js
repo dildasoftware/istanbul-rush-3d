@@ -15,7 +15,7 @@ function waveTex() { // döşenebilir dalga: xy eğim, z yükseklik
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 function shoreTex() { // z'ye göre batı ve doğu kıyısının x'i
-  const N = 1024, d = new Uint16Array(N * 4), hf = THREE.DataUtils.toHalfFloat; for (let i = 0; i < N; i++) { const z = -520 + 1040 * i / (N - 1); d[i * 4] = hf(M.shoreW(z)); d[i * 4 + 1] = hf(M.shoreE(z)); d[i * 4 + 3] = hf(1); }
+  const N = 1024, d = new Uint16Array(N * 4), hf = THREE.DataUtils.toHalfFloat; for (let i = 0; i < N; i++) { const z = -M.W + 2 * M.W * i / (N - 1); d[i * 4] = hf(M.shoreW(z)); d[i * 4 + 1] = hf(M.shoreE(z)); d[i * 4 + 3] = hf(1); }
   const t = new THREE.DataTexture(d, N, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 export function createWater(quality) {
@@ -35,7 +35,7 @@ export function createWater(quality) {
       float hs(float n){ return fract(sin(n * 127.1) * 43758.5453); }
       void main(){
         vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec2 p = vP.xz;
-        float shW = p.x - texture2D(st, vec2((p.y + 520.0) / 1040.0, 0.5)).r, shE = texture2D(st, vec2((p.y + 520.0) / 1040.0, 0.5)).g - p.x, sh = min(shW, shE);
+        float shW = p.x - texture2D(st, vec2((p.y + ${M.W.toFixed(1)}) / ${(2 * M.W).toFixed(1)}, 0.5)).r, shE = texture2D(st, vec2((p.y + ${M.W.toFixed(1)}) / ${(2 * M.W).toFixed(1)}, 0.5)).g - p.x, sh = min(shW, shE);
         // akıntı ortada hızlı, kıyıda yavaş
         float cur = t * (0.55 + 0.75 * smoothstep(0.0, 70.0, sh)); vec2 fl = vec2(t * 0.10, t * 0.95);
         vec4 a = texture2D(wt, (p - fl) / 23.0), b = texture2D(wt, (p.yx * vec2(1.0, -1.0) + vec2(t * 0.62, t * 0.34)) / 9.3), c = texture2D(wt, (p + vec2(t * 0.4, -t * 1.5)) / 83.0);
@@ -53,7 +53,7 @@ export function createWater(quality) {
         vec3 sky = mix(skyH, skyZ, pow(ry, 0.48));
         // karşı kıyının koyu yansıması
         float land = smoothstep(0.17, 0.05, ry) * smoothstep(60.0, 10.0, sh) ; sky *= 1.0 - 0.45 * land;
-        float sd = smoothstep(16.0, 0.0, sh + a.b * 3.0) * step(0.0, sh) * step(abs(p.y), 520.0);
+        float sd = smoothstep(16.0, 0.0, sh + a.b * 3.0) * step(0.0, sh) * step(abs(p.y), ${M.W.toFixed(1)});
         vec3 body = mix(deep, shal, sd * 0.55 + 0.10 * a.b * nr) * (0.75 + 0.5 * a.b * md);
         body += shal * pow(max(dot(-V, sunD), 0.0), 3.0) * a.b * 0.35 * (1.0 - night);
         vec3 col = mix(body, sky, F);
@@ -63,7 +63,7 @@ export function createWater(quality) {
         if (night > 0.01) { float az = atan(V.x, V.z) * 95.0 + s.x * 9.0, id = floor(az), f = fract(az) - 0.5, on = step(0.52, hs(id)); vec3 lc = mix(vec3(1.0, 0.62, 0.28), vec3(0.95, 0.85, 0.7), hs(id + 7.0)); lc = mix(lc, vec3(0.6, 0.35, 1.0), step(0.9, hs(id + 3.0)));
           col += lc * on * exp(-f * f * 22.0) * smoothstep(0.30, 0.75, a.b * 0.5 + b.b * 0.5 + s.y * 0.5) * night * 0.55 * smoothstep(0.32, 0.05, V.y) * smoothstep(8.0, 60.0, dist); }
         // köpük: rıhtım dibi ve sert havada dalga başları
-        foam += smoothstep(1.7, 0.0, sh + (b.b - 0.5) * 2.2 + sin(t * 1.1 + p.y * 0.22) * 0.5) * step(-0.5, sh) * step(abs(p.y), 520.0) * 0.75;
+        foam += smoothstep(1.7, 0.0, sh + (b.b - 0.5) * 2.2 + sin(t * 1.1 + p.y * 0.22) * 0.5) * step(-0.5, sh) * step(abs(p.y), ${M.W.toFixed(1)}) * 0.75;
         foam += smoothstep(0.80, 0.95, a.b * 0.62 + b.b * 0.42) * smoothstep(1.25, 2.0, amp) * 0.8 * md;
         col = mix(col, (skyH * 0.75 + sunC * 0.05) * 0.95, clamp(foam, 0.0, 0.85));
         gl_FragColor = vec4(col, 1.0);

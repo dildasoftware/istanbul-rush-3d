@@ -46,6 +46,9 @@ export function createActivities(scene, records, save, ui, audio) {
     { name: 'FSM Köprüsü', road: M.BRIDGES[0].road, z: M.BRIDGES[0].z, mid: true },
     { name: 'Beşiktaş Radarı', road: M.sahilWRoad, z: 145 },
     { name: 'Üsküdar Radarı', road: M.sahilERoad, z: 120 },
+    { name: 'Üçüncü Köprü', road: M.BRIDGES[2].road, z: M.BRIDGES[2].z, mid: true },
+    { name: 'Tarabya Radarı', road: M.sahilWRoad, z: -530 },
+    { name: 'Bostancı Radarı', road: M.sahilERoad, z: 545 },
   ];
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.6, roughness: 0.4 });
   const camMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
@@ -80,6 +83,8 @@ export function createActivities(scene, records, save, ui, audio) {
     { name: 'Bebek Virajları', road: M.sahilWRoad, z0: -235, z1: -95 },
     { name: 'Üsküdar Sahili', road: M.sahilERoad, z0: 30, z1: 185 },
     { name: 'Moda Sahili', road: M.sahilERoad, z0: 230, z1: 400 },
+    { name: 'Orman Virajları', road: M.roads.find((r) => r.name === 'Belgrad Ormanı Yolu'), whole: true },
+    { name: 'Yedikule Sahili', road: M.sahilWRoad, z0: 440, z1: 640 },
   ];
   const gateMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.4, 2.4), toneMapped: false, transparent: true, opacity: 0.85 });
   const zoneGate = (x, z, h, w) => {
@@ -91,7 +96,7 @@ export function createActivities(scene, records, save, ui, audio) {
   };
   zoneDefs.forEach((d, i) => {
     const r = d.road, f = r === M.sahilWRoad ? M.sahilW : M.sahilE;
-    const s0 = roadProject(r, f(d.z0), d.z0).s, s1 = roadProject(r, f(d.z1), d.z1).s;
+    const s0 = d.whole ? 40 : roadProject(r, f(d.z0), d.z0).s, s1 = d.whole ? r.len - 40 : roadProject(r, f(d.z1), d.z1).s;
     const a = M.pointAt(r, Math.min(s0, s1)), b = M.pointAt(r, Math.max(s0, s1));
     const g1 = zoneGate(a.x, a.z, Math.atan2(a.dx, a.dz), r.w + 2);
     const g2 = zoneGate(b.x, b.z, Math.atan2(b.dx, b.dz), r.w + 2);
@@ -109,7 +114,7 @@ export function createActivities(scene, records, save, ui, audio) {
   halo.scale.setScalar(3.2); nz.add(halo);
   const rnd = mulberry32(2023);
   const spots = [];
-  for (let tries = 0; tries < 4000 && spots.length < 20; tries++) {
+  for (let tries = 0; tries < 4000 && spots.length < 34; tries++) {
     const r = M.roads[Math.floor(rnd() * M.roads.length)];
     if (r.kind === 'bridge') continue;
     const p = M.pointAt(r, rnd() * r.len);
@@ -242,10 +247,10 @@ export function createActivities(scene, records, save, ui, audio) {
     const zones = M.ramps.length ? [] : [];
     const streets = M.roads.filter((r) => r.kind === 'street' && r.pts.length === 2 && r.len > 120);
     let made = 0;
-    for (let tries = 0; tries < 400 && made < 6; tries++) {
+    for (let tries = 0; tries < 700 && made < 10; tries++) {
       const r = streets[Math.floor(rnd() * streets.length)];
       const p = M.pointAt(r, 30 + rnd() * (r.len - 60));
-      if (Math.abs(p.x) > 480 || Math.abs(p.z) > 480 || M.ramps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 60) || zones.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 120)) continue;
+      if (Math.abs(p.x) > M.W - 40 || Math.abs(p.z) > M.W - 40 || M.ramps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 60) || zones.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 120)) continue;
       if (M.sdfAt(p.x, p.z) < r.w / 2 - 0.5) continue;
       const nx = -p.dz, nz = p.dx, off = r.w / 4;
       zones.push({ x: p.x, z: p.z });
@@ -259,12 +264,12 @@ export function createActivities(scene, records, save, ui, audio) {
     A.workZones = zones;
     // manav kasaları: kaldırım kenarında
     let crates = 0;
-    for (let tries = 0; tries < 600 && crates < 14; tries++) {
+    for (let tries = 0; tries < 1100 && crates < 26; tries++) {
       const r = streets[Math.floor(rnd() * streets.length)];
       const p = M.pointAt(r, 20 + rnd() * (r.len - 40));
       const side = rnd() < 0.5 ? -1 : 1, nx = -p.dz * side, nz = p.dx * side, o = r.w / 2 + 1.4;
       const x = p.x + nx * o, z = p.z + nz * o;
-      if (Math.abs(x) > 480 || Math.abs(z) > 480 || M.sdfAt(x, z) < 0.9 || M.isWaterXZ(x, z)) continue;
+      if (Math.abs(x) > M.W - 40 || Math.abs(z) > M.W - 40 || M.sdfAt(x, z) < 0.9 || M.isWaterXZ(x, z)) continue;
       const f = ['orange', 'apple', 'tomato'];
       for (let k = 0; k < 3; k++) items.push({ kind: f[(crates + k) % 3], x: x + p.dx * (k - 1) * 0.7, z: z + p.dz * (k - 1) * 0.7, h: Math.atan2(p.dx, p.dz) });
       crates++;
@@ -395,6 +400,12 @@ export function createActivities(scene, records, save, ui, audio) {
   // ---------------- GÜNCELLEME (serbest sürüş) ----------------
   A.update = (dt, t, veh, driftDelta) => {
     const out = { money: 0 };
+    // uzaktaki tabela, kapı, rampa ve boncuklar çizilmez (büyük haritada çizim sayısı artmasın)
+    { const nr = (o) => Math.abs(o.x - veh.x) < 300 && Math.abs(o.z - veh.z) < 300;
+      for (const r of A.radars) r.group.visible = r.line.visible = nr(r);
+      for (const n of A.nazars) n.g.visible = !n.got && nr(n);
+      for (const z of A.zones) for (const g of z.gates) g.visible = nr(g.position);
+      for (const r of A.ramps) r.group.visible = r.sign.visible = nr(r); }
     // radarlar
     for (const r of A.radars) {
       const d = (veh.x - r.x) * r.dx + (veh.z - r.z) * r.dz;

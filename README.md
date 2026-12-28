@@ -18,7 +18,7 @@
 - **6 mod:**
   - Kariyer: semt kulüpleri ve patron yarışları
   - Serbest Sürüş: hız radarları, drift bölgeleri, rampalar ve 20 gizli nazar boncuğu
-  - Yarış: 3 rakiple iki pist; Boğaz Turu (2,25 km, 2 tur, iki köprü) ve Tarihi Yarımada (0,87 km, 4 tur, Ayasofya ile Sultanahmet Camii arasından). Menüde pist seçimi ve önizlemesi var.
+  - Yarış: 3 rakiple yedi pist: Boğaz Turu, İki Köprü, Tarihi Yarımada, Anadolu Yakası, Büyük Boğaz Turu, Belgrad Ormanı ve Marmara Sahili. Menüde pist seçimi ve önizlemesi var.
   - Zamana Karşı: iki pistte de tek tur; her pistin kendi hayalet arabası ve rekoru var
   - Taksi Görevi: yolcu alıp zamanında bırakıyorsun, ₺ kazanıyorsun
   - Polis Kovalamacası: 5 aranma seviyesi ve barikatlar; 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun
@@ -83,7 +83,7 @@ Oyun kumandası da çalışır: RT gaz, LT fren, sol çubuk direksiyon, A el fre
 
 ## Geliştirme
 
-Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/tilttest.mjs` (eğerek sürüş), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
+Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada|kopru|anadolu|buyuk|orman|marmara]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/tilttest.mjs` (eğerek sürüş), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
 
 
 ```bash

@@ -16,7 +16,7 @@ export const MODES = [
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
 const WEATHERS = [['clear', 'Açık'], ['cloudy', 'Kapalı'], ['rain', 'Yağmur'], ['storm', 'Fırtına'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
-const TRACKS = [['bogaz', 'Boğaz Turu'], ['kopru', 'İki Köprü'], ['yarimada', 'Tarihi Yarımada'], ['anadolu', 'Anadolu Yakası']];
+const TRACKS = [['bogaz', 'Boğaz Turu'], ['kopru', 'İki Köprü'], ['yarimada', 'Tarihi Yarımada'], ['anadolu', 'Anadolu Yakası'], ['buyuk', 'Büyük Boğaz Turu'], ['orman', 'Belgrad Ormanı'], ['marmara', 'Marmara Sahili']];
 const isLap = (s) => s.mode === 'race' || s.mode === 'time';
 // yarışta pist, diğer modlarda çıkış yolu seçilir
 const roadOf = (s) => (isLap(s) ? TRACKS : M.ROUTES.map((r) => [r.id, r.name])).find((x) => x[0] === (isLap(s) ? s.track || 'bogaz' : s.route || 'sahil')) || TRACKS[0];
@@ -144,7 +144,7 @@ export function showRecords(rec, extra = '') {
     ${rec.race_a != null || rec.time_a != null ? `<div class="row">Anadolu yarış · tur <b>${fmtTime(rec.race_a)} · ${fmtTime(rec.time_a)}</b></div>` : ''}
     <div class="row">Bakiye <b style="color:#ffc531">₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
     <div class="row">Taksi yolcusu <b>${rec.rides || 0}</b></div>
-    <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/20</b></div>
+    <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/34</b></div>
     <div class="row">Hız radarı <b>${Object.keys(rec.radar || {}).length}/6</b></div>
     <div class="row">Polisten kaçış <b>${rec.escapes || 0}</b></div>
     <div class="row">Kariyer <b>${Object.keys(rec.career || {}).length}/15</b></div>
@@ -207,10 +207,10 @@ export class Speedo {
 export class Minimap {
   constructor(canvas) {
     this.c = canvas; this.g = canvas.getContext('2d');
-    const S = 1040, k = 1; // 1 px = 1 m
+    const S = M.W * 2, k = 0.75; this.k = k; // 0,75 px = 1 m: büyük haritada telefon belleğini korur
     const off = document.createElement('canvas'); off.width = off.height = S * k;
     const g = off.getContext('2d');
-    g.fillStyle = '#1b2a35'; g.fillRect(0, 0, S, S);
+    g.scale(k, k); g.fillStyle = '#1b2a35'; g.fillRect(0, 0, S, S);
     // kara
     g.fillStyle = '#2b2f36';
     for (const side of [-1, 1]) {
@@ -235,7 +235,7 @@ export class Minimap {
     // simge yapılar
     const L = M.landmarks;
     g.fillStyle = '#ffc531';
-    for (const k2 of ['mosqueEU', 'mosqueAS', 'tower', 'kizKulesi', 'ortakoy']) if (L[k2]) { g.beginPath(); g.arc(L[k2].x + M.W, L[k2].z + M.W, 9, 0, Math.PI * 2); g.fill(); }
+    for (const k2 of ['mosqueEU', 'mosqueAS', 'tower', 'kizKulesi', 'ortakoy', 'tvTower', 'stadium']) if (L[k2]) { g.beginPath(); g.arc(L[k2].x + M.W, L[k2].z + M.W, 9, 0, Math.PI * 2); g.fill(); }
     this.off = off;
   }
   draw(px, pz, h, markers, zoom = 0.85) {
@@ -248,7 +248,7 @@ export class Minimap {
     g.rotate(h + Math.PI);
     const z = zoom * (W / 190);
     g.scale(z, z);
-    g.drawImage(this.off, -(px + M.W), -(pz + M.W));
+    g.drawImage(this.off, -(px + M.W), -(pz + M.W), M.W * 2, M.W * 2);
     for (const m of markers) {
       g.fillStyle = m.color;
       g.beginPath(); g.arc(m.x - px, m.z - pz, (m.r || 4) / z * 2.2, 0, Math.PI * 2); g.fill();

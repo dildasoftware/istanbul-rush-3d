@@ -118,7 +118,7 @@ export function windowDepth(m, steps = 7) {
   return m;
 }
 export function buildLampMap() {
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+  const S = matchMedia('(pointer: coarse)').matches ? 1024 : 1536, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   const s = S / (M.W * 2), R = 15 * s;
   for (const l of M.lamps) {

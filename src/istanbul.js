@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './map.js';
-import { mtx } from './geom.js';
+import { mtx, compact } from './geom.js';
 import { mulberry32, clamp } from './util.js';
 
 // ---------- köşe renkli birleştirici ----------
@@ -26,7 +26,7 @@ export class VC {
     if (!this.geos.length) return null;
     const merged = mergeGeometries(this.geos, false);
     this.geos.forEach((g) => g.dispose()); this.geos = [];
-    merged.computeBoundingSphere();
+    merged.computeBoundingSphere(); compact(merged, !!(mat.map || mat.normalMap || mat.emissiveMap));
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = cast; mesh.receiveShadow = true;
     parent.add(mesh);
@@ -501,10 +501,9 @@ export function buildIstanbul(root, world, mats, quality) {
       geo.attributes.position.needsUpdate = true; geo.attributes.aLife.needsUpdate = true;
     });
   }
-  for (const ch of chunks.values()) {
-    ch.vc.build(propMat, root, !low);
-    ch.glass.build(glassMat, root, false);
-    ch.glow.build(glowMat, root, false);
+  for (const [k, ch] of chunks) {
+    const z = (+k.slice(1) + 0.5) * 260 - 520, x = k[0] === 'w' ? M.shoreW(z) : M.shoreE(z);
+    for (const m of [ch.vc.build(propMat, root, !low), ch.glass.build(glassMat, root, false), ch.glow.build(glowMat, root, false)]) world.lodAt(m, x, z, 460);
   }
   if (lines.length) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));

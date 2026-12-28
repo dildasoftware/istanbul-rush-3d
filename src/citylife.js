@@ -50,7 +50,7 @@ export function createCityLife(scene, world, quality) {
     }
   }
   if (parts.length) { const m = new THREE.Mesh(mergeGeometries(parts, false), mat); m.castShadow = quality !== 'low'; scene.add(m); parts.forEach((g) => g.dispose()); }
-  const lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), Math.max(1, lamps.length));
+  const lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 7, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), Math.max(1, lamps.length));
   const m4 = new THREE.Matrix4();
   lamps.forEach((l, i) => { m4.makeTranslation(l.x, l.y, l.z); lampMesh.setMatrixAt(i, m4); lampMesh.setColorAt(i, new THREE.Color(0, 0, 0)); });
   lampMesh.count = lamps.length;

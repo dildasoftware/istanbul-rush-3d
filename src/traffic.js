@@ -12,6 +12,7 @@ const V_UP = new THREE.Vector3(0, 1, 0);
 const matCache = new Map();
 const paintFor = (hex) => { if (!matCache.has(hex)) matCache.set(hex, paintMaterial(hex)); return matCache.get(hex); };
 
+const FAR = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 270 : 380;
 export class Traffic {
   constructor(scene, quality) {
     this.scene = scene; this.cars = [];
@@ -68,7 +69,7 @@ export class Traffic {
     this.blob.frustumCulled = false; this.blob.renderOrder = 1; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.v4 = new THREE.Vector3(); this.s4 = new THREE.Vector3(); scene.add(this.blob);
     this.update(0, []);
   }
-  setVisible(v) { this.blob.visible = v; for (const c of this.cars) c.mesh.group.visible = v; }
+  setVisible(v) { this.shown = v; this.blob.visible = v; for (const c of this.cars) c.mesh.group.visible = v; }
   update(dt, obstacles) {
     if (this.night !== this._night) { this._night = this.night; for (const m of bigVehicleMats()) m.emissiveIntensity = (this.night || 0) * 1.2; }
     for (const [lane, arr] of this.byLane) {
@@ -104,7 +105,8 @@ export class Traffic {
         if (dt > 0) { c.vx = (nx - c.x) / dt; c.vz = (nz - c.z) / dt; }
         c.x = nx; c.z = nz;
         const h0 = c.h; c.h = Math.atan2(p2.x - p.x, p2.z - p.z);
-        const g = c.mesh.group;
+        const g = c.mesh.group, F = this.focus;
+        if (F && this.shown !== false) g.visible = Math.abs(F.x - c.x) < FAR && Math.abs(F.z - c.z) < FAR; // çok uzaktaki araç çizilmez
         const gy = this.groundAt ? this.groundAt(c.x, c.z) : 0;
         g.position.set(c.x, gy, c.z); g.rotation.y = c.h;
         if (c.bike && dt > 0) { c.lean = damp(c.lean, clamp(-wrapAngle(c.h - h0) / dt * c.speed / 9.81, -0.6, 0.6), 5, dt); g.rotation.z = c.lean; }

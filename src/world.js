@@ -11,19 +11,42 @@ import * as M from './map.js';
 import * as T from './textures.js';
 import { mulberry32, valueNoise, clamp, lerp } from './util.js';
 
-import { mtx, Batch, GB } from './geom.js';
+import { mtx, Batch, GB, compact } from './geom.js';
+import { buildNewlands } from './newlands.js';
 import { buildIstanbul, inYaliFootprint, makeShopAtlas } from './istanbul.js';
 export { mtx };
 
-const CH = 4, CHS = (M.W * 2) / CH;
+const CH = 6, CHS = (M.W * 2) / CH;
 const PALETTE_FAR = [[0.95, 0.9, 0.82], [0.9, 0.84, 0.76], [0.98, 0.95, 0.9], [0.86, 0.78, 0.7], [0.95, 0.86, 0.78], [0.82, 0.84, 0.86]];
 const chunkOf = (x, z) => clamp(Math.floor((x + M.W) / CHS), 0, CH - 1) + CH * clamp(Math.floor((z + M.W) / CHS), 0, CH - 1);
 
+// Parça ayrıntısı uzakta çizilmez: harita büyüse de kare maliyeti aynı kalır
+const lod = [];
+const lodAt = (m, x, z, d, dx = d) => { if (m) lod.push({ m, x, z, d, dx }); return m; };
+const lodAdd = (m, ci, near) => lodAt(m, (ci % CH + 0.5) * CHS - M.W, (Math.floor(ci / CH) + 0.5) * CHS - M.W, (matchMedia('(pointer: coarse)').matches ? near * 0.72 : near) + CHS * 0.5);
+// Bütün haritayı kaplayan tek örgüyü (şerit çizgileri, bordürler) parçalara böler: yalnız yakındakiler çizilir
+function splitBuild(gb, colors, mat, near, root) {
+  const part = new Map(), out = [], I = gb.i, P = gb.p;
+  for (let k = 0; k < gb.ni; k += 3) {
+    const ci = chunkOf((P[I[k] * 3] + P[I[k + 1] * 3] + P[I[k + 2] * 3]) / 3, (P[I[k] * 3 + 2] + P[I[k + 1] * 3 + 2] + P[I[k + 2] * 3 + 2]) / 3);
+    let q = part.get(ci); if (!q) part.set(ci, q = { gb: new GB(), map: new Map() });
+    const T3 = [0, 0, 0];
+    for (let j = 0; j < 3; j++) {
+      const v = I[k + j]; let n = q.map.get(v);
+      if (n === undefined) { n = q.gb.v(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], gb.n[v * 3], gb.n[v * 3 + 1], gb.n[v * 3 + 2], gb.u[v * 2], gb.u[v * 2 + 1], gb.c[v * 3], gb.c[v * 3 + 1], gb.c[v * 3 + 2]); q.map.set(v, n); }
+      T3[j] = n;
+    }
+    q.gb.ix(...T3);
+  }
+  for (const [ci, q] of part) { const m = new THREE.Mesh(compact(q.gb.build(colors), !!(mat.map || mat.normalMap)), mat); m.receiveShadow = true; root.add(m); lodAdd(m, ci, near); out.push(m); }
+  return out;
+}
 // ======================================================================
 export const isWet = (w) => w === 'rain' || w === 'storm';
 export function createWorld(renderer, scene, quality) {
   const rnd = mulberry32(2026);
-  const world = { scene, nightAmt: 0, weather: 'clear', updaters: [], ledMeshes: [], flags: [] };
+  lod.length = 0;
+  const world = { lodAt, scene, nightAmt: 0, weather: 'clear', updaters: [], ledMeshes: [], flags: [] };
   const hi = quality === 'high', low = quality === 'low';
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -41,26 +64,26 @@ export function createWorld(renderer, scene, quality) {
   // ---------- malzemeler ----------
   const mats = {};
   // Zemin: parke taşı + park maskesi (çimen) + kar örtüsü, tek malzeme
-  const parkCanvas = document.createElement('canvas'); parkCanvas.width = parkCanvas.height = 512;
+  const parkCanvas = document.createElement('canvas'); parkCanvas.width = parkCanvas.height = 768;
   {
-    const g = parkCanvas.getContext('2d'); const img = g.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
-      const wx = (x + 0.5) / 512 * M.W * 2 - M.W, wz = (y + 0.5) / 512 * M.W * 2 - M.W;
+    const g = parkCanvas.getContext('2d'); const img = g.createImageData(768, 768);
+    for (let y = 0; y < 768; y++) for (let x = 0; x < 768; x++) {
+      const wx = (x + 0.5) / 768 * M.W * 2 - M.W, wz = (y + 0.5) / 768 * M.W * 2 - M.W;
       let v = 0;
       if (!M.isWaterXZ(wx, wz)) {
         const n = valueNoise(wx / 85 + 7, wz / 85 + 3);
         const inl = M.sideOf(wx, wz) < 0 ? M.shoreW(wz) - wx : wx - M.shoreE(wz);
-        v = clamp((n - 0.66) / 0.06, 0, 1) * clamp((inl - 20) / 6, 0, 1);
+        v = (M.inForest(wx, wz) || M.byWalls(wx, wz) ? 1 : clamp((n - 0.66) / 0.06, 0, 1)) * clamp((inl - 20) / 6, 0, 1);
         // rıhtım boyunca ince yeşil şerit (sahil parkı hissi)
         if (inl > 16 && inl < 20 && valueNoise(wz / 30, 1) > 0.45) v = Math.max(v, 0.85);
         // yolun iki yanı her zaman kaldırım: çimen bina önüne taşmasın
         if (v > 0) for (const [ox, oz] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 3], [-3, 3], [3, -3], [-3, -3]]) { const ix = M.toCell(wx + ox), iz = M.toCell(wz + oz); if (M.inGrid(ix, iz) && M.grid.cover[iz * M.N + ix]) { v = 0; break; } }
       }
-      const i = (y * 512 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255; img.data[i + 3] = 255;
+      const i = (y * 768 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255; img.data[i + 3] = 255;
     }
     g.putImageData(img, 0, 0);
   }
-  const parkTex = new THREE.CanvasTexture(parkCanvas); parkTex.colorSpace = THREE.NoColorSpace;
+  const parkTex = new THREE.CanvasTexture(parkCanvas); parkTex.flipY = false; /* çimen kuzey-güney ters düşüyordu */ parkTex.colorSpace = THREE.NoColorSpace;
   pave.map.repeat.set(1 / 5, 1 / 5); pave.normalMap.repeat.set(1 / 5, 1 / 5);
   const groundUniforms = { parkMask: { value: parkTex }, grassMap: { value: grass.map }, snowAmt: { value: 0 } };
   mats.ground = new THREE.MeshStandardMaterial({ map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(0.42, 0.42), roughness: 0.92, color: 0xd6d0c4 });
@@ -298,9 +321,10 @@ export function createWorld(renderer, scene, quality) {
     // shape y = -z. Kıyı kuzeyden güneye, sonra dış köşeler: kendini kesmeyen çokgen
     // (önceki sıra köşeden kıyıya çapraz kenarlar çiziyordu; üçgenleme bazı yerlerde zemin bırakmıyor, alttan su görünüyordu)
     sh.moveTo(f(-E), E);
-    for (let z = -E + 4; z <= E; z += 4) sh.lineTo(f(z), -z);
-    sh.lineTo(f(E), -E);
-    sh.lineTo(side * E, -E);
+    let ze = E;
+    for (let z = -E + 4; z <= E; z += 4) { if (Math.abs(f(z)) >= E) { ze = z; break; } sh.lineTo(f(z), -z); } // güneyde kıyı harita kenarını keser: gerisi deniz
+    if (ze === E) sh.lineTo(f(E), -E);
+    sh.lineTo(side * E, -ze);
     sh.lineTo(side * E, E);
     sh.closePath();
     const g = new THREE.ShapeGeometry(sh, 1);
@@ -476,8 +500,7 @@ export function createWorld(renderer, scene, quality) {
       }
     }
     const rm = new THREE.Mesh(gr.build(false), mats.road); rm.receiveShadow = true; root.add(rm);
-    const mm = new THREE.Mesh(gm.build(true), mats.mark); mm.receiveShadow = true; root.add(mm); world.reflect.hide.push(rm, mm);
-    const cm = new THREE.Mesh(gc.build(false), mats.curb); cm.receiveShadow = true; root.add(cm);
+    world.reflect.hide.push(rm, ...splitBuild(gm, true, mats.mark, 300, root)); splitBuild(gc, false, mats.curb, 260, root);
   }
 
   // ---------- BİNALAR (parçalara bölünmüş, balkon/cumba/silme detaylı) ----------
@@ -699,11 +722,11 @@ export function createWorld(renderer, scene, quality) {
     chunks.forEach((ch, ci) => {
       for (const k of KEYS) {
         if (ch[k].empty) continue;
-        const mesh = new THREE.Mesh(ch[k].build(k !== 'tile'), keyMat[k]);
+        const mesh = new THREE.Mesh(compact(ch[k].build(k !== 'tile'), !!(keyMat[k].map || keyMat[k].normalMap || keyMat[k].emissiveMap)), keyMat[k]);
         mesh.castShadow = true; mesh.receiveShadow = true;
-        root.add(mesh);
+        root.add(mesh); lodAdd(mesh, ci, k === 'trim' ? 330 : k === 'sign' ? 300 : 1050);
       }
-      roofBoxes[ci].build(root, { cast: !low });
+      for (const m of roofBoxes[ci].build(root, { cast: !low })) lodAdd(m, ci, 360);
     });
   }
 
@@ -723,13 +746,14 @@ export function createWorld(renderer, scene, quality) {
     }
     const leafCol = new THREE.Color();
     world.treeMeshes = [];
-    let ci = 0;
+    let ci = 0, bi = -1;
     for (const b of byChunk) {
+      bi++;
       for (const [arr, geo] of [[b.d, trunkGeo], [b.c, cypTrunk]]) {
         if (!arr.length) continue;
         const tr = new THREE.InstancedMesh(geo, mats.trunk, arr.length);
         arr.forEach((t, i) => tr.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s, t.s)));
-        tr.castShadow = !low; root.add(tr);
+        tr.castShadow = !low; root.add(tr); lodAdd(tr, bi, 330);
       }
       if (b.d.length) {
         const cm = new THREE.InstancedMesh(crownGeos[ci++ % 2], mats.leaf, b.d.length);
@@ -737,7 +761,7 @@ export function createWorld(renderer, scene, quality) {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s, t.s * (0.9 + t.tint * 0.2), t.s));
           leafCol.setHSL(0.205 + t.tint * 0.075, 0.34 + t.tint * 0.14, 0.40 + ((t.tint * 7.3) % 1) * 0.13); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = hi || (!low && !phone); cm.receiveShadow = true; root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi || (!low && !phone); cm.receiveShadow = true; root.add(cm); lodAdd(cm, bi, 430); world.treeMeshes.push(cm);
       }
       if (b.c.length) {
         const cm = new THREE.InstancedMesh(cypCrown, mats.leaf, b.c.length);
@@ -745,7 +769,7 @@ export function createWorld(renderer, scene, quality) {
           cm.setMatrixAt(i, mtx(t.x, 0, t.z, t.r, t.s * 0.9, t.s, t.s * 0.9));
           leafCol.setHSL(0.3 + t.tint * 0.03, 0.32, 0.17 + t.tint * 0.05); cm.setColorAt(i, leafCol);
         });
-        cm.castShadow = hi || (!low && !phone); root.add(cm); world.treeMeshes.push(cm);
+        cm.castShadow = hi || (!low && !phone); root.add(cm); lodAdd(cm, bi, 430); world.treeMeshes.push(cm);
       }
     }
   }
@@ -763,8 +787,8 @@ export function createWorld(renderer, scene, quality) {
     const poolGeo = new THREE.PlaneGeometry(14, 14); poolGeo.rotateX(-Math.PI / 2);
     const byChunk = Array.from({ length: CH * CH }, () => []);
     for (const l of M.lamps) byChunk[chunkOf(l.x, l.z)].push(l);
-    for (const arr of byChunk) {
-      if (!arr.length) continue;
+    byChunk.forEach((arr, ci) => {
+      if (!arr.length) return;
       const a = new THREE.InstancedMesh(lampGeo, mats.pole, arr.length);
       const g = new THREE.InstancedMesh(glowGeo, mats.glow, arr.length);
       const p = new THREE.InstancedMesh(poolGeo, poolMat, arr.length);
@@ -774,8 +798,8 @@ export function createWorld(renderer, scene, quality) {
         p.setMatrixAt(i, mtx(l.x + Math.sin(l.ang) * 1.75, 0.06, l.z + Math.cos(l.ang) * 1.75));
       });
       a.castShadow = hi;
-      root.add(a); root.add(g); void p;
-    }
+      root.add(a); root.add(g); void p; lodAdd(a, ci, 330); lodAdd(g, ci, 700);
+    });
   }
 
   world.glow = createLampGlow(root);
@@ -853,11 +877,16 @@ export function createWorld(renderer, scene, quality) {
     bt.add(mats.concrete, new THREE.BoxGeometry(L, 0.3, 2.2), mtx(xm, 0.1, z - 10.2));
     bt.add(mats.concrete, new THREE.BoxGeometry(L, 0.3, 2.2), mtx(xm, 0.1, z + 10.2));
     // Kuleler
-    const H = 78, tx = [M.shoreW(z) + 14, M.shoreE(z) - 14];
+    const H = b.stay ? 104 : 78, tMat = b.stay ? mats.concrete : mats.steel, tx = [M.shoreW(z) + 14, M.shoreE(z) - 14];
     for (const x of tx) {
       for (const dz of [-11, 11]) {
         const leg = new THREE.CylinderGeometry(1.6, 2.4, H - M.WATER_Y, 4); leg.rotateY(Math.PI / 4);
-        bt.add(mats.steel, leg, mtx(x, (H + M.WATER_Y) / 2, z + dz));
+        bt.add(tMat, leg, mtx(x, (H + M.WATER_Y) / 2, z + dz));
+        // üçüncü köprü: kuleden tabliyeye yelpaze gibi inen eğik askılar
+        if (b.stay) for (let k = 0; k < (low ? 6 : 10); k++) for (const sg of [-1, 1]) {
+          const inner = sg > 0 === x < xm, len = inner ? 10 + k * (L / 2 - 26) / 10 : 5 + k * 2.4, ex = x + sg * len, ty = H - 3 - (9 - k) * 3.4, dl = Math.hypot(len, ty), c = new THREE.CylinderGeometry(0.17, 0.17, dl, 5);
+          c.rotateZ(sg * Math.atan2(len, ty)); bt.add(mats.whiteStone, c, mtx((x + ex) / 2, ty / 2 + 0.3, z + dz));
+        }
       }
       for (const y of [22, 48, H - 2]) bt.add(mats.steel, new THREE.BoxGeometry(2.6, 2.4, 22), mtx(x, y, z));
       bt.add(mats.concrete, new THREE.CylinderGeometry(4, 5, 3, 8), mtx(x, M.WATER_Y + 1, z - 11));
@@ -1185,6 +1214,7 @@ export function createWorld(renderer, scene, quality) {
 
   // ---------- İSTANBUL HAYATI (sahil nesneleri, yalılar, kediler) ----------
   buildIstanbul(root, world, mats, quality);
+  buildNewlands(root, world, mats, quality);
 
   // ---------- DEV BAYRAK ----------
   if (M.landmarks.bigFlag) addFlag(M.landmarks.bigFlag.x, 0, M.landmarks.bigFlag.z, 22, 14.5, 0.4, 48);
@@ -1281,7 +1311,7 @@ export function createWorld(renderer, scene, quality) {
     bt.add(wood, new THREE.BoxGeometry(0.6, 0.35, 0.45), mtx(2.4, 0.72, -0.3));
     bt.build(proto); wb.build(proto, { cast: false });
     const avoidZ = [...M.BRIDGES.map((b) => b.z), ...M.landmarks.ferryRoutes.flatMap(([a, b]) => [M.landmarks.piers[a].z, M.landmarks.piers[b].z]), M.landmarks.kizKulesi ? M.landmarks.kizKulesi.z : 9999, 4];
-    const spots = [[-1, 160], [1, 150], [-1, 45], [1, 50], [-1, -105], [1, -230], [-1, -410], [1, 400], [-1, 420], [1, -430]];
+    const spots = [[-1, 160], [1, 150], [-1, 45], [1, 50], [-1, -105], [1, -230], [-1, -410], [1, 400], [-1, 420], [1, -430], [-1, -560], [1, -590], [-1, -740], [1, 560], [-1, 600]];
     const boats = [];
     let k = 0;
     for (const [side, z0] of spots) {
@@ -1336,9 +1366,9 @@ export function createWorld(renderer, scene, quality) {
   // ---------- TEPELER (oyun alanı dışı arazi) + UZAK ŞEHİR ----------
   {
     const axis = [];
-    for (let v = -2800; v < -1200; v += 100) axis.push(v);
-    for (let v = -1200; v <= 1200; v += 24) axis.push(v);
-    for (let v = 1300; v <= 2800; v += 100) axis.push(v);
+    for (let v = -3100; v < -1464; v += 100) axis.push(v);
+    for (let v = -1464; v <= 1464; v += 24) axis.push(v);
+    for (let v = 1560; v <= 3100; v += 100) axis.push(v);
     const n = axis.length;
     const gb = new GB();
     const ids = [];
@@ -1346,35 +1376,48 @@ export function createWorld(renderer, scene, quality) {
       const k = clamp(y / 90, 0, 1);
       const nz = valueNoise(x / 70, z / 70);
       // şehirli tepeler: gri-kahve doku, yer yer yeşil
-      const green = nz > 0.62 ? 1 : 0;
-      return green ? [0.16, 0.22 + k * 0.05, 0.12] : [0.36 + nz * 0.1, 0.33 + nz * 0.08, 0.3 + nz * 0.06];
+      const g = Math.max(clamp((nz - 0.5) / 0.15, 0, 1), clamp((-M.W + 130 - z) / 60, 0, 1) * 0.9), sh = 0.8 + nz * 0.4;
+      return [lerp(1.9, 0.75, g) * sh, lerp(1.15, 0.6, g) * sh, lerp(2.3, 0.7, g) * sh];
     };
     for (let j = 0; j < n; j++) {
       const row = [];
       for (let i = 0; i < n; i++) {
         const x = axis[i], z = axis[j];
         const y = M.terrainY(x, z);
-        row.push(gb.v(x, y, z, 0, 1, 0, x / 40, z / 40, ...col(x, z, y)));
+        row.push(gb.v(x, y, z, 0, 1, 0, x / 17, z / 17, ...col(x, z, y)));
       }
       ids.push(row);
     }
     for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) {
       const xs = [axis[i - 1], axis[i]], zs = [axis[j - 1], axis[j]];
       // oyun alanının içi düz zemine ait
-      if (Math.max(Math.abs(xs[0]), Math.abs(xs[1])) <= 516 && Math.max(Math.abs(zs[0]), Math.abs(zs[1])) <= 516) continue;
+      if (Math.max(Math.abs(xs[0]), Math.abs(xs[1])) <= M.W - 4 && Math.max(Math.abs(zs[0]), Math.abs(zs[1])) <= M.W - 4) continue;
       gb.quad(ids[j - 1][i - 1], ids[j - 1][i], ids[j][i], ids[j][i - 1], 0, 1, 0);
     }
     const tg = gb.build(true); tg.computeVertexNormals();
-    const terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: pave.map });
+    const terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: grass.map });
     const terr = new THREE.Mesh(tg, terrMat); terr.receiveShadow = true; root.add(terr);
+    { // kuzey sırtlarındaki orman: uzaktan okunan ağaç tepeleri (tek çizim)
+      for (const [n, det, near] of [[low ? 250 : 700, 1, true], [low ? 500 : 1500, 0, false]]) {
+      const r2 = mulberry32(61 + det), g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const k = 0.8 + valueNoise(p.getX(i) * 2.3 + 9, p.getY(i) * 2.3 + p.getZ(i) * 1.7 + 9) * 0.45; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.1, p.getZ(i) * k); } g.computeVertexNormals();
+      const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), n), c = new THREE.Color(); let k = 0;
+      for (let t = 0; t < n * 6 && k < n; t++) {
+        const x = (r2() - 0.5) * 2900, z = near ? -M.W - 45 - Math.pow(r2(), 1.3) * 150 : r2() < 0.75 ? -M.W - 170 - Math.pow(r2(), 1.4) * 450 : -M.W + 260 - r2() * 420; if (Math.max(Math.abs(x), Math.abs(z)) < M.W + 45) continue;
+        const y = M.terrainY(x, z); if (y < 0.3) continue; const s = 3.2 + r2() * 3.4;
+        im.setMatrixAt(k, mtx(x, y + s * 0.55, z, r2() * 6, s, s, s)); im.setColorAt(k++, c.setHSL(0.24 + r2() * 0.07, 0.34, 0.13 + r2() * 0.08));
+      }
+      im.count = k; im.receiveShadow = !near; root.add(im); if (near) lodAt(im, 0, -M.W, 520, 1e4);
+      }
+    }
 
     // Uzak şehir: tepelere yayılmış binalar (pencereli cephe), kiremit çatılar, kubbe ve minareler
     const far = [];
     const frnd = mulberry32(555);
-    for (let tries = 0; tries < 14000 && far.length < (low ? 1400 : 3200); tries++) {
-      const x = (frnd() - 0.5) * 3000, z = (frnd() - 0.5) * 3000;
+    for (let tries = 0; tries < 20000 && far.length < (low ? 1400 : 3600); tries++) {
+      const x = (frnd() - 0.5) * 3500, z = (frnd() - 0.5) * 3500;
       const m = Math.max(Math.abs(x), Math.abs(z));
-      if (m < 760 || m > 1450) continue;
+      if (m < M.W + 215 || m > M.W + 930 || (z < -M.W && frnd() < 0.8)) continue; // kuzey sırtları orman: seyrek
       const y = M.terrainY(x, z);
       if (y < 0.5) continue;
       far.push({ x, z, y, w: 10 + frnd() * 10, d: 10 + frnd() * 8, h: 7 + Math.pow(frnd(), 1.6) * 26, a: frnd() < 0.5 ? 0 : 1.57 + (frnd() - 0.5) * 0.3, t: frnd(), roof: frnd() < 0.55 });
@@ -1408,7 +1451,7 @@ export function createWorld(renderer, scene, quality) {
     const mqHolder = new THREE.Group(); mq.build(mqHolder, { cast: false });
     const mqSpots = [];
     for (let tries = 0; tries < 400 && mqSpots.length < 26; tries++) {
-      const a = frnd() * Math.PI * 2, r = 800 + frnd() * 600;
+      const a = frnd() * Math.PI * 2, r = M.W + 300 + frnd() * 600;
       const x = Math.cos(a) * r, z = Math.sin(a) * r, y = M.terrainY(x, z);
       if (y < 15 || mqSpots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 160)) continue;
       mqSpots.push([x, z, y, frnd() * 6]);
@@ -1523,6 +1566,7 @@ export function createWorld(renderer, scene, quality) {
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   world.update = (dt, t, cam, focus) => {
     for (const u of world.updaters) u(dt, t, focus);
+    for (const q of lod) q.m.visible = Math.abs(cam.position.z - q.z) < q.d && Math.abs(cam.position.x - q.x) < q.dx;
     skyU.time.value = t;
     // Gölge kamerası oyuncuyu takip eder (doku hücresine kilitli: titremesiz)
     const ld = world.lightDir || sunDir;
