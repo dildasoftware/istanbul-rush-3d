@@ -1213,6 +1213,63 @@ export function createWorld(renderer, scene, quality) {
     });
   }
 
+  // ---------- BALIKÇI TEKNELERİ ----------
+  // Vapur hatlarından, köprülerden ve Kız Kulesi'nden uzakta, kıyıya yakın yavaşça dolaşan küçük ahşap tekneler
+  {
+    const proto = new THREE.Group();
+    const bt = new Batch(), wb = new Batch();
+    const hullShape = (L, B) => {
+      const s = new THREE.Shape(), h = L / 2;
+      s.moveTo(-h, -B * 0.42); s.lineTo(h * 0.35, -B / 2); s.quadraticCurveTo(h * 0.95, -B * 0.3, h, 0); s.quadraticCurveTo(h * 0.95, B * 0.3, h * 0.35, B / 2); s.lineTo(-h, B * 0.42); s.closePath();
+      return s;
+    };
+    const ex = (shape, depth) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 }); g.rotateX(-Math.PI / 2); return g; };
+    const blue = new THREE.MeshStandardMaterial({ color: 0x1f5fa8, roughness: 0.5 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 });
+    bt.add(mats.red, ex(hullShape(7.2, 2.4), 0.5), mtx(0, -0.55, 0));
+    bt.add(mats.paintWhite, ex(hullShape(7.3, 2.45), 0.75), mtx(0, -0.05, 0));
+    bt.add(blue, ex(hullShape(7.35, 2.5), 0.16), mtx(0, 0.72, 0));
+    bt.add(wood, ex(hullShape(6.6, 2.0), 0.06), mtx(0, 0.5, 0)); // güverte
+    bt.add(mats.paintWhite, new THREE.BoxGeometry(1.5, 1.25, 1.4), mtx(-1.4, 1.15, 0)); // dümen evi
+    wb.add(mats.win, new THREE.BoxGeometry(1.52, 0.42, 1.42), mtx(-1.4, 1.45, 0));
+    bt.add(blue, new THREE.BoxGeometry(1.7, 0.1, 1.6), mtx(-1.4, 1.82, 0));
+    bt.add(mats.pole, new THREE.CylinderGeometry(0.04, 0.05, 2.6, 6), mtx(-1.4, 3.0, 0));
+    bt.add(mats.red, new THREE.BoxGeometry(0.02, 0.32, 0.55), mtx(-1.4, 4.1, 0.28)); // flama
+    bt.add(mats.pole, new THREE.CylinderGeometry(0.03, 0.03, 3.4, 5), mtx(2.2, 1.9, 0.6, 0, 1, 1, 1, 0.5, -0.6)); // olta kamışı
+    // balıkçı
+    bt.add(mats.black, new THREE.BoxGeometry(0.42, 0.75, 0.3), mtx(1.3, 1.0, 0.3));
+    bt.add(new THREE.MeshStandardMaterial({ color: 0xd8a47e, roughness: 0.8 }), new THREE.SphereGeometry(0.13, 8, 6), mtx(1.3, 1.5, 0.3));
+    bt.add(blue, new THREE.CylinderGeometry(0.14, 0.15, 0.12, 8), mtx(1.3, 1.62, 0.3));
+    // ağ yığını ve kasa
+    bt.add(new THREE.MeshStandardMaterial({ color: 0x2f6b4f, roughness: 0.95 }), new THREE.SphereGeometry(0.5, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mtx(0.4, 0.55, -0.45, 0, 1.2, 0.5, 1));
+    bt.add(wood, new THREE.BoxGeometry(0.6, 0.35, 0.45), mtx(2.4, 0.72, -0.3));
+    bt.build(proto); wb.build(proto, { cast: false });
+    const avoidZ = [...M.BRIDGES.map((b) => b.z), ...M.landmarks.ferryRoutes.flatMap(([a, b]) => [M.landmarks.piers[a].z, M.landmarks.piers[b].z]), M.landmarks.kizKulesi ? M.landmarks.kizKulesi.z : 9999, 4];
+    const spots = [[-1, 160], [1, 150], [-1, 45], [1, 50], [-1, -105], [1, -230], [-1, -410], [1, 400], [-1, 420], [1, -430]];
+    const boats = [];
+    let k = 0;
+    for (const [side, z0] of spots) {
+      if (low && k % 2) { k++; continue; }
+      if (avoidZ.some((az) => Math.abs(az - z0) < 34)) { k++; continue; }
+      const sx = side < 0 ? M.shoreW(z0) : M.shoreE(z0);
+      const cx = sx - side * (34 + (k % 3) * 8); // kıyıdan suya doğru
+      const b = proto.clone(); root.add(b);
+      boats.push({ b, cx, cz: z0, rx: 8 + (k % 3) * 3, rz: 16 + (k % 4) * 5, w: (k % 2 ? 1 : -1) * (0.035 + (k % 3) * 0.01), a: k * 1.7, ph: k * 2.3 });
+      k++;
+    }
+    world.boats = boats;
+    world.updaters.push((dt, t) => {
+      const wg = world.wind ? world.wind.g : 0;
+      for (const o of boats) {
+        o.a += o.w * dt;
+        const x = o.cx + Math.cos(o.a) * o.rx, z = o.cz + Math.sin(o.a) * o.rz;
+        const dx = -Math.sin(o.a) * o.rx * o.w, dz = Math.cos(o.a) * o.rz * o.w;
+        o.b.position.set(x, M.WATER_Y + 0.25 + Math.sin(t * 1.6 + o.ph) * (0.08 + wg * 0.25), z);
+        o.b.rotation.set(Math.sin(t * 1.1 + o.ph) * (0.03 + wg * 0.12), Math.atan2(-dz, dx), Math.sin(t * 1.4 + o.ph * 0.7) * (0.02 + wg * 0.06), 'YXZ');
+      }
+    });
+  }
+
   // ---------- MARTILAR ----------
   {
     const NG = low ? 14 : 30;
