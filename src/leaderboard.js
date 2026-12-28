@@ -2,8 +2,8 @@
 import { CAR_DEFS } from './carmodel.js';
 
 export const BOARDS = [
-  { id: 'time', name: 'Zamana karşı', unit: 'time', lower: true, min: 40, max: 600 },
-  { id: 'race', name: 'Yarış (birincilik)', unit: 'time', lower: true, min: 80, max: 1200 },
+  { id: 'time', name: 'Boğaz: zamana karşı', unit: 'time', lower: true, min: 40, max: 600 },
+  { id: 'race', name: 'Boğaz: yarış', unit: 'time', lower: true, min: 80, max: 1200 },
   { id: 'time_y', name: 'Yarımada: zamana karşı', unit: 'time', lower: true, min: 20, max: 600 },
   { id: 'race_y', name: 'Yarımada: yarış', unit: 'time', lower: true, min: 60, max: 1200 },
   { id: 'drift', name: 'Drift bölgesi', unit: 'pts', lower: false, min: 1, max: 200000 },
