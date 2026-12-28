@@ -1390,6 +1390,14 @@ export async function startGame() {
       if (tramway.ok && tramway.monuments) for (const mo of tramway.monuments) {
         if (!mo.seen && Math.hypot(mo.x - player.veh.x, mo.z - player.veh.z) < 30) { mo.seen = true; UI.toast(`🏛️ ${mo.name} · ${mo.info}`, 2600); }
       }
+      // tramvay yakından geçerken ray uğultusu
+      if (tramway.ok && audio.ctx && audio.noise) {
+        if (!audio.tramHum) audio.tramHum = audio.loopNoise('lowpass', 170, 1.2);
+        const d = Math.hypot(tramway.x - player.veh.x, tramway.z - player.veh.z);
+        const k = Math.max(0, 1 - d / 60) * Math.min(1, tramway.state.v / 6);
+        audio.tramHum.g.gain.setTargetAtTime(k * 0.22, audio.ctx.currentTime, 0.2);
+        audio.tramHum.f.frequency.setTargetAtTime(120 + tramway.state.v * 18, audio.ctx.currentTime, 0.3);
+      }
       if (tramway.ok) tramway.update(dt, { player: player.veh, vehicles: [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh), ...traffic.cars], signalStop: city.stopAhead });
       cityRules(dt, inp);
       tutUpdate(dt, inp);

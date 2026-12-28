@@ -59,7 +59,7 @@ export class GameAudio {
     this.siren(0);
     const t = this.ctx.currentTime;
     this.eGain.gain.setTargetAtTime(0, t, 0.1);
-    for (const n of [this.tire, this.wind, this.rain]) n.g.gain.setTargetAtTime(0, t, 0.1);
+    for (const n of [this.tire, this.wind, this.rain, this.tramHum]) if (n) n.g.gain.setTargetAtTime(0, t, 0.1);
   }
   update(v, thr, weather, active) {
     if (!this.ctx) return;
