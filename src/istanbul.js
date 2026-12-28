@@ -232,6 +232,59 @@ function cart(vc, glassVc, P, rnd) {
   // satıcı
   person(vc, mul(P, B(0.78, 0, 0.15, 1, 1, 1, -Math.PI / 2)), rnd, { arms: 'down', cap: rnd() < 0.4 });
 }
+// Kestaneci: kömür mangalında közlenen kestaneler, kâğıt külahlar, küçük baca (kış sokağının kokusu)
+function cartBody(vc, P, col, trim) {
+  vc.add(G.box, mul(P, B(0, 0.62, 0, 0.74, 0.5, 1.5)), col);
+  vc.add(G.box, mul(P, B(0, 0.88, 0, 0.8, 0.04, 1.56)), trim);
+  vc.add(G.box, mul(P, B(0, 0.34, 0, 0.66, 0.04, 1.4)), '#2a2a2a');
+  for (const s of [-1, 1]) {
+    vc.add(G.cyl16, mul(P, B(s * 0.42, 0.28, -0.35, 0.28, 0.06, 0.28, 0, 0, Math.PI / 2)), '#1a1a1a');
+    vc.add(G.cyl10, mul(P, B(s * 0.45, 0.28, -0.35, 0.1, 0.03, 0.1, 0, 0, Math.PI / 2)), '#c9c9c9');
+    vc.add(G.box, mul(P, B(s * 0.3, 0.86, 0.95, 0.03, 0.03, 0.5, 0, 0.25)), '#c9c9c9');
+  }
+  vc.add(G.box, mul(P, B(0, 0.98, 1.17, 0.64, 0.03, 0.03)), '#c9c9c9');
+  vc.add(G.box, mul(P, B(0, 0.2, 0.55, 0.05, 0.4, 0.05)), '#555');
+}
+function kestaneCart(vc, coal, P, rnd, smoke) {
+  cartBody(vc, P, '#8c1c13', '#f1e6cf');
+  // mangal: siyah tava, ızgara teli, altında kor
+  vc.add(G.cyl16, mul(P, B(0, 0.97, -0.25, 0.36, 0.12, 0.36)), '#1b1b1b');
+  vc.add(G.cyl16, mul(P, B(0, 1.035, -0.25, 0.33, 0.01, 0.33)), '#3a3a3a');
+  for (let k = 0; k < 7; k++) coal.add(G.sphLo, mul(P, B((rnd() - 0.5) * 0.4, 0.99, -0.25 + (rnd() - 0.5) * 0.4, 0.06, 0.03, 0.06)), rnd() < 0.5 ? '#ff6a1a' : '#ffb347');
+  for (let k = 0; k < 22; k++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.27;
+    vc.add(G.sphLo, mul(P, B(Math.cos(a) * r, 1.065, -0.25 + Math.sin(a) * r, 0.042, 0.03, 0.036, rnd() * 3)), rnd() < 0.3 ? '#3b1d0e' : '#6b3a1e');
+  }
+  // küçük baca + şapka
+  vc.add(G.cyl10, mul(P, B(0.28, 1.35, -0.55, 0.045, 0.7, 0.045)), '#444');
+  vc.add(G.cone8, mul(P, B(0.28, 1.74, -0.55, 0.1, 0.08, 0.1)), '#333');
+  smoke.push(new THREE.Vector3(0.28, 1.8, -0.55).applyMatrix4(P), new THREE.Vector3(0, 1.15, -0.25).applyMatrix4(P));
+  // kâğıt külah yığını ve terazi
+  for (let k = 0; k < 6; k++) vc.add(G.cone8, mul(P, B(-0.18 + (k % 3) * 0.12, 1.0 + Math.floor(k / 3) * 0.05, 0.45, 0.05, 0.16, 0.05, 0, Math.PI)), '#f4efe2');
+  vc.add(G.cyl16, mul(P, B(0.16, 0.95, 0.42, 0.12, 0.02, 0.12)), '#b9b9b9');
+  // tente
+  vc.add(G.box, mul(P, B(0, 1.95, 0, 0.9, 0.05, 1.7, 0, 0.08)), '#c1121f');
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) vc.add(G.box, mul(P, B(x * 0.4, 1.42, z * 0.78, 0.025, 1.05, 0.025)), '#c9c9c9');
+  person(vc, mul(P, B(0.78, 0, 0.05, 1, 1, 1, -Math.PI / 2)), rnd, { arms: 'front', cap: true });
+}
+// Mısırcı: kaynayan kazanda haşlanmış, ızgarada közlenmiş mısır
+function misirCart(vc, coal, P, rnd, smoke) {
+  cartBody(vc, P, '#1f4e8c', '#f2c200');
+  vc.add(G.cyl16, mul(P, B(0, 1.08, -0.35, 0.26, 0.38, 0.26)), '#c8ccd0'); // kazan
+  vc.add(G.cyl16, mul(P, B(0, 1.27, -0.35, 0.24, 0.01, 0.24)), '#e7ecef');
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2;
+    vc.add(G.cyl10, mul(P, B(Math.cos(a) * 0.13, 1.32, -0.35 + Math.sin(a) * 0.13, 0.035, 0.12, 0.035, 0, Math.cos(a) * 0.25, -Math.sin(a) * 0.25)), '#f4c430');
+  }
+  smoke.push(new THREE.Vector3(0, 1.4, -0.35).applyMatrix4(P));
+  // ızgara: közlenmiş mısırlar
+  vc.add(G.box, mul(P, B(0, 0.95, 0.32, 0.6, 0.06, 0.55)), '#1b1b1b');
+  for (let k = 0; k < 4; k++) coal.add(G.box, mul(P, B((k - 1.5) * 0.12, 0.985, 0.32, 0.08, 0.02, 0.4)), '#ff7a24');
+  for (let k = 0; k < 5; k++) vc.add(G.cyl10, mul(P, B((k - 2) * 0.11, 1.02, 0.32, 0.034, 0.2, 0.034, 0, Math.PI / 2)), k % 2 ? '#d9a227' : '#b8801c');
+  vc.add(G.box, mul(P, B(0, 1.95, 0, 0.9, 0.05, 1.7, 0, 0.08)), '#f2c200');
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) vc.add(G.box, mul(P, B(x * 0.4, 1.42, z * 0.78, 0.025, 1.05, 0.025)), '#c9c9c9');
+  person(vc, mul(P, B(0.78, 0, 0.05, 1, 1, 1, -Math.PI / 2)), rnd, { arms: 'down', cap: rnd() < 0.5 });
+}
 // Balıkçı: rıhtım korkuluğuna dönük, olta suya uzanır
 function fisher(vc, P, rnd, lines, sit) {
   const h = person(vc, P, rnd, { sit, arms: 'front' });
@@ -384,6 +437,7 @@ export function buildIstanbul(root, world, mats, quality) {
   };
   const lines = [];
   const signs = [];
+  const coalVc = new VC(), smokeSrc = [];
   const cats = [];
   const yalis = [];
   for (const p of M.props) {
@@ -395,12 +449,57 @@ export function buildIstanbul(root, world, mats, quality) {
     if (p.type === 'bench') bench(ch.vc, P, r);
     else if (p.type === 'bin') bin(ch.vc, P);
     else if (p.type === 'cart') {
-      cart(ch.vc, ch.glass, P, r);
-      signs.push({ P: mul(P, B(0.38, 0.62, 0, 1, 0.3, 1.0, Math.PI / 2)), text: 'SİMİT', bg: '#b3121b', fg: '#fff' });
-      signs.push({ P: mul(P, B(-0.38, 0.62, 0, 1, 0.3, 1.0, -Math.PI / 2)), text: 'SİMİT', bg: '#b3121b', fg: '#fff' });
+      // tezgâh çeşidi: simit, kestane (kış), mısır — yerleşimi değiştirmeden, tohumdan seçilir
+      const vsel = ((p.seed || 0.5) * 7919) % 1;
+      const kind = vsel < 0.42 ? 'simit' : vsel < 0.74 ? 'kestane' : 'misir';
+      const lab = { simit: ['SİMİT', '#b3121b', '#fff'], kestane: ['KESTANE', '#7a1f1f', '#ffe9b0'], misir: ['MISIR', '#f2c200', '#7a1010'] }[kind];
+      if (kind === 'simit') cart(ch.vc, ch.glass, P, r);
+      else if (kind === 'kestane') kestaneCart(ch.vc, coalVc, P, r, smokeSrc);
+      else misirCart(ch.vc, coalVc, P, r, smokeSrc);
+      signs.push({ P: mul(P, B(0.38, 0.62, 0, 1, 0.3, 1.0, Math.PI / 2)), text: lab[0], bg: lab[1], fg: lab[2] });
+      signs.push({ P: mul(P, B(-0.38, 0.62, 0, 1, 0.3, 1.0, -Math.PI / 2)), text: lab[0], bg: lab[1], fg: lab[2] });
     } else if (p.type === 'fisher') { if (!low || r() < 0.5) fisher(ch.vc, P, r, lines, p.sit); }
     else if (p.type === 'tea') teaGarden(ch.vc, ch.glow, P, r, p, signs);
     else if (p.type === 'balikEkmek') balikEkmek(ch.vc, mtx(p.x, M.WATER_Y + 0.2, p.z, p.ang), signs);
+  }
+  // korlar: her zaman hafif parlar
+  coalVc.build(new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: 0.9 }), root, false);
+  // kestane ve mısır dumanı: kameraya yakın tezgâhlardan yükselen yumuşak duman
+  if (smokeSrc.length) {
+    const NP = low ? 60 : 160;
+    const pos = new Float32Array(NP * 3), life = new Float32Array(NP).fill(1), vel = new Float32Array(NP * 3);
+    for (let i = 0; i < NP; i++) pos[i * 3 + 1] = -50;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aLife', new THREE.BufferAttribute(life, 1));
+    const sm = new THREE.ShaderMaterial({
+      uniforms: { uBright: { value: 1 } }, transparent: true, depthWrite: false,
+      vertexShader: 'attribute float aLife; varying float vL; void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(120.0, (0.35 + aLife * 1.4) * 520.0 / max(1.0, -mv.z)); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vL; uniform float uBright; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float a = (1.0 - r * r) * (1.0 - vL) * 0.32 * smoothstep(0.0, 0.1, vL); gl_FragColor = vec4(vec3(0.86, 0.85, 0.83) * uBright, a); }',
+    });
+    const pts = new THREE.Points(geo, sm); pts.frustumCulled = false; root.add(pts);
+    let nxt = 0, acc = 0;
+    world.updaters.push((dt, t, focus) => {
+      if (!focus) return;
+      sm.uniforms.uBright.value = 0.35 + 0.65 * (1 - (world.nightAmt || 0));
+      acc += dt;
+      if (acc > 0.09) {
+        acc = 0;
+        for (const s of smokeSrc) {
+          if (Math.abs(s.x - focus.x) > 90 || Math.abs(s.z - focus.z) > 90) continue;
+          const i = nxt; nxt = (nxt + 1) % NP;
+          pos[i * 3] = s.x + (Math.random() - 0.5) * 0.1; pos[i * 3 + 1] = s.y; pos[i * 3 + 2] = s.z + (Math.random() - 0.5) * 0.1;
+          vel[i * 3] = (Math.random() - 0.5) * 0.25 + (world.wind ? world.wind.x * world.wind.g * 2.5 : 0); vel[i * 3 + 1] = 0.55 + Math.random() * 0.3; vel[i * 3 + 2] = (Math.random() - 0.5) * 0.25 + (world.wind ? world.wind.z * world.wind.g * 2.5 : 0);
+          life[i] = 0;
+        }
+      }
+      for (let i = 0; i < NP; i++) {
+        if (life[i] >= 1) continue;
+        life[i] = Math.min(1, life[i] + dt / 3.2);
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        vel[i * 3] += Math.sin(t * 1.3 + i) * dt * 0.08;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.aLife.needsUpdate = true;
+    });
   }
   for (const ch of chunks.values()) {
     ch.vc.build(propMat, root, !low);
