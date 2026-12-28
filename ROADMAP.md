@@ -54,6 +54,11 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Hasar görselleri (göçük ve kırık cam).
 - [x] Müzik ve radyo (telifsiz, prosedürel).
 
+## Sıradaki adaylar (küçükten büyüğe)
+- Kariyerde Tarihi Yarımada'da zamana karşı etkinliği (mevcut bir etkinliği taşıyarak).
+- Yeni haftada haftalık görev havuzuna yarımada görevi (hafta ortasında havuz değişirse ilerleme karışır).
+- Büyük işler (Faz 4): Haliç ve Galata Köprüsü, eğimli arazi.
+
 ## İlerleme günlüğü
 - 2026-12-27: İlk sürüm. Harita, 5 araç, 4 mod, garaj, şehir dokusu, efektler, atölye, görevler, polis modu.
 - 2026-12-28 01:10: Araştırma raporu alındı, bu plan yazıldı. Faz 0'dan başlanıyor.
@@ -88,3 +93,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 04:59: Tarihi Yarımada'ya trafik döngüsü: Ayasofya ve Sultanahmet Camii çevresi, Divanyolu'nda tramvayın yanından (iki yön, 8 araç). Otomatik pilot iki pistte de temiz.
 - 2026-12-28 05:03: Boğaz'da balıkçı tekneleri: beyaz-mavi ahşap tekneler (dümen evi, flama, olta, balıkçı, ağ) vapur hatlarından, köprülerden ve Kız Kulesi'nden uzakta yavaşça dolaşıyor; lodosta daha çok sallanıyor. Kariyer etkinlikleri doğrudan başlatılarak denendi: Kız Kulesi Lodosu (lodos, Boğaz Turu) ve Sultan Ahmet (yarımada, 4 tur, tramvay park) doğru açılıyor.
 - 2026-12-28 05:05: Galata Kulesi gece projektörle aydınlanıyor (kopya malzeme gece ışığını almıyordu, düzeltildi). Ayarlar panelinin altına künye: geliştiren Dilara Bilişik, kaynak kodu bağlantısı.
+- 2026-12-28 05:09: Telefon düzeni: üst sol satır küçüldü ve sarılıyor (yakıt/hasar ikinci satırda, orta panelle çakışmıyor); dokunmatik telefonda yarış sıra listesi gizli (hız göstergesiyle çakışıyordu, sıra üst kutuda). Yarımada zamana karşı ve yarış bitişleri denendi: sonuç ekranı, pist başına rekor ve hayalet kaydı doğru.
