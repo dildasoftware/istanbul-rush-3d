@@ -88,7 +88,10 @@ export async function startGame() {
   const setLoad = (p, tip) => { $('loadBar').style.width = `${Math.round(p * 100)}%`; if (tip) $('loadTip').textContent = tip; };
 
   // ---------- ayarlar ----------
-  const settings = Object.assign({ mode: 'free', track: 'bogaz', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {}, tune: {} }, store.get('settings', {}));
+  const savedSettings = store.get('settings', null);
+  // ilk açılışta zayıf telefonlarda düşük grafikle başla (kullanıcı menüden değiştirebilir)
+  const weakPhone = (() => { try { return matchMedia('(pointer: coarse)').matches && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4); } catch (e) { return false; } })();
+  const settings = Object.assign({ mode: 'free', track: 'bogaz', time: 'sunset', weather: 'clear', quality: !savedSettings && weakPhone ? 'low' : 'medium', car: 0, paints: {}, tune: {} }, savedSettings || {});
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
@@ -1504,6 +1507,11 @@ export async function startGame() {
           else if (perf.fps < 26 && !perf.shadowOff) { perf.shadowOff = true; changed = true; }
           else if (perf.fps > 57 && perf.scale < 1) { perf.scale = Math.min(1, perf.scale + 0.1); changed = true; }
           if (changed) applyQuality();
+          // her şey kısıldığı hâlde akıcı değilse bir kez öner
+          if (!changed && perf.fps < 28 && perf.bloomOff && perf.shadowOff && settings.quality !== 'low' && !settings.perfHinted) {
+            settings.perfHinted = true; save();
+            UI.toast('Kare hızı düşük: menüde Grafik → Düşük daha akıcı oynatır', 4200);
+          }
         }
       }
     }
