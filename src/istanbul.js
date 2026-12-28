@@ -474,7 +474,7 @@ export function buildIstanbul(root, world, mats, quality) {
     const sm = new THREE.ShaderMaterial({
       uniforms: { uBright: { value: 1 } }, transparent: true, depthWrite: false,
       vertexShader: 'attribute float aLife; varying float vL; void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(120.0, (0.35 + aLife * 1.4) * 520.0 / max(1.0, -mv.z)); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying float vL; uniform float uBright; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float a = (1.0 - r * r) * (1.0 - vL) * 0.32 * smoothstep(0.0, 0.1, vL); gl_FragColor = vec4(vec3(0.86, 0.85, 0.83) * uBright, a); }',
+      fragmentShader: 'varying float vL; uniform float uBright; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float a = (1.0 - r * r) * (1.0 - vL) * 0.2 * smoothstep(0.0, 0.1, vL); gl_FragColor = vec4(vec3(0.78, 0.77, 0.75) * uBright, a); }',
     });
     const pts = new THREE.Points(geo, sm); pts.frustumCulled = false; root.add(pts);
     let nxt = 0, acc = 0;
