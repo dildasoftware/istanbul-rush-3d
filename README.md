@@ -65,3 +65,17 @@ Kaynak kod `src/` altında:
 ## GitHub Pages
 
 Repo ayarlarında **Settings → Pages → Branch: `main`, klasör: `/docs`** seçilirse oyun `https://dildasoftware.github.io/istanbul-rush-3d/` adresinde yayınlanır.
+
+## Çevrimiçi skor tablosu (isteğe bağlı)
+
+Oyun her zaman yerel skor tablosunu tutar (menüde **🏆 Skor tablosu**). Herkesin skorunu görmek için `server/` klasöründeki küçük Cloudflare Worker'ı kendi hesabına kurabilirsin:
+
+```bash
+cd server
+npx wrangler login
+npx wrangler d1 create istanbul-rush          # çıkan database_id değerini wrangler.toml'a yaz
+npx wrangler d1 execute istanbul-rush --remote --file=schema.sql
+npx wrangler deploy                           # https://istanbul-rush-scores.<hesabın>.workers.dev
+```
+
+Sonra oyunda **🏆 Skor tablosu → Sunucu** alanına bu adresi yaz. Not: Claude içindeki önizleme dış sunuculara bağlanamaz; çevrimiçi tablo GitHub Pages sürümünde çalışır.

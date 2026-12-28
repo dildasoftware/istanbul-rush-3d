@@ -27,7 +27,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] 4. Yakıt ve benzinlikler. Trafik ışıkları (trafik onlara uyar), kırmızı ışık cezası, polis aranma seviyesine bağlantı.
 - [x] 5. Gerçek zamanlı gün döngüsü (seçenek) ve fotoğraf modu (serbest kamera, filtreler, kaydet).
 - [x] 6. Kariyer: semt kulüpleri, boss yarışları, yeni araçların kilidi (Dolmuş, Rüzgar EV, Sultan V12).
-- [ ] 7. Skor tablosu: yerel tablo + Cloudflare Worker sunucu kodu (`server/`), dağıtım talimatı README'de.
+- [x] 7. Skor tablosu: yerel tablo + Cloudflare Worker sunucu kodu (`server/`), dağıtım talimatı README'de.
 
 ## Faz 2: Araştırmadan gelenler
 - [ ] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
@@ -62,3 +62,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 02:35: 16 kavşakta trafik ışığı (24 sn döngü; trafik kırmızıda duruyor), kırmızıda geçene EDS flaşı ve ₺50 ceza (polis modunda aranma seviyesi artıyor). 4 benzin istasyonu (tente, pompalar, market, fiyat totemi, gece ışığı); serbest sürüş ve taksi modunda yakıt (~7 dk), bitince araç zor gider; istasyonda durunca yakıt + tamir.
 - 2026-12-28 02:55: Gün döngüsü ("Döngü" seçeneği; 12 dakikada bir gün, güneş doğudan doğup batıda batar, ön ayarlar karışır, gece ışıkları kademeli yanar, saat konum kutusunda) ve fotoğraf modu (mola menüsü veya O tuşu; aracın etrafında sürükleyerek döndürme, yakınlaştırma, 6 filtre, filigranlı JPEG kaydetme) eklendi.
 - 2026-12-28 03:40: Kariyer modu: 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik (yarış, zamana karşı, taksi, polis; etkinliğe özel yağmur/sis/kar/gece), patronlar (Moda Mehmet … Boğaz Kralı). Patron yenince sonraki kulüp ve yeni araç açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12 (hepsi otomatik testte 2 turu çarpmadan bitiriyor). Kilitli araçlar garajda 🔒 ve açılma koşuluyla görünüyor.
+- 2026-12-28 03:55: Skor tablosu: 5 pano (zamana karşı, yarış birinciliği, drift bölgesi, rampa uçuşu, polisten kaçış), panoda kişisel en iyi 10, takma ad; isteğe bağlı çevrimiçi sunucu `server/` (Cloudflare Worker + D1, makul değer sınırları, IP başına dakikada 6 kayıt). Kurulum README'de. Fotoğraf kaydetme Claude görüntüleyicisinde `downloads` izniyle çalışıyor (artifact runtime 0.2.113).

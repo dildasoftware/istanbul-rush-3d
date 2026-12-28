@@ -137,6 +137,13 @@ body.touch #speedo{right:auto;left:calc(28px + env(safe-area-inset-left));bottom
 .pout img{max-width:min(86vw,900px);max-height:60vh;border-radius:12px;display:block;margin:0 auto 12px}
 .prow{display:flex;gap:10px;justify-content:center}
 a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+.lbBtn{width:100%;margin-top:8px}
+.lbPanel{width:min(96vw,860px);max-height:92vh;overflow:auto;text-align:left}
+.lbTabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.lbTabs button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:7px 11px;font-weight:800;font-size:12px}.lbTabs button.on{background:var(--gold);color:#111}
+.lbCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.lbCols h4{margin:0 0 6px;font-size:10px;letter-spacing:.2em;color:#a6abb8}
+.lbT{width:100%;border-collapse:collapse;font-size:13px}.lbT td,.lbT th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.lbT th{color:#a6abb8;font-size:11px}.lbT tr:first-child td{color:var(--gold);font-weight:800}
+.lbEmpty{color:#a6abb8;text-align:center!important;padding:16px!important}.lbOn{font-size:13px;color:#cbd5e1}
+.lbNick{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.lbNick label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#a6abb8;flex:1;min-width:180px}.lbNick input{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:#fff;padding:8px;font-size:14px}
 .crPanel{width:min(96vw,980px);max-height:92vh;overflow:auto;text-align:left}
 .crHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
 .crProg{color:var(--gold);font-weight:800;font-size:13px}
@@ -260,6 +267,7 @@ a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center
   <button class="obtn pri" id="wsClose">Tamam</button>
 </div></div>
 
+<div id="lb" class="overlay hidden"><div class="panel lbPanel"></div></div>
 <div id="career" class="overlay hidden"><div class="panel crPanel"></div></div>
 <div id="results" class="overlay hidden"><div class="panel">
   <h2 class="title" id="resTitle">Bitti!</h2>

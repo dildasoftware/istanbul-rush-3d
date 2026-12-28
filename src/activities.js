@@ -222,6 +222,7 @@ export function createActivities(scene, records, save, ui, audio) {
     const st = (d) => (d >= 60 ? 3 : d >= 40 ? 2 : d >= 20 ? 1 : 0);
     const stars = st(dist), reward = Math.max(0, stars - st(prev)) * 80;
     if (dist > prev) records.jump[best.id] = dist;
+    if (A.onScore) A.onScore('jump', dist);
     ui.flash(`UÇUŞ ${dist} m`, `${best.road} rampası ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${land.t.toFixed(1)} sn${dist > prev ? ' · REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2200);
     audio.chime(); save();
     return reward;
@@ -275,6 +276,7 @@ export function createActivities(scene, records, save, ui, audio) {
           const oldStars = best >= 9000 ? 3 : best >= 4500 ? 2 : best >= 1500 ? 1 : 0;
           const reward = stars > oldStars ? (stars - oldStars) * 120 : 0;
           if (sc > best) records.drift[z.id] = sc;
+          if (A.onScore && sc > 0) A.onScore('drift', sc);
           ui.flash(`DRIFT ${sc.toLocaleString('tr-TR')}`, `${z.name} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${sc > best ? ' · REKOR' : ''}${reward ? ` · +₺${reward}` : ''}`, 2200);
           out.money += reward; save();
         }

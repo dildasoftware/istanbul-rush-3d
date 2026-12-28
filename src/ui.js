@@ -81,6 +81,8 @@ export function showRecords(rec) {
     <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/20</b></div>
     <div class="row">Hız radarı <b>${Object.keys(rec.radar || {}).length}/6</b></div>
     <div class="row">Polisten kaçış <b>${rec.escapes || 0}</b></div>
+    <div class="row">Kariyer <b>${Object.keys(rec.career || {}).length}/15</b></div>
+    <button class="obtn lbBtn" id="lbBtn">🏆 Skor tablosu</button>
     <div class="keys" style="margin-top:6px">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / oklar sür · <kbd>Boşluk</kbd> el freni<br>
       <kbd>Shift</kbd> nitro · <kbd>C</kbd> kamera · <kbd>H</kbd> korna<br>

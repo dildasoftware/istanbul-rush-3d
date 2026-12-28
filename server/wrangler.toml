@@ -1,0 +1,8 @@
+name = "istanbul-rush-scores"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "istanbul-rush"
+database_id = "BURAYA_D1_KIMLIGI"

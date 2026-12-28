@@ -47,6 +47,7 @@ import * as UI from './ui.js';
 import { GhostSystem } from './ghost.js';
 import { createCockpit } from './cockpit.js';
 import { createCityLife } from './citylife.js';
+import { createLeaderboard } from './leaderboard.js';
 import { CLUBS, findEvent, carUnlocked, unlockText, timeTarget, renderCareer } from './career.js';
 import * as T from './textures.js';
 import { store, clamp, damp, dampAngle, lerp, isTouchDevice, wrapAngle } from './util.js';
@@ -90,6 +91,7 @@ export async function startGame() {
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
   const save = () => { store.set('settings', settings); store.set('records', records); };
+  const lb = createLeaderboard(records, settings, () => save());
 
   // ---------- render ----------
   const canvas = $('c');
@@ -377,6 +379,8 @@ export async function startGame() {
   $('photoBtn').onclick = () => enterPhoto();
   $('photoExit').onclick = () => exitPhoto();
   $('photoShot').onclick = () => savePhoto();
+  acts.onScore = (board, v) => lb.submit(board, v, player ? player.def.id : 'gt');
+  $('records').addEventListener('click', (e) => { if (e.target.closest('#lbBtn')) { lb.render($('lb')); $('lb').classList.remove('hidden'); } });
   $('photoClose').onclick = () => $('photoOut').classList.add('hidden');
   // Claude içindeki görüntüleyicide dosya kaydetme izin isteyerek yapılır; GitHub Pages'te normal indirme bağlantısı çalışır
   let dlApi = null;
@@ -878,6 +882,7 @@ export async function startGame() {
     let title, body;
     if (G.mode === 'race') {
       const pos = G.pos;
+      if (pos === 1) lb.submit('race', t, player.def.id);
       const best = records.race == null || t < records.race;
       if (pos === 1 && best) records.race = t;
       const prize = [400, 250, 150, 75][pos - 1] || 50;
@@ -889,6 +894,7 @@ export async function startGame() {
       const best = records.time == null || t < records.time;
       if (best) records.time = t;
       const newGhost = ghost.finish(t);
+      const pbTime = lb.submit('time', t, player.def.id);
       const prize = best ? 200 : 60;
       records.money += prize;
       title = best ? 'Yeni rekor! ⚡' : 'Tur tamam';
@@ -922,6 +928,7 @@ export async function startGame() {
     if (res === 'escaped') {
       const prize = 150 * police.heat + Math.round(t * 2);
       records.money += prize; records.escapes = (records.escapes || 0) + 1;
+      lb.submit('escape', t, player.def.id);
       title = 'Kaçtın! 🚨';
       body = `Kaçış süresi <b>${UI.fmtTime(t)}</b><br>Aranma seviyesi: ${'★'.repeat(police.heat)}<br>Ödül: <b>₺${prize}</b>`;
       audio.cash();
