@@ -38,7 +38,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Grafik: boya pulu (prosedürel, UV'siz), ıslak yol ışık şeritleri, Boğaz sisi (LUT yerine mevcut renk derecelendirme gölgelendiricisi ve fotoğraf filtreleri kullanılıyor).
 - [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
 - [x] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
-- [ ] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
+- [x] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
 
 ## Faz 3: Cila ve yayın
 - [ ] Performans taraması (masaüstü ve mobil profili).
@@ -70,3 +70,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:55: Serbest sürüşte 6 yol çalışması bölgesi (şerit kapatan koniler, bariyerler) ve 14 manav tezgâhı (portakal, elma, domates kasaları): çarpınca savrulup düşüyor, 30 sn sonra yerine dönüyor; YIKIM kombo ve ₺. Nazar boncuğuna 55 m yaklaşınca ipucu. Haftalık havuza "koni/kasa devir" görevi eklendi.
 - 2026-12-28 04:05: Sokak rekorları: 24 adlı caddede (Barbaros Bulvarı, Bağdat Caddesi, Çırağan Caddesi …) uçtan 8 m'deki çizgiyi geçince süre başlar, yoldan çıkınca ya da geri dönünce iptal, sonda rekor ve ₺; HUD'da canlı süre ve yüzde. Başlangıç tespiti kare hızından bağımsız (çizgi geçişi).
 - 2026-12-28 04:12: Grafik: araç boyasında bakış açısına göre parlayan metalik pullar (nesne uzayında, UV gerektirmez); yağmurda (gün batımı/gece) en yakın 40 lambanın ıslak asfalttaki yansıması kameraya doğru uzayan ışık şeritleri olarak çiziliyor.
+- 2026-12-28 04:18: PWA: GitHub Pages sürümü telefona uygulama olarak eklenebilir (manifest, tam ekran yatay, köprü simgesi), service worker ile çevrimdışı açılır (çevrimiçiyken her zaman güncel sürüm). Claude önizlemesinde devre dışı (yalnızca github.io/localhost).
