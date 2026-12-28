@@ -10,7 +10,7 @@ export const lampU = {
   lampMap: { value: black }, lampI: { value: 0 }, lampCol: { value: new THREE.Color(1.0, 0.6, 0.3) },
 };
 export const wetU = {
-  reflMap: { value: black }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, wetAmt: { value: 0 }, puddleMap: { value: black },
+  reflMap: { value: black }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, wetAmt: { value: 0 }, snowRd: { value: 0 }, puddleMap: { value: black },
 };
 
 function chain(m, key, fn) {
@@ -32,14 +32,18 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
     Object.assign(sh.uniforms, lampU);
     if (wet) Object.assign(sh.uniforms, wetU);
     sh.vertexShader = 'varying vec3 vLW;\n' + (wet ? 'uniform mat4 reflMat; varying vec4 vRP;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', VERT + (wet ? '\n vRP = reflMat * vec4(vLW, 1.0);' : ''));
-    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform float reflOn; uniform float wetAmt;\nfloat gPud = 0.0;\n' : '') + sh.fragmentShader;
+    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0;\n' : '') + sh.fragmentShader;
     if (wet) {
       // yolda büyük ölçekli doğal farklılık: yama, lastik izi, eski asfalt (tekrar eden doku hissini kırar)
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
         { float a = texture2D(puddleMap, vLW.xz / 61.0).r, b = texture2D(puddleMap, vLW.zx / 17.0 + 0.37).r;
           gPud = smoothstep(0.50, 0.66, a * 0.65 + b * 0.35);
           diffuseColor.rgb *= 0.80 + a * 0.32 + (b - 0.5) * 0.22;
-          diffuseColor.rgb *= mix(1.0, 0.62 - gPud * 0.2, wetAmt); }`)
+          diffuseColor.rgb *= mix(1.0, 0.62 - gPud * 0.2, wetAmt);
+          // kar: yolda yer yer örtü, birikintilerde kalın
+          if (snowRd > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.95), snowRd * smoothstep(0.34, 0.62, a * 0.6 + b * 0.4));
+          // bina dipleri, kaldırım kenarı ve direk altlarında temas gölgesi
+          diffuseColor.rgb *= mix(0.42, 1.0, texture2D(lampMap, (vLW.xz + ${W1}) / ${WW}).g); }`)
         .replace('#include <normal_fragment_maps>', `vec3 nFlat = normal;
         #include <normal_fragment_maps>
         normal = normalize(mix(normal, nFlat, wetAmt * (0.45 + gPud * 0.5)));`)
@@ -57,6 +61,8 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
         }
         #include <opaque_fragment>`);
     }
+    if (ao) f = f.replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb *= mix(0.56, 1.0, smoothstep(-0.4, 4.2, vLW.y));`);
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (lampI > 0.001) {
         vec3 lwn = inverseTransformDirection(normal, viewMatrix);
@@ -70,6 +76,29 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
   return m;
 }
 
+// Pencerelere gerçek derinlik: bakış açısına göre camlar duvarın içinde görünür (kabartma izdüşümü)
+export function windowDepth(m, steps = 7) {
+  chain(m, '|par' + steps, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      vec2 pUv = vMapUv;
+      { float dist = length(vViewPosition);
+        if (dist < 85.0) {
+          vec3 pp = -vViewPosition, d1 = dFdx(pp), d2 = dFdy(pp), nn = normalize(cross(d1, d2)), vd = normalize(vViewPosition);
+          if (dot(nn, vd) < 0.0) nn = -nn;
+          vec2 u1 = dFdx(vMapUv), u2 = dFdy(vMapUv); vec3 a = cross(d2, nn), b = cross(nn, d1); float det = dot(d1, a);
+          float vn = max(dot(vd, nn), 0.42); vec3 del = -(vd - nn * dot(vd, nn)) / vn;
+          vec2 g = vec2(dot(a * u1.x + b * u2.x, del), dot(a * u1.y + b * u2.y, del)) / (abs(det) < 1e-9 ? 1e-9 : det);
+          float mx = 0.20 * smoothstep(85.0, 45.0, dist), st = mx / ${steps.toFixed(1)}, dp = 0.0, ph = 0.0;
+          if (dot(g, g) < 0.05) for (int i = 0; i < ${steps}; i++) { float h = clamp((0.36 - texture2D(roughnessMap, vMapUv + g * dp, 1.5).r) * 0.85, 0.0, 0.20); if (dp >= h) { float o0 = ph - dp + st, o1 = dp - h; dp -= st * clamp(o1 / max(o0 + o1, 1e-4), 0.0, 1.0); break; } ph = h; dp += st; }
+          pUv = vMapUv + g * dp * step(dot(g, g), 0.05);
+        } }
+      #define vMapUv pUv
+      #define vEmissiveMapUv pUv
+      #define vRoughnessMapUv pUv
+      #define vNormalMapUv pUv`);
+  });
+  return m;
+}
 export function buildLampMap() {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
@@ -80,6 +109,10 @@ export function buildLampMap() {
     gr.addColorStop(0, 'rgba(255,255,255,.62)'); gr.addColorStop(0.25, 'rgba(255,255,255,.40)'); gr.addColorStop(0.55, 'rgba(255,255,255,.13)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2);
   }
+  // yeşil kanal: engellere uzaklıktan temas gölgesi (0: duvar dibi, 1: açık alan)
+  const im = g.getImageData(0, 0, S, S), dd = im.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = M.sdfAt((x + 0.5) / s - M.W, (y + 0.5) / s - M.W), k = clamp((q + 0.2) / 4.2, 0, 1); dd[(y * S + x) * 4 + 1] = 255 * (0.25 + 0.75 * (1 - (1 - k) * (1 - k))); }
+  g.globalCompositeOperation = 'source-over'; g.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
   lampU.lampMap.value = t;
   // su birikintisi ve yol lekesi gürültüsü

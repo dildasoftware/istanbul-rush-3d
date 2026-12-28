@@ -11,7 +11,7 @@
 <meta name="description" content="İstanbul Rush 3D: tarayıcıda oynanan 3D İstanbul yarış oyunu. Boğaz Turu ve Tarihi Yarımada pistleri, kariyer, taksi, polis kovalamacası; telefon ve bilgisayarda.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="İstanbul Rush 3D">
-<meta property="og:description" content="Boğaz'da ve Tarihi Yarımada'da yarış: 8 araç, 6 mod, lodos, tramvay, Ayasofya ve Sultanahmet. Tarayıcıda, kurulum yok.">
+<meta property="og:description" content="Boğaz'da ve Tarihi Yarımada'da yarış: 11 araba, 4 motor, 6 mod, lodos, tramvay, Ayasofya ve Sultanahmet. Tarayıcıda, kurulum yok.">
 <meta property="og:url" content="https://dildasoftware.github.io/istanbul-rush-3d/">
 <meta property="og:image" content="https://dildasoftware.github.io/istanbul-rush-3d/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -323,6 +323,12 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
   #tut,#delta{top:calc(84px + env(safe-area-inset-top))}#tut{padding:6px 14px;gap:1px;max-width:46vw}#tut b{font-size:14px}#tut span{font-size:12px}#tut i{font-size:9px;letter-spacing:.06em}
   #toast{font-size:14px;max-width:40vw;bottom:auto;top:calc(146px + env(safe-area-inset-top))}
 }
+/* ---------- Araba / motor sekmeleri ---------- */
+.kinds{display:flex;align-items:center;justify-content:center;gap:4px;margin:0 0 6px}
+.kinds button{padding:6px 14px;border-radius:16px;font-size:12px;font-weight:800;color:var(--dim);background:transparent;border:1px solid transparent}
+.kinds button.sel{color:#fff;background:rgba(255,255,255,.12);border-color:var(--line)}
+.kinds small{font-size:11px;color:var(--dim);margin-left:4px;font-variant-numeric:tabular-nums}
+@media (max-height:520px){.kinds{margin:0 0 2px}.kinds button{padding:3px 10px;font-size:11px}.carinfo .tag{display:none}}
 /* ---------- Yol seçici ---------- */
 .road{margin-top:6px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.28);border:1px solid var(--line)}
 .road canvas{display:block;width:100%;height:auto}
@@ -340,6 +346,8 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
 body.inspect #menu>*:not(#carBar){display:none}
 body.inspect #carBar{left:50%;bottom:calc(20px + env(safe-area-inset-bottom))}
 body.inspect #carBar small{display:block}
+body.bikeSel #carBar .nb{display:none}
+.cbn{display:none;flex-basis:100%;align-items:center;justify-content:center;gap:14px;order:-2}body.inspect .cbn{display:flex}.cbn b{min-width:150px;text-align:center;font-style:italic;font-size:19px;font-weight:900}
 @media (max-width:380px){#carBar{gap:6px}#carBar button{padding:0 11px;font-size:12px}}
 @media (orientation:landscape) and (max-height:520px){
   body:not(.inspect) #carBar{left:auto;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:none;flex-direction:row}
@@ -376,11 +384,11 @@ body.inspect #carBar small{display:block}
     <button class="go modesDone" id="modesDone">Tamam</button>
   </div>
   <div class="mright panel" id="records"></div>
-  <div id="carBar" role="toolbar" aria-label="Aracı incele"><button id="cbDoor">Kapılar</button><button id="cbHood">Kaput</button><button id="cbTrunk">Bagaj</button><button id="cbView">⤢ İncele</button><small>Sürükle: çevir · Dokun: aç, kapat · İki parmak: yakınlaş</small></div>
+  <div id="carBar" role="toolbar" aria-label="Aracı incele"><div class="cbn"><button id="cbPrev" aria-label="Önceki araç">◀</button><b id="cbName"></b><button id="cbNext" aria-label="Sonraki araç">▶</button></div><button id="cbDoor">Kapılar</button><button id="cbHood">Kaput</button><button id="cbTrunk">Bagaj</button><button id="cbView">⤢ İncele</button><small>Sürükle: çevir<span class="nb"> · Dokun: aç, kapat</span> · İki parmak: yakınlaş</small></div>
   <div class="mbottom panel">
     <button class="modeToggle" id="modeToggle"><span id="mtMode">Serbest Sürüş</span><small id="mtSub"></small><i>▾</i></button>
     <button class="arrow" id="prevCar">◀</button>
-    <div class="carinfo"><div class="tag" id="carTag"></div><div class="name title" id="carName"></div><div class="desc" id="carDesc"></div></div>
+    <div class="carinfo"><div class="kinds" role="tablist"><button id="kCar" role="tab">Arabalar</button><button id="kBike" role="tab">Motorlar</button><small id="carNo"></small></div><div class="tag" id="carTag"></div><div class="name title" id="carName"></div><div class="desc" id="carDesc"></div></div>
     <button class="arrow" id="nextCar">▶</button>
     <div class="stats" id="stats"></div>
     <div class="paints" id="paints"></div>

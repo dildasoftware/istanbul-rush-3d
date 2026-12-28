@@ -4,9 +4,11 @@ import { CAR_DEFS, trafficCar, paintMaterial, buildCar } from './carmodel.js';
 import { paths, samplePath, projectOnPath } from './map.js';
 import { Vehicle } from './vehicle.js';
 import { buildBus, buildDolmus, bigVehicleMats } from './bigvehicles.js';
+import { makeRadial } from './textures.js';
 import { clamp, damp, wrapAngle, mulberry32 } from './util.js';
 
 const COLORS = ['#e9ecef', '#1b1d22', '#6c757d', '#9e2a2b', '#355070', '#adb5bd', '#2a9d8f', '#8d6e63', '#0b3d91', '#f1f3f5'];
+const V_UP = new THREE.Vector3(0, 1, 0);
 const matCache = new Map();
 const paintFor = (hex) => { if (!matCache.has(hex)) matCache.set(hex, paintMaterial(hex)); return matCache.get(hex); };
 
@@ -33,7 +35,7 @@ export class Traffic {
           });
           continue;
         }
-        const def = r < 0.5 ? defs.taxi : r < 0.64 ? defs.suv : r < 0.78 ? defs.hatch : r < 0.9 ? defs.classic : defs.gt;
+        const def = r < 0.42 ? defs.taxi : r < 0.52 ? defs.suv : r < 0.63 ? defs.hatch : r < 0.77 ? defs.bozkir : r < 0.86 ? defs.pasa : r < 0.91 ? defs.classic : r < 0.96 ? defs.tosbaga : defs.gt;
         const hex = def.id === 'taxi' ? def.paints[0] : COLORS[Math.floor(rnd() * COLORS.length)];
         const car = trafficCar(def, paintFor(hex), hex);
         scene.add(car.group);
@@ -43,12 +45,30 @@ export class Traffic {
         });
       }
     }
+    // Motorlar: geniş yollarda iki şeridin arasından süzülür; kuryeler, gezginler
+    const BK = [['marti', 3, 0xc8202a, '#e9e3d2'], ['karayel', 1, null, '#2b3a4d'], ['marti', 0, 0x1f7a4a, '#16181c'], ['efe', 2, null, '#7a1420'], ['poyraz', 0, null, '#123c9c'], ['marti', 1, null, '#7fb7b2']];
+    let bi = 0; const groups = new Map();
+    for (const lane of paths.traffic) { if (!groups.has(lane.path)) groups.set(lane.path, []); groups.get(lane.path).push(lane); }
+    for (const [path, ls] of groups) {
+      const wide = ls.length > 1 && Math.abs(ls[0].lane - ls[1].lane) > 3, nB = quality === 'low' ? (wide ? 1 : 0) : wide ? 3 : 1;
+      if (!nB) continue;
+      const bl = { path, lane: wide ? (ls[0].lane + ls[1].lane) / 2 : ls[0].lane + 1.15, speed: ls[0].speed };
+      for (let i = 0; i < nB; i++) {
+        const [id, look, bxc, hex] = BK[bi++ % BK.length], def = defs[id], car = trafficCar(def, paintFor(hex), hex, look, bxc);
+        scene.add(car.group);
+        this.cars.push({ lane: bl, s: ((i + 0.35) / nB) * path.len + rnd() * 30, speed: bl.speed, mesh: car, def, L: def.L, len: def.L, radius: def.Wd / 2, x: 0, z: 0, h: 0, vx: 0, vz: 0, bx: 0, bz: 0, hornT: 0, cruise: bl.speed * (1.02 + rnd() * 0.25), bike: true, lean: 0 });
+      }
+    }
     // Şerit gruplarına göre sırala (önündeki aracı bulmak için)
     this.byLane = new Map();
     for (const c of this.cars) { if (!this.byLane.has(c.lane)) this.byLane.set(c.lane, []); this.byLane.get(c.lane).push(c); }
+    // araçların altında yumuşak temas gölgesi (tek çizim)
+    const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
+    this.blob = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: makeRadial('rgba(0,0,0,0.82)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), this.cars.length);
+    this.blob.frustumCulled = false; this.blob.renderOrder = 1; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.v4 = new THREE.Vector3(); this.s4 = new THREE.Vector3(); scene.add(this.blob);
     this.update(0, []);
   }
-  setVisible(v) { for (const c of this.cars) c.mesh.group.visible = v; }
+  setVisible(v) { this.blob.visible = v; for (const c of this.cars) c.mesh.group.visible = v; }
   update(dt, obstacles) {
     if (this.night !== this._night) { this._night = this.night; for (const m of bigVehicleMats()) m.emissiveIntensity = (this.night || 0) * 1.2; }
     for (const [lane, arr] of this.byLane) {
@@ -66,7 +86,7 @@ export class Traffic {
         for (const o of obstacles) {
           const dx = o.x - c.x, dz = o.z - c.z;
           const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
-          if (along > 0 && along < 20 + c.len / 2 && side < 2.8 + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
+          if (along > 0 && along < 20 + c.len / 2 && side < (c.bike ? 1.5 : 2.8) + (c.big === 'bus' ? 0.4 : 0)) { target = Math.min(target, Math.max(0, (along - 6) * 0.9)); c.hornT = Math.max(c.hornT, along < 9 ? 1 : 0); }
         }
         if (this.stopAhead) { const d = this.stopAhead(c.x, c.z, fx, fz); if (d != null) target = Math.min(target, Math.max(0, (d - 1) * 0.9)); }
         const a = target > c.speed ? 3 : 9;
@@ -78,16 +98,19 @@ export class Traffic {
         const nx = p.x + c.bx, nz = p.z + c.bz;
         if (dt > 0) { c.vx = (nx - c.x) / dt; c.vz = (nz - c.z) / dt; }
         c.x = nx; c.z = nz;
-        c.h = Math.atan2(p2.x - p.x, p2.z - p.z);
+        const h0 = c.h; c.h = Math.atan2(p2.x - p.x, p2.z - p.z);
         const g = c.mesh.group;
         const gy = this.groundAt ? this.groundAt(c.x, c.z) : 0;
         g.position.set(c.x, gy, c.z); g.rotation.y = c.h;
+        if (c.bike && dt > 0) { c.lean = damp(c.lean, clamp(-wrapAngle(c.h - h0) / dt * c.speed / 9.81, -0.6, 0.6), 5, dt); g.rotation.z = c.lean; }
         for (const w of c.mesh.wheels) {
           w.spin.rotation.x += (c.speed / c.mesh.dims.R) * dt * (w.side > 0 ? 1 : -1);
         }
         c.hornT = Math.max(0, c.hornT - dt);
       }
     }
+    const up = V_UP; this.cars.forEach((c, i) => { this.q4.setFromAxisAngle(up, c.h); this.blob.setMatrixAt(i, this.m4.compose(this.v4.set(c.x, 0.055, c.z), this.q4, this.s4.set(c.radius * 2 * (c.bike ? 1.5 : 1.38), 1, c.len * (c.big === 'bus' ? 0.88 : 1.2)))); });
+    this.blob.instanceMatrix.needsUpdate = true;
   }
 }
 

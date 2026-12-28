@@ -2,7 +2,7 @@
 // köprüler, camiler, Galata, Kız Kulesi, vapurlar, martılar, gökyüzü ve hava durumu.
 import * as THREE from 'three';
 import { createLodos } from './lodos.js';
-import { lampU, wetU, lampLit, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
+import { lampU, wetU, lampLit, windowDepth, buildLampMap, createReflection, createLampGlow, createLedPoints, createCityGlow, makeLeafTexture, makeCrown } from './atmos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import * as M from './map.js';
@@ -85,7 +85,7 @@ export function createWorld(renderer, scene, quality) {
   mats.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
   mats.solar = new THREE.MeshStandardMaterial({ color: 0x1d2a44, roughness: 0.25, metalness: 0.6 });
   mats.facA = facadeMat(facA); mats.facB = facadeMat(facB); mats.facOld = facadeMat(facOld);
-  mats.glass = new THREE.MeshStandardMaterial({ map: glassT.map, emissiveMap: glassT.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.45, vertexColors: true, envMapIntensity: 0.9 });
+  mats.glass = new THREE.MeshStandardMaterial({ map: glassT.map, emissiveMap: glassT.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.22, metalness: 0.25, vertexColors: true, envMapIntensity: 0.55 });
   mats.roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   mats.tile = new THREE.MeshStandardMaterial({ map: tiles.map, normalMap: tiles.normalMap, roughness: 0.8 });
   mats.stone = new THREE.MeshStandardMaterial({ map: stoneT.map, normalMap: stoneT.normalMap, roughness: 0.85, emissive: 0xffc58a, emissiveIntensity: 0 });
@@ -127,10 +127,11 @@ export function createWorld(renderer, scene, quality) {
   mats.green = new THREE.MeshStandardMaterial({ color: 0x2f6b4e, roughness: 0.6 });
   mats.rock = new THREE.MeshStandardMaterial({ color: 0x6b645b, roughness: 1, flatShading: true });
   world.mats = mats;
+  if (!low) for (const k of ['facA', 'facB', 'facOld']) windowDepth(mats[k], hi ? 10 : 6);
   // sokak lambası ışığını alan yüzeyler
   buildLampMap();
   lampLit(mats.ground, { wet: 0.8 }); lampLit(mats.road, { wet: 1 }); lampLit(mats.mark, { k: 0.8, wet: 0.6 });
-  for (const k of ['curb', 'quay', 'coping', 'trim', 'facA', 'facB', 'facOld', 'tile', 'stone', 'whiteStone', 'ochre', 'brick', 'trunk', 'steel', 'concrete', 'paintWhite', 'red', 'green', 'pole', 'black', 'roof']) lampLit(mats[k]);
+  for (const k of ['curb', 'quay', 'coping', 'trim', 'facA', 'facB', 'facOld', 'tile', 'stone', 'whiteStone', 'ochre', 'brick', 'trunk', 'steel', 'concrete', 'paintWhite', 'red', 'green', 'pole', 'black', 'roof']) lampLit(mats[k], { ao: ['trim', 'facA', 'facB', 'facOld', 'stone', 'whiteStone', 'ochre', 'brick'].includes(k) });
 
   const root = new THREE.Group(); scene.add(root);
 
@@ -177,7 +178,7 @@ export function createWorld(renderer, scene, quality) {
   world.reflect = createReflection(renderer, scene, quality);
   const PRESETS = {
     sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffc08e, sunI: 3.0, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 1.15, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.64, env: 0.95 },
-    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xfff1e0, sunI: 2.4, hemiSky: 0xbcd6ff, hemiG: 0x4a4636, hemiI: 1.0, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
+    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffeed6, sunI: 3.0, hemiSky: 0xd9e4f2, hemiG: 0x5c5444, hemiI: 1.05, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
     night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x6a6490, hemiG: 0x2a2018, hemiI: 0.62, fog: 0x2a2232, fogN: 90, fogF: 950, exposure: 0.92, env: 0.5 },
   };
   let lastEnvElev = -999, lastEnvKey = '';
@@ -253,7 +254,7 @@ export function createWorld(renderer, scene, quality) {
     const cg = world.cityGlow, thick = wet || snow || fogW || over;
     cg.U.op.value = n; cg.mesh.visible = n > 0.02;
     cg.U.hor.value.setRGB(...(thick ? [0.115, 0.078, 0.085] : [0.1, 0.06, 0.075])); cg.U.zen.value.setRGB(...(thick ? [0.05, 0.034, 0.05] : [0.012, 0.012, 0.03]));
-    wetU.wetAmt.value = wet ? 1 : 0; world.reflect.sky.copy(fogC).multiplyScalar(night ? 1 : 0.9);
+    wetU.wetAmt.value = wet ? 1 : 0; wetU.snowRd.value = snow ? 0.85 : 0; world.reflect.sky.copy(fogC).multiplyScalar(night ? 1 : 0.9);
     for (const m of world.ledMeshes) m.visible = night || ((wet || snow || fogW) && mode !== 'day');
     if (world.farLights) world.farLights.material.opacity = n;
     if (mats.farCity) mats.farCity.emissiveIntensity = n * 0.9;

@@ -104,3 +104,6 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 11:40: Garajda araç inceleme: parmakla/fareyle çevirme, yakınlaştırma, açılan kapı, kaput ve bagaj, iç mekân ve motor (8 araç).
 - 2026-12-28 11:40: Görüntü yenilendi (Dilara'nın gönderdiği videodaki adımlar örnek alındı): sokak lambası ışık haritası, ıslak yolda düzlemsel yansıma, lamba halesi ve huzmesi, köprü ışıkları, şehir parıltılı gece göğü, yaprak kümeli ağaçlar, yeni vitrinler, daha doğal asfalt. Yayalar yenilendi, şehir kaldırımlarına da eklendi.
 - 2026-12-28 11:40: Yol seçici (5 çıkış yolu, 4 yarış pisti), yeni havalar: Kapalı ve Fırtına (şimşek). Aracı kapatan hasar dumanı kaldırıldı.
+- 2026-12-28 12:13: Dört motor (Poyraz RS spor, Karayel 700 sokak, Efe 500 klasik, Martı 125 skuter): sürücü, viraja yatma, sürücü gözü kamerası, türüne göre ses. Garajda Arabalar/Motorlar sekmesi, incelemede araçlar arası geçiş.
+- 2026-12-28 12:13: Üç yeni araba (Tosbağa 63, Bozkır 1.6, Paşa L); bütün arabalarda yeni kaporta kesiti, çamurluk ağzı, tampon, ızgara, silecek, düzeltilmiş jantlar, garajda saydam cam ve iç mekân. Marka adı, logo ve birebir tasarım kullanılmadı.
+- 2026-12-28 12:13: LED ışıklı garaj salonu; trafikte kuryeler ve motorlar; pencere derinliği, bina dibi ve araç altı temas gölgeleri, karlı yollar. 15 araç × 4 pist otomatik sürüş testi temiz.

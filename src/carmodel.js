@@ -7,6 +7,7 @@ import { curve, lerp, clamp } from './util.js';
 import * as T from './textures.js';
 import { buildOpenings } from './carparts.js';
 import { lampLit } from './atmos.js';
+import { BIKE_DEFS, buildBike } from './bikes.js';
 
 export const CAR_DEFS = [
   {
@@ -20,7 +21,7 @@ export const CAR_DEFS = [
     },
     cabin: { a: 0.3, b: 0.87, ws: 0.25, rw: 0.36, roof: 1.25, wBot: 0.84, wTop: 0.58, n: 3.0 },
     head: { type: 'slim', xs: [0.52, 0.78], y: 0.69, h: 0.075 },
-    tail: { type: 'bar', x: 0.86, y: 0.82, h: 0.06 },
+    tail: { type: 'bar', x: 0.86, y: 0.725, h: 0.06 },
     grille: { y: 0.33, w: 0.72, h: 0.14 }, plateY: 0.44, plateRY: 0.56,
     rim: 'spokes', rimColor: 0x2a2c30, caliper: 0xd62828, exhaust: 'quad',
     extras: ['spoiler', 'splitter', 'diffuser', 'drl'],
@@ -105,7 +106,7 @@ export const CAR_DEFS = [
     },
     cabin: { a: 0.3, b: 0.93, ws: 0.24, rw: 0.22, roof: 1.5, wBot: 0.9, wTop: 0.66, n: 3.4, roofBlack: true },
     head: { type: 'slim', xs: [0.45, 0.82], y: 0.74, h: 0.05 },
-    tail: { type: 'bar', x: 0.84, y: 0.9, h: 0.05 },
+    tail: { type: 'bar', x: 0.84, y: 0.765, h: 0.05 },
     grille: { y: 0.42, w: 0.5, h: 0.06 }, plateY: 0.48, plateRY: 0.62,
     rim: 'spokes', rimColor: 0x2b2e33, caliper: 0x2a9d8f, exhaust: 'none',
     extras: ['drl'],
@@ -139,13 +140,66 @@ export const CAR_DEFS = [
     },
     cabin: { a: 0.32, b: 0.82, ws: 0.24, rw: 0.28, roof: 1.13, wBot: 0.8, wTop: 0.55, n: 2.8 },
     head: { type: 'slim', xs: [0.55, 0.82], y: 0.62, h: 0.06 },
-    tail: { type: 'bar', x: 0.88, y: 0.8, h: 0.05 },
+    tail: { type: 'bar', x: 0.88, y: 0.675, h: 0.05 },
     grille: { y: 0.3, w: 0.8, h: 0.16 }, plateY: 0.4, plateRY: 0.52,
     rim: 'spokes', rimColor: 0xd4a017, caliper: 0xd4a017, exhaust: 'quad',
     extras: ['spoiler', 'splitter', 'diffuser', 'drl'],
     stats: { maxSpeed: 86, accel: 13.5, grip: 10.6, brake: 20, steer: 0.48, mass: 1400, wb: 2.76, drift: 0.8 },
   },
 ];
+
+for (const b of BIKE_DEFS) CAR_DEFS.push({ ...b, axF: 0.16, axR: 0.84 });
+// Sonradan eklenen arabalar (listenin sonunda: kayıtlı araç sırası bozulmasın). Tasarımlar özgündür.
+CAR_DEFS.push(
+  {
+    id: 'tosbaga', name: 'Tosbağa 63', tag: 'Yuvarlak klasik', desc: 'Yumurta gibi yuvarlak, güler yüzlü. Yavaş ama herkes dönüp bakar.',
+    L: 3.95, Wd: 1.62, wheelR: 0.32, wheelW: 0.17, axF: 0.185, axR: 0.79, doorR: 0.6,
+    paints: ['#7fb3a6', '#c8452f', '#f0e2bd', '#5f88b8', '#e7a92f', '#33383f'],
+    body: {
+      top: [[0, 0.5], [0.03, 0.6], [0.08, 0.7], [0.15, 0.79], [0.24, 0.855], [0.34, 0.885], [0.6, 0.9], [0.76, 0.905], [0.86, 0.88], [0.94, 0.79], [1, 0.6]],
+      width: [[0, 0.6], [0.04, 0.74], [0.12, 0.84], [0.25, 0.9], [0.45, 0.93], [0.65, 0.92], [0.82, 0.83], [0.94, 0.66], [1, 0.48]],
+      bottom: 0.25, n: 2.7,
+    },
+    cabin: { a: 0.34, b: 0.795, ws: 0.13, rw: 0.19, roof: 1.43, wBot: 0.9, wTop: 0.7, n: 3.2 },
+    head: { type: 'pod', xs: [0.59], y: 0.67, r: 0.098 }, tail: { type: 'pod', xs: [0.6], y: 0.6, r: 0.062 },
+    grille: { y: 0.555, w: 0.52, h: 0.13 }, plateY: 0.33, plateRY: 0.485,
+    rim: 'classic', rimColor: 0xe4e6e8, caliper: 0x444444, exhaust: 'twin', twoTone: '#f2ead6',
+    extras: ['fenders', 'chromeBumper', 'chromeGrille', 'rack'],
+    stats: { maxSpeed: 41, accel: 4.6, grip: 6.6, brake: 10, steer: 0.62, mass: 860, wb: 2.4, drift: 0.8 },
+  },
+  {
+    id: 'bozkir', name: 'Bozkır 1.6', tag: 'Köşeli yerli sedan', desc: '90’ların mahalle efsanesi. Köşeli hatlar, siyah tamponlar, arkadan itiş.',
+    L: 4.22, Wd: 1.66, wheelR: 0.3, wheelW: 0.2, axF: 0.175, axR: 0.785,
+    paints: ['#e8e9ea', '#8f1d22', '#1f3a63', '#c9b98f', '#2f3236', '#5f7f73'],
+    body: {
+      top: [[0, 0.76], [0.012, 0.81], [0.05, 0.835], [0.3, 0.885], [0.35, 0.895], [0.76, 0.925], [0.965, 0.925], [0.99, 0.9], [1, 0.84]],
+      width: [[0, 0.95], [0.012, 0.98], [0.05, 1], [0.95, 1], [0.988, 0.985], [1, 0.95]],
+      bottom: 0.24, n: 9,
+    },
+    cabin: { a: 0.34, b: 0.775, ws: 0.135, rw: 0.1, roof: 1.41, wBot: 0.91, wTop: 0.79, n: 8, pillar: 0.555 },
+    head: { type: 'rect', xs: [0.46, 0.76], y: 0.7, h: 0.135 }, tail: { type: 'rect', xs: [0.44, 0.77], y: 0.73, h: 0.15 },
+    grille: { y: 0.7, w: 0.86, h: 0.12 }, plateY: 0.46, plateRY: 0.74,
+    rim: 'steel', rimColor: 0xc2c6ca, caliper: 0x444444, exhaust: 'single',
+    extras: ['blackBumper', 'sideTrim', 'cornerLamp'],
+    stats: { maxSpeed: 48, accel: 5.8, grip: 6.9, brake: 11, steer: 0.62, mass: 1020, wb: 2.42, drift: 1.0 },
+  },
+  {
+    id: 'pasa', name: 'Paşa L', tag: 'Lüks sedan', desc: 'Uzun, sessiz ve ağırbaşlı. Krom ızgara, geniş jantlar, makam arabası konforu.',
+    L: 5.15, Wd: 1.94, wheelR: 0.365, wheelW: 0.27, axF: 0.175, axR: 0.8,
+    paints: ['#0e1013', '#c9ccd0', '#16233f', '#5a1420', '#f1f2f3', '#3b4a44'],
+    body: {
+      top: [[0, 0.66], [0.02, 0.76], [0.06, 0.83], [0.16, 0.9], [0.3, 0.945], [0.36, 0.955], [0.7, 0.99], [0.84, 1.0], [0.95, 0.985], [0.985, 0.94], [1, 0.86]],
+      width: [[0, 0.8], [0.02, 0.9], [0.06, 0.965], [0.14, 1], [0.86, 1], [0.95, 0.965], [0.985, 0.92], [1, 0.84]],
+      bottom: 0.21, n: 5.6,
+    },
+    cabin: { a: 0.325, b: 0.87, ws: 0.175, rw: 0.215, roof: 1.47, wBot: 0.9, wTop: 0.71, n: 4.4, pillar: 0.555 },
+    head: { type: 'rect', xs: [0.53, 0.86], y: 0.725, h: 0.1 }, tail: { type: 'bar', x: 0.84, y: 0.86, h: 0.055 },
+    grille: { y: 0.56, w: 0.74, h: 0.25, bars: 'v' }, plateY: 0.34, plateRY: 0.62,
+    rim: 'turbine', rimColor: 0xc9ced4, caliper: 0x2b2d31, exhaust: 'dual',
+    extras: ['drl', 'chromeLine', 'chromeGrille'],
+    stats: { maxSpeed: 70, accel: 9.2, grip: 8.6, brake: 15, steer: 0.52, mass: 1950, wb: 3.1, drift: 0.62 },
+  },
+);
 
 // ---------------- malzemeler ----------------
 const shared = {};
@@ -169,7 +223,7 @@ function sharedMats() {
   const dsign = T.makeTaxiSign('DOLMUŞ');
   shared.dolmusSign = new THREE.MeshStandardMaterial({ map: dsign, emissive: 0xffffff, emissiveMap: dsign, emissiveIntensity: 0.5, roughness: 0.4 });
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
-  shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
+  shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
   for (const k of ['tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
   return shared;
 }
@@ -247,8 +301,9 @@ function loft(stations, M, ringAt, endRound = 0.06) {
 // opts: { detail: 'high'|'low', paint: '#hex' }
 export function buildCar(def, opts = {}) {
   const S = sharedMats();
+  if (def.bike) return buildBike(def, { ...opts, rider: opts.openings ? false : opts.rider }, S, paintMaterial);
   const high = opts.detail !== 'low';
-  const M = high ? 44 : 20;
+  const M = high ? 60 : 24;
   const paintHex = opts.paint || def.paints[0];
   const paint = opts.paintMat || paintMaterial(paintHex);
   const L = def.L, HW = def.Wd / 2, R = def.wheelR;
@@ -281,15 +336,24 @@ export function buildCar(def, opts = {}) {
   }
   const stations = [...st].filter((t) => t >= 0 && t <= 1).sort((a, b) => a - b);
 
+  // Yan yüzey: altta içe toplanan marşpiyel, omuz kırığı, kapı boyunca hafif içbükeylik, çamurluklarda dışa bombe
+  const ss = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+  const soft = B.n < 3 ? 0.4 : 1;
+  const sideK = (k, z) => {
+    let f = 1 - 0.07 * (1 - ss(0, 0.34, k)) - soft * 0.034 * ss(0.7, 0.96, k) - soft * 0.012 * Math.exp(-(((k - 0.54) / 0.11) ** 2));
+    for (const zw of [zF, zRr]) f += 0.024 * Math.exp(-(((z - zw) / (R * 1.25)) ** 2)) * ss(0.12, 0.4, k) * (1 - ss(0.72, 1, k));
+    return f;
+  };
   const bodyRing = (t) => {
     const hw = halfW(t), yt = topY(t), yb = botY(t);
-    const mid = (yt + yb) / 2, hh = (yt - yb) / 2;
+    const mid = (yt + yb) / 2, hh = (yt - yb) / 2, z = zOf(t);
     const pts = [];
     for (let j = 0; j < M; j++) {
-      const [cx, cy] = se((j / M) * Math.PI * 2, B.n);
+      const a = (j / M) * Math.PI * 2;
+      const [cx, cy] = se(a, Math.sin(a) > 0 ? B.n * 1.3 : B.n);
       // alt kısım daha düz (taban)
-      const yy = cy < 0 ? -Math.pow(-cy, 0.7) : cy;
-      pts.push([cx * hw, mid + yy * hh]);
+      const yy = cy < 0 ? -Math.pow(-cy, 0.7) : cy, y = mid + yy * hh;
+      pts.push([cx * hw * sideK((y - B.bottom) / (yt - B.bottom), z), y]);
     }
     return { z: zOf(t), pts, center: [0, mid] };
   };
@@ -350,7 +414,7 @@ export function buildCar(def, opts = {}) {
   let cabParts = [{ mesh: { geometry: cabGeo }, flags: roofFlags }], open = null;
   const setCabColors = (hex) => {
     const c = new THREE.Color(hex);
-    const roofC = C.roofBlack ? new THREE.Color(0x0e0f11) : c;
+    const roofC = def.twoTone ? new THREE.Color(def.twoTone) : C.roofBlack ? new THREE.Color(0x0e0f11) : c;
     const glass = new THREE.Color([0x1c262e, 0x07090b, 0x020203][tintLevel]);
     const seal = new THREE.Color(0x0a0a0a);
     for (const { mesh, flags } of cabParts) {
@@ -375,22 +439,45 @@ export function buildCar(def, opts = {}) {
   visual.add(bodyMesh, cabMesh);
 
   // ---- yüzey ışın atma ----
-  const rc = new THREE.Raycaster();
   const rayMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const rayBody = new THREE.Mesh(bodyGeo, rayMat);
   const rayCab = new THREE.Mesh(cabGeo, rayMat);
   rayBody.updateMatrixWorld(); rayCab.updateMatrixWorld();
+  // Eksene paralel ışınlar için hızlı arama: üçgenler izdüşüm ızgarasına dağıtılır (araç başına yüzlerce ışın atılıyor)
+  const grids = new Map();
+  const gridOf = (target, ax) => {
+    const key = target.uuid + ax + target.children.length; let G0 = grids.get(key); if (G0) return G0;
+    const T0 = []; // her üçgen 9 sayı
+    for (const m of [target, ...target.children]) { const P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count; for (let k = 0; k < n; k++) { const q = I ? I.getX(k) : k; T0.push(P.getX(q), P.getY(q), P.getZ(q)); } }
+    const [u, v] = ax === 0 ? [2, 1] : ax === 1 ? [0, 2] : [0, 1], C0 = 0.08, m = new Map();
+    for (let k = 0; k < T0.length; k += 9) {
+      const u0 = Math.floor(Math.min(T0[k + u], T0[k + 3 + u], T0[k + 6 + u]) / C0), u1 = Math.floor(Math.max(T0[k + u], T0[k + 3 + u], T0[k + 6 + u]) / C0), v0 = Math.floor(Math.min(T0[k + v], T0[k + 3 + v], T0[k + 6 + v]) / C0), v1 = Math.floor(Math.max(T0[k + v], T0[k + 3 + v], T0[k + 6 + v]) / C0);
+      for (let a = u0; a <= u1; a++) for (let b = v0; b <= v1; b++) { const c = a * 4096 + b, l = m.get(c); if (l) l.push(k); else m.set(c, [k]); }
+    }
+    G0 = { T0, m, u, v, C0 }; grids.set(key, G0); return G0;
+  };
   const hit = (ox, oy, oz, dx, dy, dz, target = rayBody) => {
-    rc.set(new THREE.Vector3(ox, oy, oz), new THREE.Vector3(dx, dy, dz).normalize());
-    const h = rc.intersectObject(target, false)[0];
-    if (!h) return null;
-    const n = h.face.normal.clone();
-    if (n.dot(rc.ray.direction) > 0) n.negate();
-    return { p: h.point, n };
+    const o = [ox, oy, oz], ax = dx ? 0 : dy ? 1 : 2, sg = Math.sign(dx + dy + dz), { T0, m, u, v, C0 } = gridOf(target, ax);
+    const l = m.get(Math.floor(o[u] / C0) * 4096 + Math.floor(o[v] / C0)); if (!l) return null;
+    let best = Infinity, bk = -1;
+    for (const k of l) {
+      const ax0 = T0[k + u], ay0 = T0[k + v], bx = T0[k + 3 + u] - ax0, by = T0[k + 3 + v] - ay0, cx = T0[k + 6 + u] - ax0, cy = T0[k + 6 + v] - ay0, det = bx * cy - by * cx; if (Math.abs(det) < 1e-12) continue;
+      const px = o[u] - ax0, py = o[v] - ay0, s1 = (px * cy - py * cx) / det, s2 = (bx * py - by * px) / det; if (s1 < -1e-6 || s2 < -1e-6 || s1 + s2 > 1 + 1e-6) continue;
+      const w = T0[k + ax] + s1 * (T0[k + 3 + ax] - T0[k + ax]) + s2 * (T0[k + 6 + ax] - T0[k + ax]), d = (w - o[ax]) * sg; if (d > 0 && d < best) { best = d; bk = k; }
+    }
+    if (bk < 0) return null;
+    const A = new THREE.Vector3(T0[bk], T0[bk + 1], T0[bk + 2]), e1 = new THREE.Vector3(T0[bk + 3], T0[bk + 4], T0[bk + 5]).sub(A), n = e1.cross(new THREE.Vector3(T0[bk + 6], T0[bk + 7], T0[bk + 8]).sub(A)).normalize();
+    if (n.x * dx + n.y * dy + n.z * dz > 0) n.negate();
+    o[ax] += best * sg;
+    return { p: new THREE.Vector3(...o), n };
   };
   const decal = new Batch();
   // Izgara şeklinde yüzey şeridi: dir 'front' | 'rear' | 'left' | 'right'
   function strip(mat, dir, us, vs, off = 0.006, uvU = null) {
+    if (!high && (dir === 'front' || dir === 'rear')) { // düşük ayrıntılı gövdede de lamba ve ızgara yüzeye tam otursun
+      const den = (l, n) => { if (l.length >= n) return l; const o = []; for (let i = 0; i < n; i++) { const q = i / (n - 1) * (l.length - 1), k = Math.min(l.length - 2, Math.floor(q)); o.push(l[k] + (l[k + 1] - l[k]) * (q - k)); } return o; };
+      us = den(us, Math.max(4, Math.min(16, Math.ceil(Math.abs(us[us.length - 1] - us[0]) / 0.09) + 1))); if (typeof vs !== 'function') vs = den(vs, 4); off += 0.008;
+    }
     const gb = new GB();
     const grid = [];
     for (const u of us) {
@@ -423,7 +510,16 @@ export function buildCar(def, opts = {}) {
 
   // Farlar
   const H = def.head;
-  if (H.type === 'round') {
+  // çamurluk üstünde duran yuvarlak lamba (krom çerçeve, bombeli cam)
+  const pod = (x, y, r2, front, mat, list) => {
+    const h = hit(x, y, front ? 6 : -6, 0, 0, front ? -1 : 1); if (!h) return;
+    const f = front ? 1 : -1, z = h.p.z + f * 0.05, g = new THREE.Group(); g.position.set(x, y, z); if (!front) g.rotation.y = Math.PI; g.rotation.x = front ? -0.1 : 0.1; visual.add(g);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(r2 * 1.06, r2 * 1.12, 0.24, 28), paint); bowl.rotation.x = Math.PI / 2; bowl.position.z = -0.12; g.add(bowl);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r2 * 1.03, 0.014, 10, 32), S.chrome); g.add(ring);
+    const lens = new THREE.SphereGeometry(r2 * 1.7, 24, 8, 0, Math.PI * 2, 0, 0.62); lens.rotateX(Math.PI / 2); lens.translate(0, 0, -r2 * 1.38); const m = new THREE.Mesh(lens, mat); g.add(m); list.push(m);
+  };
+  if (H.type === 'pod') { /* çamurluklar kurulduktan sonra eklenir */ }
+  else if (H.type === 'round') {
     for (const sx of [-1, 1]) for (const x of H.xs) {
       const h = hit(sx * x, H.y, 6, 0, 0, -1);
       if (!h) continue;
@@ -435,10 +531,10 @@ export function buildCar(def, opts = {}) {
     }
   } else {
     for (const sx of [-1, 1]) {
-      const xs = lin(sx * H.xs[0], sx * H.xs[1], high ? 6 : 3);
+      const xs = lin(sx * H.xs[0], sx * H.xs[1], high ? 12 : 3), vl = (a, b) => (high ? lin(a, b, 6) : [a, b]);
       const hh = H.h, slant = H.type === 'slim' ? 0.035 : 0;
-      strip(S.housing, 'front', lin(sx * (H.xs[0] - 0.02), sx * (H.xs[1] + 0.02), high ? 6 : 3), [H.y - hh / 2 - 0.02, H.y + hh / 2 + 0.02], 0.004);
-      const m = strip(S.head, 'front', xs, [H.y - hh / 2 + slant, H.y + hh / 2], 0.009);
+      strip(S.housing, 'front', lin(sx * (H.xs[0] - 0.02), sx * (H.xs[1] + 0.02), high ? 12 : 3), vl(H.y - hh / 2 - 0.02, H.y + hh / 2 + 0.02), 0.004);
+      const m = strip(S.head, 'front', xs, vl(H.y - hh / 2 + slant, H.y + hh / 2), 0.009);
       if (m) lights.head.push(m);
       if (high) {
         for (const f of [0.3, 0.7]) {
@@ -456,8 +552,9 @@ export function buildCar(def, opts = {}) {
   }
   // Stoplar
   const TL = def.tail;
-  if (TL.type === 'bar') {
-    const m = strip(S.tail, 'rear', lin(-TL.x, TL.x, high ? 14 : 5), [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.008);
+  if (TL.type === 'pod') { /* aşağıda */ }
+  else if (TL.type === 'bar') {
+    const m = strip(S.tail, 'rear', lin(-TL.x, TL.x, high ? 26 : 5), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 4) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009);
     if (m) lights.tail.push(m);
   } else if (TL.type === 'vert') {
     for (const sx of [-1, 1]) {
@@ -466,15 +563,93 @@ export function buildCar(def, opts = {}) {
     }
   } else {
     for (const sx of [-1, 1]) {
-      const m = strip(S.tail, 'rear', lin(sx * TL.xs[0], sx * TL.xs[1], high ? 5 : 3), [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.008);
+      const m = strip(S.tail, 'rear', lin(sx * TL.xs[0], sx * TL.xs[1], high ? 10 : 3), high ? lin(TL.y - TL.h / 2, TL.y + TL.h / 2, 6) : [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.009);
       if (m) lights.tail.push(m);
     }
   }
   // Izgara, plakalar
   const G = def.grille;
-  strip(S.black, 'front', lin(-G.w / 2, G.w / 2, high ? 8 : 3), [G.y - G.h / 2, G.y + G.h / 2], 0.005);
+  const vs = high ? lin(G.y - G.h / 2, G.y + G.h / 2, 5) : [G.y - G.h / 2, G.y + G.h / 2];
+  strip(S.black, 'front', lin(-G.w / 2, G.w / 2, high ? 12 : 3), vs, 0.005);
+  if (high && G.h > 0.045) {
+    // ızgara çıtaları ve çerçevesi
+    const gm = def.extras.includes('chromeGrille') || def.extras.includes('chrome') ? S.chrome : S.plastic;
+    if (G.bars === 'v') for (let k = 0; k < 17; k++) { const x = lerp(-G.w / 2 + 0.02, G.w / 2 - 0.02, k / 16); strip(S.chrome, 'front', [x - 0.006, x + 0.006], vs, 0.012); }
+    else { const n = Math.max(2, Math.round(G.h / 0.032)); for (let k = 1; k < n; k++) { const y = lerp(G.y - G.h / 2, G.y + G.h / 2, k / n); strip(gm, 'front', lin(-G.w / 2 + 0.01, G.w / 2 - 0.01, 12), [y - 0.004, y + 0.004], 0.011); } }
+    if (gm === S.chrome) { for (const y of [G.y - G.h / 2, G.y + G.h / 2]) strip(S.chrome, 'front', lin(-G.w / 2 - 0.01, G.w / 2 + 0.01, 12), [y - 0.009, y + 0.009], 0.014); for (const x of [-G.w / 2, G.w / 2]) strip(S.chrome, 'front', [x - 0.009, x + 0.009], vs, 0.014); }
+    // İstanbul Rush amblemi
+    const h = hit(0, G.y + G.h / 2 + 0.055, 6, 0, 0, -1);
+    if (h && Math.abs(h.p.y - def.plateY) > 0.1) { const e = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 24), S.chrome); e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n); e.position.copy(h.p).addScaledVector(h.n, 0.004); visual.add(e); const c = new THREE.Mesh(new THREE.CircleGeometry(0.026, 20), S.black); c.quaternion.copy(e.quaternion); c.position.copy(e.position); visual.add(c); }
+  }
   strip(S.plate, 'front', lin(-0.26, 0.26, 4), [def.plateY - 0.055, def.plateY + 0.055], 0.01);
   strip(S.plate, 'rear', lin(0.26, -0.26, 4), [def.plateRY - 0.055, def.plateRY + 0.055], 0.01);
+  if (high) for (const [d, y] of [['front', def.plateY], ['rear', def.plateRY]]) strip(S.plastic, d, lin(-0.275, 0.275, 4), [y - 0.066, y + 0.066], 0.007);
+
+  // Eğri boyunca süpürülen profil (tampon, çamurluk, çıta): pts [{p, n}], prof [[dışa, yukarı]]
+  const sweep = (pts, prof, mat, vertical = true) => {
+    const gb = new GB(), rows = [], up = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3(), b2 = new THREE.Vector3();
+    pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)].p, c = pts[Math.min(pts.length - 1, i + 1)].p; tg.subVectors(c, a).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); const e = Math.min(1, Math.min(i, pts.length - 1 - i) / 2 + 0.25); rows.push(prof.map(([o, u]) => gb.v(q.p.x + (q.n.x * o + b2.x * u) * e, q.p.y + (q.n.y * o + b2.y * u) * e, q.p.z + (q.n.z * o + b2.z * u) * e, 0, 0, 0, 0, 0))); });
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < prof.length; j++) { const k = (j + 1) % prof.length, q = pts[i], mo = (prof[j][0] + prof[k][0]) / 2, mu = (prof[j][1] + prof[k][1]) / 2; const co = prof.reduce((s2, v) => s2 + v[0], 0) / prof.length; tg.subVectors(pts[i].p, pts[i - 1].p).normalize(); if (vertical) b2.copy(up); else b2.crossVectors(tg, q.n).normalize(); gb.quad(rows[i - 1][j], rows[i][j], rows[i][k], rows[i - 1][k], q.n.x * (mo - co) + b2.x * mu, q.n.y * (mo - co) + b2.y * mu, q.n.z * (mo - co) + b2.z * mu); }
+    const g = gb.build(false); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); visual.add(m); return m;
+  };
+  const wrap = (front, y, back) => { // ön ya da arka yüzü köşelerden dolanan yatay eğri
+    const o = [], n = high ? 14 : 6, zs = front ? L / 2 - back : -L / 2 + back, W0 = HW * 0.9;
+    const flat = (h) => { h.n.y = 0; h.n.normalize(); return h; };
+    for (let k = 0; k <= 3; k++) { const h = hit(-6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), 1, 0, 0); if (h) o.push(flat(h)); }
+    for (let k = 0; k <= n; k++) { const h = hit(lerp(-W0, W0, k / n), y, front ? 6 : -6, 0, 0, front ? -1 : 1); if (h) o.push(flat(h)); }
+    for (let k = 3; k >= 0; k--) { const h = hit(6, y, lerp(zs, front ? L / 2 - 0.16 : -L / 2 + 0.16, k / 3), -1, 0, 0); if (h) o.push(flat(h)); }
+    return o.filter((q, i) => i === 0 || q.p.distanceTo(o[i - 1].p) > 0.02);
+  };
+  const bumpProf = (h, d) => [[-0.02, -h / 2], [d * 0.8, -h / 2], [d, -h * 0.3], [d, h * 0.3], [d * 0.8, h / 2], [-0.02, h / 2]];
+  const X0 = def.extras;
+  if (X0.includes('blackBumper')) { for (const f of [true, false]) { sweep(wrap(f, 0.5, 0.36), bumpProf(0.17, 0.075), S.plastic); if (high) sweep(wrap(f, 0.545, 0.36), bumpProf(0.018, 0.081), S.chrome); } }
+  if (X0.includes('chromeBumper')) for (const f of [true, false]) {
+    sweep(wrap(f, f ? 0.42 : 0.4, 0.19), bumpProf(0.075, 0.11), S.chrome);
+    for (const sx of [-1, 1]) { const h = hit(sx * 0.3, 0.42, f ? 6 : -6, 0, 0, f ? -1 : 1); if (h) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.14, 4, 10), S.chrome); b.position.set(sx * 0.3, 0.42, h.p.z + (f ? 0.115 : -0.115)); visual.add(b); } }
+  }
+  if (X0.includes('fenders')) { // gövdeden ayrı, şişkin çamurluklar ve basamak
+    for (const sx of [-1, 1]) {
+      for (const [zw, r3, back] of [[zF, 1, false], [zRr, 1, true]]) {
+        const gb = new GB(), NA = high ? 26 : 12, NB = high ? 14 : 7, ids = [];
+        for (let i = 0; i <= NA; i++) { const a = lerp(-0.12, Math.PI + 0.12, i / NA), row = []; for (let j = 0; j <= NB; j++) { const v = j / NB, ph = v * Math.PI * 0.62, sw = 0.6 + 0.4 * Math.sin(clamp(a, 0, Math.PI)); const rad = archR + 0.02 + Math.sin(ph) * 0.13 * r3 * sw * (back ? (a > 1.6 ? 1.2 : 1) : a < 1.6 ? 1.25 : 1), x = lerp(HW * 1.0, HW * 0.52, Math.pow(v, 1.15)) - (1 - sw) * 0.05 * v; row.push(gb.v(sx * x, R + Math.sin(a) * rad, zw + Math.cos(a) * rad * 1.04, 0, 0, 0, 0, 0)); } ids.push(row); }
+        for (let i = 1; i <= NA; i++) for (let j = 1; j <= NB; j++) { const a = lerp(-0.12, Math.PI + 0.12, (i - 0.5) / NA); gb.quad(ids[i - 1][j - 1], ids[i][j - 1], ids[i][j], ids[i - 1][j], sx * 0.6, Math.sin(a), Math.cos(a)); }
+        const g = gb.build(false); g.computeVertexNormals(); const m = new THREE.Mesh(g, paint); visual.add(m); rayBody.add(new THREE.Mesh(g, rayMat));
+      }
+      const st3 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, zF - zRr - archR * 2 + 0.1), S.plastic); st3.position.set(sx * (HW - 0.12), 0.27, (zF + zRr) / 2); visual.add(st3);
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, zF - zRr - archR * 2 + 0.1), S.chrome); sl.position.set(sx * (HW - 0.034), 0.282, (zF + zRr) / 2); visual.add(sl);
+    }
+    rayBody.updateMatrixWorld(true);
+  }
+  if (H.type === 'pod') for (const sx of [-1, 1]) pod(sx * H.xs[0], H.y, H.r, true, S.head, lights.head);
+  if (TL.type === 'pod') for (const sx of [-1, 1]) pod(sx * TL.xs[0], TL.y, TL.r, false, S.tail, lights.tail);
+  if (high && !X0.includes('fenders')) {
+    // çamurluk ağzı fitili
+    const am = X0.includes('chrome') || X0.includes('chromeLine') ? S.chrome : X0.includes('cladding') || X0.includes('blackBumper') ? S.plastic : S.black;
+    for (const sx of [-1, 1]) for (const zw of [zF, zRr]) {
+      const o = [], ra = archR + 0.004;
+      for (let k = 0; k <= 26; k++) { const a = lerp(-0.18, Math.PI + 0.18, k / 26), y = R + Math.sin(a) * ra, z = zw + Math.cos(a) * ra, t = (L / 2 - z) / L, kk = (y - B.bottom) / (topY(t) - B.bottom); if (y > B.bottom + 0.05) o.push({ p: new THREE.Vector3(sx * (halfW(t) * sideK(kk, z) - (kk > 0.8 ? (kk - 0.8) * 0.12 : 0)), y, z), n: new THREE.Vector3(sx, 0, 0) }); }
+      if (o.length > 8) sweep(o, [[-0.012, -0.011], [0.007, -0.009], [0.009, 0], [0.007, 0.009], [-0.012, 0.011]], am, false);
+    }
+    // ön tampon: alt hava girişleri ve sis farları; arka tampon: yansıtıcılar
+    if (!X0.includes('blackBumper') && !X0.includes('chrome')) for (const sx of [-1, 1]) {
+      const yl = B.bottom + 0.16, xi = Math.max(G.w / 2 + 0.06, HW * 0.52), xo = HW * 0.83;
+      if (xo - xi > 0.08) { strip(S.black, 'front', lin(sx * xi, sx * xo, 7), [yl - 0.045, yl, yl + 0.045], 0.004); const h = hit(sx * (xi + xo) / 2, yl, 6, 0, 0, -1); if (h) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.03, 18), S.chrome); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n); f.position.copy(h.p).addScaledVector(h.n, 0.008); visual.add(f); } }
+      strip(S.tail, 'rear', lin(sx * HW * 0.58, sx * HW * 0.78, 5), [B.bottom + 0.15, B.bottom + 0.175], 0.006);
+      strip(S.plastic, 'rear', lin(sx * 0.0, sx * HW * 0.8, 9), [B.bottom + 0.03, B.bottom + 0.11], 0.004);
+    }
+    // silecekler
+    { const tw = C.a + 0.012, zw = zOf(tw); for (const x0 of [HW * 0.42, -HW * 0.12]) { const o = []; for (let k = 0; k <= 5; k++) { const x = x0 - k * 0.095, h = hit(x, 4, zw - k * 0.012 - 0.02, 0, -1, 0, rayCab); if (h) o.push(h); } if (o.length > 3) sweep(o, [[0.003, -0.007], [0.014, -0.005], [0.014, 0.005], [0.003, 0.007]], S.black, false); } }
+  }
+  if (X0.includes('sideTrim')) for (const side of ['left', 'right']) { strip(S.plastic, side, lin(zF - archR - 0.05, zRr + archR + 0.05, high ? 12 : 4), [0.5, 0.57], 0.012); if (high) strip(S.chrome, side, lin(zF - archR - 0.05, zRr + archR + 0.05, 12), [0.565, 0.573], 0.0135); }
+  if (X0.includes('cornerLamp')) for (const sx of [-1, 1]) { if (!shared.amber) shared.amber = new THREE.MeshStandardMaterial({ color: 0xe87a12, emissive: 0xff7a10, emissiveIntensity: 0.12, roughness: 0.25 }); strip(shared.amber, 'front', lin(sx * (H.xs[1] + 0.015), sx * (H.xs[1] + 0.045), 2), [H.y - H.h / 2, H.y + H.h / 2], 0.009); strip(shared.amber, 'rear', lin(sx * (TL.xs[1] - 0.075), sx * TL.xs[1], 3), [TL.y - TL.h / 2, TL.y + TL.h / 2], 0.011); }
+  if (X0.includes('chromeLine') && high) for (const side of ['left', 'right']) { strip(S.chrome, side, lin(zF - archR - 0.04, zRr + archR + 0.04, 14), [0.36, 0.372], 0.007); strip(S.chrome, side, lin(zOf(C.a + 0.02), zOf(C.b - 0.02), 18), (z) => { const y = topY((L / 2 - z) / L); return [y - 0.03, y - 0.012]; }, 0.007); }
+  if (X0.includes('rack')) { // tavan bagajı ve bavullar
+    const zc = zOf(C.a + (C.b - C.a) * 0.42), h = hit(0, 4, zc, 0, -1, 0, rayCab), y = (h ? h.p.y : C.roof) + 0.07, w = 0.84, d = 0.92, bar = (a, b) => { const v = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, v.length(), 8), S.chrome); m.position.copy(a).addScaledVector(v, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); visual.add(m); }, Q = (x, yy, z) => new THREE.Vector3(x, yy, zc + z);
+    for (const sx of [-1, 1]) { bar(Q(sx * w / 2, y, -d / 2), Q(sx * w / 2, y, d / 2)); bar(Q(-w / 2, y, sx * d / 2), Q(w / 2, y, sx * d / 2)); bar(Q(sx * w / 2, y + 0.07, -d / 2), Q(sx * w / 2, y + 0.07, d / 2)); for (const q of [-1, 1]) bar(Q(sx * w / 2, y - 0.13, q * d * 0.42), Q(sx * w / 2, y + 0.07, q * d * 0.42)); }
+    for (let k = -3; k <= 3; k++) bar(Q(k * w / 7, y, -d / 2), Q(k * w / 7, y, d / 2));
+    if (!shared.case1) { shared.case1 = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: 0.6 }); shared.case2 = new THREE.MeshStandardMaterial({ color: 0x2f5a52, roughness: 0.6 }); }
+    for (const [m0, x, yy, z, a, b, c] of [[shared.case1, -0.05, 0.1, -0.13, 0.66, 0.19, 0.44], [shared.case2, 0.06, 0.085, 0.28, 0.52, 0.16, 0.3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m0); m.position.set(x, y + yy, zc + z); visual.add(m); if (high) for (const q of [-0.28, 0.28]) { const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, b + 0.008, c + 0.008), S.black); s2.position.set(x + q * a, y + yy, zc + z); visual.add(s2); } }
+  }
 
   // Teker yuvaları (içeriden görünmesin)
   for (const zw of [zF, zRr]) {
@@ -603,10 +778,11 @@ export function buildCar(def, opts = {}) {
       void side;
     }
   }
+  if (high && !X0.includes('rack') && !X.includes('taxi') && !X.includes('dolmus') && !X.includes('police')) { const h = hit(0, 4, zOf(C.b - C.rw - 0.02), 0, -1, 0, rayCab); if (h) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 4), C.roofBlack ? S.black : paint); f.scale.set(0.45, 1, 1.5); f.rotation.x = -0.5; f.position.set(0, h.p.y + 0.03, h.p.z); visual.add(f); } }
   // Egzozlar
   {
     const ex = def.exhaust;
-    const xs = ex === 'none' ? [] : ex === 'quad' ? [-0.62, -0.5, 0.5, 0.62] : ex === 'dual' ? [-0.55, 0.55] : [-0.5];
+    const xs = ex === 'none' ? [] : ex === 'quad' ? [-0.62, -0.5, 0.5, 0.62] : ex === 'dual' ? [-0.55, 0.55] : ex === 'twin' ? [-0.2, 0.2] : [-0.5];
     for (const x of xs) {
       const z = -L / 2 + 0.04;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.22, 12, 1, true), S.chrome);
@@ -635,7 +811,7 @@ export function buildCar(def, opts = {}) {
   }
   // Gövde parçalarını birleştir (ışıklar kendi malzemesinde kalır), tekerlek içlerini birleştir
   const optimize = (keepList = []) => {
-    const keep = (o) => o === cabMesh || keepList.includes(o) || (open && open.cabMeshes.some((c) => c.mesh === o));
+    const keep = (o) => o.material.transparent || o === cabMesh || keepList.includes(o) || (open && open.cabMeshes.some((c) => c.mesh === o));
     flattenInto(visual, { keep });
     if (open) for (const p of open.parts) flattenInto(p.group, { keep });
     for (const w of wheels) { w.spin.userData.flatten = true; flattenInto(w.spin); }
@@ -645,7 +821,7 @@ export function buildCar(def, opts = {}) {
     group, visual, wheels, lights, bodyMesh, cabMesh, paint,
     setPaint(hex) { paint.color.set(hex); if (open) open.jamb.color.set(hex); setCabColors(hex); this.paintHex = hex; },
     paintHex: paintHex,
-    setTint(level) { tintLevel = level; setCabColors(this.paintHex); },
+    setTint(level) { tintLevel = level; if (open) open.setTint(level); setCabColors(this.paintHex); },
     setRim(hex) { const m = wheelMats.get(opts.uniqueWheels || def.id); if (m) m.rim.color.set(hex ?? def.rimColor); },
     dims: { L, W: def.Wd, R, zF, zR: zRr },
   };
@@ -683,13 +859,13 @@ function makeWheel(def, high, unique = null) {
     const hub = new THREE.Mesh(new THREE.SphereGeometry(rr * 0.35, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), rimMat);
     hub.rotation.z = -Math.PI / 2; hub.position.x = faceX + 0.01; hub.scale.set(1, 0.4, 1); spin.add(hub);
   } else {
-    const n = def.rim === 'spokes' ? 10 : def.rim === 'offroad' ? 6 : 5;
-    const thick = def.rim === 'offroad' ? 0.07 : def.rim === 'five' ? 0.06 : 0.032;
+    const n = def.rim === 'turbine' ? 18 : def.rim === 'steel' ? 12 : def.rim === 'spokes' ? 10 : def.rim === 'offroad' ? 6 : 5;
+    const thick = def.rim === 'offroad' ? 0.07 : def.rim === 'five' ? 0.06 : def.rim === 'turbine' ? 0.026 : def.rim === 'steel' ? 0.05 : 0.032;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
       const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, rr * 0.86, thick), rimMat);
       sp.position.set(faceX, Math.cos(a) * rr * 0.47, Math.sin(a) * rr * 0.47);
-      sp.rotation.x = -a;
+      sp.rotation.x = a;
       spin.add(sp);
     }
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.24, rr * 0.28, 0.05, 14), rimMat);
@@ -734,10 +910,13 @@ export function flattenInto(group, { keep = () => false, remap = (m) => m, recur
 
 // ---------------- Trafik için hafif kopya ----------------
 const templateCache = new Map();
-export function trafficCar(def, paintMat, paintHex) {
-  let tpl = templateCache.get(def.id);
+export function trafficCar(def, paintMat, paintHex, look = 0, box = null) {
+  const key = def.id + (def.bike ? look + '|' + box : '');
+  let tpl = templateCache.get(key);
   if (!tpl) {
-    tpl = buildCar(def, { detail: 'low', paint: def.paints[0] });
+    tpl = buildCar(def, { detail: 'low', paint: def.bike ? def.paints[0] : '#ffffff', look, box });
+    if (tpl.bike) { tpl.flattenAll(); templateCache.set(key, tpl); }
+    if (!tpl.bike) {
     const S = sharedMats();
     const dark = new Set([S.black, S.plastic, S.well, S.housing, S.tire]);
     const metal = new Set([S.chrome, S.disc]);
@@ -745,12 +924,13 @@ export function trafficCar(def, paintMat, paintHex) {
     // tekerlekler dahil hepsini birleştir (trafikte teker dönüşü önemsiz)
     tpl.group.children.forEach((c) => { c.userData.flatten = true; });
     flattenInto(tpl.group, { keep: (o) => o === tpl.cabMesh, remap });
-    templateCache.set(def.id, tpl);
+    templateCache.set(key, tpl);
+    }
   }
   const g = tpl.group.clone(true);
   g.traverse((o) => {
     if (o.isMesh && o.material === tpl.paint) o.material = paintMat;
-    if (o.isMesh && o.geometry === tpl.cabMesh.geometry) {
+    if (tpl.cabMesh && o.isMesh && o.geometry === tpl.cabMesh.geometry) {
       o.geometry = o.geometry.clone();
       const col = o.geometry.attributes.color;
       const c = new THREE.Color(paintHex);

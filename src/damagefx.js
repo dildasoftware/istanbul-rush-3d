@@ -28,6 +28,7 @@ function makeCrack() {
 }
 
 export function createDamageFX(car, def) {
+  if (def.bike) return { dent() {}, setCrack() {}, repair() {} };
   const meshes = [];
   car.visual.traverse((o) => { if (o.isMesh && o.material === car.paint && o.geometry.attributes.position) meshes.push(o); });
   for (const m of meshes) { const p = m.geometry.attributes.position; m.userData.orig = new Float32Array(p.array); }

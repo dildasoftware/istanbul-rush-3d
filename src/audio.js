@@ -65,7 +65,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     if (!active) { this.stopAll(); return; }
-    const f = v.rpm / 30; // 4 silindir ateşleme frekansı
+    const bk = v.def && v.def.bike, f = v.rpm / 30 * (!bk ? 1 : bk.type === 'sport' ? 1.75 : bk.type === 'naked' ? 1.5 : bk.type === 'scooter' ? 0.95 : 0.72); // ateşleme frekansı: motorlarda türüne göre tiz ya da pes
     this.o1.frequency.setTargetAtTime(f, t, 0.03);
     this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
     this.o3.frequency.setTargetAtTime(f * 1.007, t, 0.03);

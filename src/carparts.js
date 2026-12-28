@@ -2,11 +2,12 @@
 // Gövde tek parça bir kabuk; kapı/kaput/bagaj bu kabuktan gerçek kesimle ayrılır (üçgenler kesim çizgisinde bölünür),
 // bu yüzden kapalıyken araç eskisiyle aynı görünür. Yalnızca garaj aracında kurulur, yarışa yük bindirmez.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clamp, lerp } from './util.js';
 
 const ST = 9; // konum3 normal3 uv2 bayrak1
 
-function toSoup(geo, flags = null) {
+export function toSoup(geo, flags = null) {
   const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index;
   const n = I ? I.count : P.count, out = [];
   for (let k = 0; k < n; k++) {
@@ -37,12 +38,12 @@ function split(soup, f) {
   }
   return [yes, no];
 }
-function carve(soup, fs) {
+export function carve(soup, fs) {
   let cur = soup; const rest = [];
   for (const f of fs) { const [y, n] = split(cur, f); cur = y; for (let i = 0; i < n.length; i++) rest.push(n[i]); }
   return [cur, rest];
 }
-function toGeo(soup, off, colors) {
+export function toGeo(soup, off, colors) {
   const n = soup.length / ST, p = new Float32Array(n * 3), nn = new Float32Array(n * 3), u = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     const o = i * ST;
@@ -79,11 +80,11 @@ const rimGeo = (edges, d, off) => quads(edges.map(([a, b]) => {
   return [A, B, [B[0] + d[0], B[1] + d[1], B[2] + d[2]], [A[0] + d[0], A[1] + d[1], A[2] + d[2]]];
 }));
 // Kapalıyken görünen ince birleşim çizgisi
-function seamGeo(edges, w = 0.0032) {
+function seamGeo(edges, w = 0.0042) {
   const e = new THREE.Vector3(), n = new THREE.Vector3(), s = new THREE.Vector3(), out = [];
   for (const [a, b] of edges) {
     e.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); n.set(a[3] + b[3], a[4] + b[4], a[5] + b[5]).normalize();
-    s.crossVectors(n, e).multiplyScalar(w); n.multiplyScalar(0.0025);
+    s.crossVectors(n, e).multiplyScalar(w); n.multiplyScalar(0.0048);
     const q = (p, k) => [p[0] + s.x * k + n.x, p[1] + s.y * k + n.y, p[2] + s.z * k + n.z];
     out.push([q(a, 1), q(b, 1), q(b, -1), q(a, -1)]);
   }
@@ -111,7 +112,7 @@ function mats() {
   };
   return IM;
 }
-const SEAT = { gt: 0x8f1a1f, taxi: 0x3a3a3f, suv: 0x5a4632, classic: 0x7a4a2a, hatch: 0x23324d, ev: 0xb9b4a8, dolmus: 0x5b2f22, v12: 0x9a7420 };
+const SEAT = { tosbaga: 0x9a3b2c, bozkir: 0x4a4e57, pasa: 0x7b5a3a,  gt: 0x8f1a1f, taxi: 0x3a3a3f, suv: 0x5a4632, classic: 0x7a4a2a, hatch: 0x23324d, ev: 0xb9b4a8, dolmus: 0x5b2f22, v12: 0x9a7420 };
 
 // ctx: buildCar içindeki ölçüler ve parçalar
 export function buildOpenings(ctx) {
@@ -129,7 +130,7 @@ export function buildOpenings(ctx) {
     let x = wB * 0.96;
     for (; x > wB * 0.4; x -= 0.01) {
       const k = (1 - Math.pow(Math.max(0, 1 - Math.pow(x / wB, C.n)), 1 / C.n)) / 2;
-      if (yb(t) + k * h <= topY(t) - hh + hh * Math.pow(1 - Math.pow(Math.min(1, x / hw), B.n), 1 / B.n)) break;
+      if (yb(t) + k * h <= topY(t) - hh + hh * Math.pow(1 - Math.pow(Math.min(1, x / (hw * 0.97)), B.n * 1.3), 1 / (B.n * 1.3))) break;
     }
     contactT.push(x);
   }
@@ -194,10 +195,17 @@ export function buildOpenings(ctx) {
   cab = carve(cab, [(x, y, z) => contact(z) - x, (x, y, z) => contact(z) + x, (x, y, z) => { const t = cT(z); return yb(t) + 0.45 * (cabTop(t) - yb(t)) - y; }])[1];
 
   const add = (parent, geo, mat, pos = null) => { const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(...pos); parent.add(m); return m; };
-  const bx = (parent, w, h, d, mat, x, y, z, rx = 0) => { const m = add(parent, new THREE.BoxGeometry(w, h, d), mat, [x, y, z]); m.rotation.x = rx; return m; };
+  const bx = (parent, w, h, d, mat, x, y, z, rx = 0) => { const mn = Math.min(w, h, d), m = add(parent, mn > 0.05 ? new RoundedBoxGeometry(w, h, d, 3, mn * (mat === seatM ? 0.42 : 0.22)) : new THREE.BoxGeometry(w, h, d), mat, [x, y, z]); m.rotation.x = rx; return m; };
   const cabMeshes = [], parts = [];
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0c1216, roughness: 0.04, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false });
+  const setTint = (l) => { glassM.opacity = [0.24, 0.42, 0.8][l] ?? 0.42; };
   const cabPiece = (parent, soup, off) => {
     if (!soup.length) return;
+    // cam üçgenleri ayrı ve saydam: koltuklar ve torpido dışarıdan görünür
+    const cam = [], op = [];
+    for (let i = 0; i < soup.length; i += ST * 3) { const g0 = soup[i + 8] === 0 && soup[i + 8 + ST] === 0 && soup[i + 8 + ST * 2] === 0, d = g0 ? cam : op; for (let k = 0; k < ST * 3; k++) d.push(soup[i + k]); }
+    if (cam.length) { const w = add(parent, toGeo(cam, off), glassM); w.renderOrder = 3; }
+    soup = op; if (!soup.length) return;
     const flags = []; for (let i = 8; i < soup.length; i += ST) flags.push(soup[i]);
     const m = add(parent, toGeo(soup, off, true), S.glass);
     cabMeshes.push({ mesh: m, flags });
@@ -336,7 +344,7 @@ export function buildOpenings(ctx) {
     else g.rotation.x = e * 1.25;
   };
   return {
-    parts, cabMeshes, jamb,
+    parts, cabMeshes, jamb, setTint,
     toggle(id, on) { const p = parts.find((q) => q.id === id); if (!p) return null; p.target = (on ?? !p.target) ? 1 : 0; return !!p.target; },
     isOpen: (id) => !!parts.find((q) => q.id === id)?.target,
     has: (id) => parts.some((q) => q.id === id),

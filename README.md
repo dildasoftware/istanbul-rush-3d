@@ -44,7 +44,8 @@
 - **Lodos:** Tozlu ılık pus, köpüklü dalgalı Boğaz, rıhtımı aşan dalgalar ve dalga sesi, savrulan toz, sert dalgalanan bayraklar, köprüde araca yan rüzgâr.
 
 ### Araçlar ve sürüş
-- **8 araç:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74, Turbo Hatch ve kariyerde açılan Rüzgar EV, Sarı Dolmuş, Sultan V12. Her birinde 6 boya seçeneği, metalik pul boya, 34 plakalar, jantlar, fren diskleri ve egzozlar.
+- **11 araba:** Boğaz GT, Sarı Taksi, Kartal SUV, Anadolu 74, Turbo Hatch, Tosbağa 63, Bozkır 1.6, Paşa L ve kariyerde açılan Rüzgar EV, Sarı Dolmuş, Sultan V12. Kapılar, bagaj ve (dolmuş dışında) kaput açılır; içeride koltuk, torpido ve direksiyon vardır.
+- **4 motor:** Poyraz RS (spor), Karayel 700 (sokak), Efe 500 (klasik), Martı 125 (skuter). Sürücü viraja yatar, sürücü gözü kamerası vardır. Araçların hepsi özgün tasarımdır.
 - **Fizik:** Bisiklet modeli, yanal tutuş, el freniyle drift, nitro, 6 vites, gövde yalpalaması, yağmurda ve karda azalan tutuş; ABS, denge kontrolü ve drift yardımı ayarlanabilir.
 - **Garaj:** Softbox ışıklı, yansımalı zeminli stüdyo.
 

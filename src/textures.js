@@ -69,9 +69,9 @@ export function makeAsphalt() {
     const n = tileNoise(x / 32, y / 32, S / 32, 4);
     const big = tileNoise(x / 128, y / 128, S / 128, 2);
     const speck = rnd();
-    let v = 84 + n * 20 + (speck > 0.94 ? 26 : speck < 0.05 ? -18 : 0) - big * 12;
+    let v = 100 + n * 22 + (speck > 0.94 ? 26 : speck < 0.05 ? -18 : 0) - big * 12;
     const i = (y * S + x) * 4;
-    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 3; img.data[i + 3] = 255;
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v - 3; img.data[i + 3] = 255;
     height[y * S + x] = n * 0.6 + speck * 0.4;
     // Pürüzlülük: büyük lekeler daha parlak (eskimiş/ıslak asfalt)
     const r = 200 + n * 40 - (big > 0.62 ? 70 : 0);
@@ -262,6 +262,8 @@ export function makeFacade(seed, style = 'apt') {
   const hd = hg.getImageData(0, 0, Wd, H).data;
   const hArr = new Float32Array(Wd * H);
   for (let i = 0; i < Wd * H; i++) hArr[i] = hd[i * 4] / 255;
+  // yükseklik, pürüzlülük dokusunun kırmızı kanalında taşınır (pencere derinliği için)
+  { const ri = rg.getImageData(0, 0, Wd, H); for (let i = 0; i < Wd * H; i++) ri.data[i * 4] = hd[i * 4]; rg.putImageData(ri, 0, 0); }
   return { map: tex(c), emissiveMap: tex(ec), roughnessMap: tex(rc, { srgb: false }), normalMap: heightToNormal(hArr, Wd, H, 5) };
 }
 
