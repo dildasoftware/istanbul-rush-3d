@@ -119,7 +119,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [ ] Sıradaki: lastik aşınması ve pit stop, tekrar izleme, podyum, sıralama turu, yarış bayrakları
 
 ### 28.12.2026 15:59 · Hassasiyet araştırması
-Karşılaştırılanlar: SuperTuxKart (kaynak kodu: tuşla tam direksiyon ~0,23 sn, bırakınca 0,1 sn; eğmede tam direksiyon ~24°), HexGL (kaynak kodu: ölü bölgesiz, doğrusal eğme), BeamNG (direksiyon filtresi), GRID Autosport (Eğme ve Eğme Pro, ölü bölge, doğrusallık), Real Racing 3 (direksiyon ve fren yardımı).
+Karşılaştırılanlar: SuperTuxKart (kaynak kodu: tuşla tam direksiyon ~0,23 sn, bırakınca 0,1 sn; eğmede tam direksiyon yaklaşık 20°, varsayılan ayarlardan hesaplandı), HexGL (kaynak kodu: ölü bölgesiz, doğrusal eğme), BeamNG (direksiyon filtresi), GRID Autosport (Eğme ve Eğme Pro, ölü bölge, doğrusallık), Real Racing 3 (direksiyon ve fren yardımı).
 Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 
 | | önce | sonra |
