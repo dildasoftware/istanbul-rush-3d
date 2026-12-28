@@ -2,12 +2,13 @@
 // Ses dosyası yok; hepsi WebAudio osilatör ve gürültü ile üretiliyor.
 export class GameAudio {
   constructor() { this.ctx = null; this.muted = false; this.lastGear = 1; }
+  setVolume(v) { this.volume = v; if (this.master && !this.muted) this.master.gain.setTargetAtTime(0.7 * v, this.ctx.currentTime, 0.05); }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = this.ctx = new AC();
-    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.7 * (this.volume ?? 1);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
     this.master.connect(comp); comp.connect(ctx.destination);
     // Gürültü tamponu
@@ -51,7 +52,7 @@ export class GameAudio {
   }
   setMuted(m) {
     this.muted = m;
-    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.7 * (this.volume ?? 1), this.ctx.currentTime, 0.05);
   }
   stopAll() {
     if (!this.ctx) return;

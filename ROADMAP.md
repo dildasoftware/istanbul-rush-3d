@@ -30,14 +30,14 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] 7. Skor tablosu: yerel tablo + Cloudflare Worker sunucu kodu (`server/`), dağıtım talimatı README'de.
 
 ## Faz 2: Araştırmadan gelenler
-- [ ] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
+- [x] Kontrol ayarları: otomatik gaz, eğme (tilt) direksiyonu, hassasiyet, buton boyutu ve opaklığı, sürüş yardımları (ABS, denge, drift yardımı) aç/kapa.
 - [ ] Haftalık görev listesi (ISO haftasına göre tohumlu, sunucusuz).
 - [ ] Toplanabilirler 2.0: kırılabilir dükkân tabelaları, son parçalar için yakınlık ipucu.
 - [ ] Sokak rekorları: adlandırılmış caddelerde süre rekoru.
 - [ ] Polis aranma seviyeleri 1–5, barikat, soğuma süresi.
 - [ ] Grafik: prosedürel LUT renk derecelendirme, boya pulu (flake), ıslak yol ışık şeritleri, lodos ve Boğaz sisi.
 - [ ] İstanbul hayatı: İETT otobüsleri, dolmuşlar, simitçi tezgâhları, kediler, çay bahçeleri, vapur düdüğü.
-- [ ] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
+- [x] Ayarlar menüsü ve ilk açılış rehberi (eğitim).
 - [ ] Mobil: PWA manifest ve service worker (GitHub Pages), güvenli alan, yatay mod.
 
 ## Faz 3: Cila ve yayın
@@ -63,3 +63,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 02:55: Gün döngüsü ("Döngü" seçeneği; 12 dakikada bir gün, güneş doğudan doğup batıda batar, ön ayarlar karışır, gece ışıkları kademeli yanar, saat konum kutusunda) ve fotoğraf modu (mola menüsü veya O tuşu; aracın etrafında sürükleyerek döndürme, yakınlaştırma, 6 filtre, filigranlı JPEG kaydetme) eklendi.
 - 2026-12-28 03:40: Kariyer modu: 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik (yarış, zamana karşı, taksi, polis; etkinliğe özel yağmur/sis/kar/gece), patronlar (Moda Mehmet … Boğaz Kralı). Patron yenince sonraki kulüp ve yeni araç açılıyor: Rüzgar EV, Sarı Dolmuş, Sultan V12 (hepsi otomatik testte 2 turu çarpmadan bitiriyor). Kilitli araçlar garajda 🔒 ve açılma koşuluyla görünüyor.
 - 2026-12-28 03:55: Skor tablosu: 5 pano (zamana karşı, yarış birinciliği, drift bölgesi, rampa uçuşu, polisten kaçış), panoda kişisel en iyi 10, takma ad; isteğe bağlı çevrimiçi sunucu `server/` (Cloudflare Worker + D1, makul değer sınırları, IP başına dakikada 6 kayıt). Kurulum README'de. Fotoğraf kaydetme Claude görüntüleyicisinde `downloads` izniyle çalışıyor (artifact runtime 0.2.113).
+- 2026-12-28 04:10: Ayarlar menüsü (ana menü ve mola menüsü): otomatik gaz, eğerek sürüş (iOS izni istenir), direksiyon hassasiyeti, dokunmatik tuş boyutu/opaklığı, ABS, denge kontrolü, drift yardımı, ses seviyesi, kamera sarsıntısı, FPS göstergesi. İlk sürüşte 6 adımlı rehber (oyuncu eylemi yapınca ilerliyor; dokunmatik/klavye metinleri ayrı).

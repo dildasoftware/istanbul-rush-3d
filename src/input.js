@@ -7,6 +7,14 @@ export class Input {
     this.touch = { left: false, right: false, gas: false, brake: false, hand: false, nitro: false };
     this.state = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false, horn: false };
     this.steerSmooth = 0;
+    this.opts = { autoGas: false, tilt: false, sens: 1 };
+    this.tiltSteer = 0;
+    addEventListener('deviceorientation', (e) => {
+      if (!this.opts.tilt || e.beta == null) return;
+      const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+      let v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
+      this.tiltSteer = clamp(v / 26, -1, 1);
+    });
     this.handlers = {};
     this.enabled = true;
     addEventListener('keydown', (e) => {
@@ -51,9 +59,14 @@ export class Input {
     let nitro = k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyN') || t.nitro;
     let horn = k.has('KeyH');
     // Dijital direksiyonu yumuşat (klavye/dokunmatik)
-    const rate = steerRaw === 0 ? 7 : (Math.sign(steerRaw) !== Math.sign(this.steerSmooth) ? 9 : 4.2);
+    const sr = this.opts.sens;
+    const rate = (steerRaw === 0 ? 7 : (Math.sign(steerRaw) !== Math.sign(this.steerSmooth) ? 9 : 4.2)) * (0.6 + 0.4 * sr);
     this.steerSmooth += clamp(steerRaw - this.steerSmooth, -rate * dt, rate * dt);
-    let steer = this.steerSmooth;
+    let steer = this.steerSmooth * Math.min(1, this.opts.sens);
+    if (this.opts.sens > 1 && steerRaw !== 0) steer = clamp(this.steerSmooth * this.opts.sens, -1, 1);
+    if (this.opts.tilt && !steerRaw) { const ts = this.tiltSteer * this.opts.sens; steer = Math.abs(ts) < 0.06 ? 0 : clamp(ts, -1, 1); }
+    // Otomatik gaz: fren basılı değilken gaz açık
+    if (this.opts.autoGas && !brk) thr = 1;
     // Kumanda
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {

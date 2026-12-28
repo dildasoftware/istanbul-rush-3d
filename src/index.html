@@ -137,6 +137,18 @@ body.touch #speedo{right:auto;left:calc(28px + env(safe-area-inset-left));bottom
 .pout img{max-width:min(86vw,900px);max-height:60vh;border-radius:12px;display:block;margin:0 auto 12px}
 .prow{display:flex;gap:10px;justify-content:center}
 a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+.setBtn{width:100%;margin-bottom:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:8px;font-weight:800;cursor:pointer}
+.setPanel{width:min(96vw,920px);max-height:92vh;overflow:auto;text-align:left}
+.setGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:8px 0 14px}
+.setGrid h4{margin:0 0 8px;font-size:10px;letter-spacing:.2em;color:#a6abb8}
+.tg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.tg input{width:20px;height:20px;accent-color:#ffc531;margin-top:2px}
+.tg span{font-weight:800;font-size:14px}.tg small{display:block;font-weight:500;font-size:11px;color:#a6abb8}
+.sl{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}.sl input{accent-color:#ffc531}
+#tut{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 18px;border-radius:14px;background:rgba(10,12,18,.78);border:1px solid rgba(255,197,49,.5);text-align:center;max-width:86vw;pointer-events:none}
+#tut b{font-size:17px;font-style:italic;color:#ffc531}#tut span{font-size:13px;color:#e5e7eb}#tut i{font-size:10px;letter-spacing:.2em;color:#a6abb8;font-style:normal}
+#fpsBox{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));font:700 11px monospace;color:#9ef0a0;background:rgba(0,0,0,.4);padding:3px 6px;border-radius:6px}
+#touch .tb{transform:scale(var(--tbs,1));opacity:var(--tbo,1)}
+#touch .tb.on{transform:scale(calc(var(--tbs,1) * .96))}
 .lbBtn{width:100%;margin-top:8px}
 .lbPanel{width:min(96vw,860px);max-height:92vh;overflow:auto;text-align:left}
 .lbTabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.lbTabs button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:7px 11px;font-weight:800;font-size:12px}.lbTabs button.on{background:var(--gold);color:#111}
@@ -202,6 +214,7 @@ a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 <div id="menu" class="hidden">
   <div class="mhead"><div class="title">İstanbul <b>Rush</b></div><div class="sub">Boğaz'da hız · 3D</div></div>
   <div class="mleft panel">
+    <button class="setBtn" id="setBtn" title="Ayarlar">⚙ Ayarlar</button>
     <h4>Oyun modu</h4>
     <div class="modes" id="modes"></div>
     <h4>Zaman</h4>
@@ -228,6 +241,8 @@ a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center
   <div id="board" class="panel hidden"></div>
   <canvas id="minimap" width="380" height="380"></canvas>
   <div id="delta" class="hidden"></div>
+  <div id="tut" class="hidden"><b id="tutT"></b><span id="tutS"></span><i id="tutP"></i></div>
+  <div id="fpsBox" class="hidden"></div>
   <div id="camflash"></div>
   <canvas id="speedo" width="460" height="460"></canvas>
   <div id="center"><div id="msg"></div><div id="sub"></div></div>
@@ -249,6 +264,7 @@ a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center
   <button class="obtn pri" id="resumeBtn">Devam et</button>
   <button class="obtn" id="restartBtn">Yeniden başla</button>
   <button class="obtn" id="photoBtn">📷 Fotoğraf modu</button>
+  <button class="obtn" id="pauseSetBtn">⚙ Ayarlar</button>
   <button class="obtn" id="muteBtn">Ses: Açık</button>
   <button class="obtn" id="garageBtn">Garaja dön</button>
   <div class="keys" id="pauseKeys"></div>
@@ -267,6 +283,30 @@ a.obtn{text-decoration:none;color:inherit;display:inline-flex;align-items:center
   <button class="obtn pri" id="wsClose">Tamam</button>
 </div></div>
 
+<div id="settingsOv" class="overlay hidden"><div class="panel setPanel">
+  <h2 class="title">Ayarlar</h2>
+  <div class="setGrid">
+    <section><h4>KONTROLLER</h4>
+      <label class="tg"><input type="checkbox" data-k="autoGas"><span>Otomatik gaz <small>Telefonda sadece direksiyon ve fren</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="tilt"><span>Eğerek sür <small>Telefonu direksiyon gibi çevir</small></span></label>
+      <label class="sl"><span>Direksiyon hassasiyeti</span><input type="range" min="0.5" max="1.5" step="0.05" data-k="sens"></label>
+      <label class="sl"><span>Dokunmatik tuş boyutu</span><input type="range" min="0.75" max="1.35" step="0.05" data-k="tbSize"></label>
+      <label class="sl"><span>Tuş opaklığı</span><input type="range" min="0.3" max="1" step="0.05" data-k="tbOp"></label>
+    </section>
+    <section><h4>SÜRÜŞ YARDIMLARI</h4>
+      <label class="tg"><input type="checkbox" data-k="abs"><span>ABS <small>Frenlerken direksiyon hâkimiyeti</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="esc"><span>Denge kontrolü <small>İstemeden kaymayı toparlar</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="driftAssist"><span>Drift yardımı <small>Driftte otomatik karşı direksiyon</small></span></label>
+    </section>
+    <section><h4>SES VE GÖRÜNTÜ</h4>
+      <label class="sl"><span>Ses seviyesi</span><input type="range" min="0" max="1" step="0.05" data-k="vol"></label>
+      <label class="tg"><input type="checkbox" data-k="shake"><span>Kamera sarsıntısı</span></label>
+      <label class="tg"><input type="checkbox" data-k="fps"><span>FPS göster</span></label>
+      <button class="obtn" id="tutAgain">Rehberi tekrar göster</button>
+    </section>
+  </div>
+  <button class="obtn pri" id="setClose">Tamam</button>
+</div></div>
 <div id="lb" class="overlay hidden"><div class="panel lbPanel"></div></div>
 <div id="career" class="overlay hidden"><div class="panel crPanel"></div></div>
 <div id="results" class="overlay hidden"><div class="panel">

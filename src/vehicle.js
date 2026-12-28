@@ -77,6 +77,9 @@ export class Vehicle {
     grip *= lerp(1, 0.32, this.drift);
     if (inp.handbrake) grip *= 0.55;
     if (slipAng > 0.8) grip *= 1.8; // aşırı kaymada toparla (spin önleme)
+    const A = this.assist || {};
+    if (A.esc && !inp.handbrake && slipAng > 0.32) grip *= 1.3; // denge kontrolü: istenmeyen kaymayı toparla
+    if (A.abs && brk > 0.5 && sp > 8) grip *= 1.15; // ABS: frende direksiyon hâkimiyeti
     vs *= Math.exp(-grip * dt);
 
     // Direksiyon
@@ -84,7 +87,10 @@ export class Vehicle {
     const aLat = s.grip * 1.65 * this.gripMul;
     let maxSteer = Math.min(s.steer, Math.atan((aLat * s.wb) / Math.max(sp * sp, 1)));
     maxSteer = lerp(maxSteer, s.steer * 0.8, this.drift * 0.6); // driftte karşı direksiyon payı
-    this.steerA = damp(this.steerA, inp.steer * maxSteer, 9, dt);
+    let steerIn = inp.steer;
+    // Drift yardımı: kayma yönüne otomatik karşı direksiyon
+    if (A.drift && this.drift > 0.1 && sp > 8) steerIn = clamp(steerIn + Math.sign(vs) * Math.min(0.5, slipAng) * 0.6 * Math.sign(vf), -1, 1);
+    this.steerA = damp(this.steerA, steerIn * maxSteer, 9, dt);
     let yawT = -(vf / s.wb) * Math.tan(this.steerA);
     if (this.drift > 0.05) {
       // Drift: gaz ve direksiyonla açıyı yönet
@@ -92,6 +98,7 @@ export class Vehicle {
       yawT += -inp.steer * 0.6 * this.drift * Math.sign(vf) * Math.min(1, sp / 15);
     }
     if (inp.handbrake && sp > 6) yawT *= 1.35;
+    if (A.esc && !inp.handbrake && this.drift < 0.3) yawT = lerp(yawT, -(vf / s.wb) * Math.tan(this.steerA), 0.5);
     const resp = lerp(10, 3.2, this.drift) * this.gripMul;
     this.yaw = damp(this.yaw, yawT, resp, dt);
     this.h += this.yaw * dt;

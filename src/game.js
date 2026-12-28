@@ -87,6 +87,7 @@ export async function startGame() {
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
+  settings.ctl = Object.assign({ autoGas: false, tilt: false, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
@@ -535,6 +536,8 @@ export async function startGame() {
     Vehicle.groundAt = mode === 'free' ? acts.groundAt : null;
     traffic.groundAt = Vehicle.groundAt;
     veh.y = 0; veh.vy = 0; veh.air = false; veh.landed = null;
+    veh.assist = { abs: settings.ctl.abs, esc: settings.ctl.esc, drift: settings.ctl.driftAssist };
+    tut.on = false; $('tut').classList.add('hidden'); setTimeout(() => { if (state === 'play') tutStart(); }, 400);
     veh.fuel = 1; veh.limp = false; G.fuelWarned = false; G.stationT = 0; G.sigPrev = new Map();
     $('fuel').classList.toggle('hidden', !(mode === 'free' || mode === 'taxi'));
     veh.damage = 0; // garajdan çıkışta araç tamirli
@@ -650,6 +653,69 @@ export async function startGame() {
       pinch = d; drag = null;
     }, { passive: true });
     el.addEventListener('touchend', () => { pinch = 0; });
+  }
+
+  // ---------- AYARLAR ----------
+  function applyControls() {
+    const c = settings.ctl;
+    input.opts.autoGas = c.autoGas; input.opts.tilt = c.tilt; input.opts.sens = c.sens;
+    const t = $('touch'); t.style.setProperty('--tbs', c.tbSize); t.style.setProperty('--tbo', c.tbOp);
+    audio.setVolume(c.vol);
+    if (player) player.veh.assist = { abs: c.abs, esc: c.esc, drift: c.driftAssist };
+    $('fpsBox').classList.toggle('hidden', !c.fps);
+  }
+  function openSettings() {
+    const ov = $('settingsOv');
+    ov.querySelectorAll('[data-k]').forEach((el) => {
+      const k = el.dataset.k;
+      if (el.type === 'checkbox') el.checked = !!settings.ctl[k]; else el.value = settings.ctl[k];
+      el.oninput = el.onchange = async () => {
+        if (el.type === 'checkbox') {
+          if (k === 'tilt' && el.checked && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+            try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { el.checked = false; UI.toast('Eğerek sürüş için hareket izni gerekli', 2400); } } catch (e) { el.checked = false; }
+          }
+          settings.ctl[k] = el.checked;
+        } else settings.ctl[k] = +el.value;
+        applyControls(); save();
+      };
+    });
+    ov.classList.remove('hidden');
+  }
+  $('setBtn').onclick = openSettings;
+  $('pauseSetBtn').onclick = openSettings;
+  $('setClose').onclick = () => $('settingsOv').classList.add('hidden');
+  $('tutAgain').onclick = () => { settings.tutorialDone = false; save(); $('settingsOv').classList.add('hidden'); UI.toast('Rehber bir sonraki sürüşte başlayacak', 2000); };
+
+  // ---------- İLK SÜRÜŞ REHBERİ ----------
+  const touchUI = isTouchDevice();
+  const TUT = [
+    { t: 'Gaz ver', s: touchUI ? 'Sağdaki yeşil GAZ tuşuna bas' : 'W ya da ↑ tuşuna bas', ok: (v) => v.speed > 8 },
+    { t: 'Direksiyon', s: touchUI ? 'Soldaki ◀ ▶ tuşlarıyla dön (Ayarlar: eğerek sür)' : 'A / D ya da ← → ile dön', ok: (v, i, T) => (T.hold = Math.abs(i.steer) > 0.6 ? (T.hold || 0) + T.dt : 0) > 0.5 },
+    { t: 'Fren ve geri', s: touchUI ? 'FREN tuşu: durur, basılı tutarsan geri gider' : 'S ya da ↓: fren, basılı tut: geri', ok: (v, i) => i.brake > 0.5 && v.speed > 3 },
+    { t: 'El freni ile drift', s: touchUI ? 'Hızlıyken EL tuşu + direksiyon' : 'Hızlıyken Boşluk + direksiyon', ok: (v, i) => i.handbrake && v.speed > 9, max: 12 },
+    { t: 'Nitro', s: touchUI ? 'N₂O tuşu: kısa süreli büyük hız' : 'Shift: nitro', ok: (v) => v.nitroOn, max: 10 },
+    { t: 'Kamera, mola, fotoğraf', s: touchUI ? '🎥 kamera · ❚❚ mola (fotoğraf modu orada)' : 'C kamera · P mola · O fotoğraf modu', ok: () => false, max: 5 },
+  ];
+  const tut = { on: false, i: 0, t: 0, hold: 0, dt: 0 };
+  function tutStart() {
+    if (settings.tutorialDone || !['free', 'taxi', 'time'].includes(G.mode)) return;
+    tut.on = true; tut.i = 0; tut.t = 0; tut.hold = 0; tutShow();
+  }
+  function tutShow() {
+    const st = TUT[tut.i];
+    $('tutT').textContent = st.t; $('tutS').textContent = st.s; $('tutP').textContent = `REHBER ${tut.i + 1}/${TUT.length}`;
+    $('tut').classList.remove('hidden');
+  }
+  function tutUpdate(dt, inp) {
+    if (!tut.on || G.countdown > 0) return;
+    tut.t += dt; tut.dt = dt;
+    const st = TUT[tut.i];
+    if (st.ok(player.veh, inp, tut) || (st.max && tut.t > st.max)) {
+      audio.chime();
+      tut.i++; tut.t = 0; tut.hold = 0;
+      if (tut.i >= TUT.length) { tut.on = false; $('tut').classList.add('hidden'); settings.tutorialDone = true; save(); UI.flash('Rehber bitti!', 'İyi sürüşler · Ayarlardan kontrolleri değiştirebilirsin', 2600); }
+      else tutShow();
+    }
   }
 
   // ---------- ŞEHİR KURALLARI: yakıt, benzin istasyonu, kırmızı ışık (EDS) ----------
@@ -1232,6 +1298,8 @@ export async function startGame() {
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       city.update(dt);
       cityRules(dt, inp);
+      tutUpdate(dt, inp);
+      if (!settings.ctl.shake) cam.shake = 0;
       updateCycle(dt);
       // araç-araç çarpışmaları
       for (const c of traffic.cars) {
@@ -1307,6 +1375,7 @@ export async function startGame() {
         perf.t += rawDt; perf.n++;
         if (perf.t >= 1.2) {
           perf.fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+          if (settings.ctl.fps) $('fpsBox').textContent = `${Math.round(perf.fps)} FPS · %${Math.round(perf.scale * 100)} · ${renderer.info.render.calls} çağrı`;
           let changed = false;
           if (perf.fps < 40 && perf.scale > 0.55) { perf.scale = Math.max(0.55, perf.scale - (perf.fps < 20 ? 0.2 : 0.1)); changed = true; }
           else if (perf.fps < 30 && !perf.bloomOff) { perf.bloomOff = true; changed = true; }
@@ -1369,6 +1438,7 @@ export async function startGame() {
   $('loading').classList.add('hidden');
   $('menu').classList.remove('hidden');
   state = 'menu';
+  applyControls();
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
