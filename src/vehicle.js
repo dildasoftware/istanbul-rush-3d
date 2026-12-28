@@ -80,6 +80,8 @@ export class Vehicle {
     const A = this.assist || {};
     if (A.esc && !inp.handbrake && slipAng > 0.32) grip *= 1.3; // denge kontrolü: istenmeyen kaymayı toparla
     if (A.abs && brk > 0.5 && sp > 8) grip *= 1.15; // ABS: frende direksiyon hâkimiyeti
+    // Dış kuvvet (lodos yan rüzgârı): yanal ve boyuna bileşen
+    if (this.ext) { vs += (this.ext.x * rx + this.ext.z * rz) * dt; vf += (this.ext.x * fx + this.ext.z * fz) * dt * 0.35; }
     vs *= Math.exp(-grip * dt);
 
     // Direksiyon

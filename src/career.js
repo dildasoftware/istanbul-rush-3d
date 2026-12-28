@@ -12,7 +12,7 @@ export const CLUBS = [
   {
     id: 'uskudar', name: 'Üsküdar', boss: 'Kuzguncuk Kaan', color: '#22c55e', desc: 'Kız Kulesi’nin gölgesinde, yağmurda bile gaz kesmezler.', unlockCar: 'ev',
     events: [
-      { id: 'u1', type: 'race', title: 'Kız Kulesi Yarışı', desc: '2 tur · ilk ikiye gir', laps: 2, skill: 0.95, needPos: 2, reward: 400 },
+      { id: 'u1', type: 'race', title: 'Kız Kulesi Lodosu', desc: '2 tur · lodos · ilk ikiye gir', laps: 2, skill: 0.95, needPos: 2, weather: 'lodos', reward: 400 },
       { id: 'u2', type: 'police', title: 'Çengelköy Kaçışı', desc: 'Polisi atlat, yakalanma', reward: 450 },
       { id: 'u3', type: 'race', title: 'Patron: Kuzguncuk Kaan', desc: '3 tur · yağmur · birinci ol', laps: 3, skill: 0.99, needPos: 1, weather: 'rain', reward: 900, boss: true },
     ],

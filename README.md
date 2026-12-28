@@ -20,6 +20,7 @@
 - **Gün döngüsü ve fotoğraf modu:** 12 dakikada bir gün; mola menüsünden (ya da O tuşu) aracın etrafında dönen kamera, 6 filtre, filigranlı fotoğraf.
 - **Hedefler:** Haftalık 5 görev ve sandık, 24 caddede sokak rekorları, skor tablosu (isteğe bağlı çevrimiçi sunucu).
 - **Ayarlar:** Otomatik gaz, eğerek sürüş, direksiyon hassasiyeti, dokunmatik tuş boyutu, ABS, denge kontrolü, drift yardımı, ses seviyesi. İlk sürüşte adım adım rehber.
+- **Lodos:** Köpüklü dalgalar, rıhtımı aşan sıçramalar, savrulan toz ve köprüde yan rüzgâr.
 - **Radyo ve hasar görselleri:** Ses dosyası olmadan çalan 4 istasyon (Boğaz FM'de hicaz makamı ve darbuka). Çarpma yönüne göre göçük, ağır hasarda çatlak ön cam.
 - **Telefona kur:** GitHub Pages sürümü ana ekrana uygulama olarak eklenebilir ve çevrimdışı açılır.
 

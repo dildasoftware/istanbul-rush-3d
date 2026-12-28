@@ -14,7 +14,7 @@ export const MODES = [
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
-const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['fog', 'Sis'], ['snow', 'Kar']];
+const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
 
 export function fmtTime(t) {

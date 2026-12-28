@@ -74,7 +74,9 @@ export class GameAudio {
     this.tire.g.gain.setTargetAtTime(Math.min(0.42, v.skid * 0.45) * (weather === 'snow' ? 0.4 : 1), t, 0.05);
     this.tire.f.frequency.setTargetAtTime(900 + v.skid * 500, t, 0.1);
     const sp = Math.abs(v.vf) / 70;
-    this.wind.g.gain.setTargetAtTime(Math.min(0.35, sp * sp * 0.4), t, 0.1);
+    const gust = weather === 'lodos' && this.windG != null ? this.windG : 0;
+    this.wind.g.gain.setTargetAtTime(Math.min(0.42, sp * sp * 0.4 + gust * 0.22), t, 0.15);
+    if (gust) this.wind.f.frequency.setTargetAtTime(380 + gust * 420, t, 0.3);
     this.rain.g.gain.setTargetAtTime(weather === 'rain' ? 0.12 : 0, t, 0.3);
     // Vites değişiminde turbo tıslaması
     if (v.gear > this.lastGear && v.gear > 1 && thr > 0.6) this.blowoff();

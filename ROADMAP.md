@@ -18,7 +18,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Trafikte İETT otobüsleri (yeni kırmızı + sarı-beyaz damalı) ve dolmuşlar, sarı taksiler daha sık
 - [x] Boğaz: 12 yalı (ahşap cephe, cumba, kayıkhane kemerleri, kalça çatı, bağlı kayık), vapur düdüğü
 - [x] Atmosfer: Boğaz sisi (yeni hava durumu), 32 Türkçe dükkân tabelası ve tenteler
-- [ ] Lodos rüzgârı ve dalgası (sonra)
+- [x] Lodos rüzgârı ve dalgası
 
 ## Faz 1: Onaylanan 7 özellik
 - [x] 1. Hayalet araba (zamana karşı ve yarış): 10 Hz kayıt, en iyi tur localStorage'da, yarı saydam hayalet.
@@ -73,3 +73,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 04:18: PWA: GitHub Pages sürümü telefona uygulama olarak eklenebilir (manifest, tam ekran yatay, köprü simgesi), service worker ile çevrimdışı açılır (çevrimiçiyken her zaman güncel sürüm). Claude önizlemesinde devre dışı (yalnızca github.io/localhost).
 - 2026-12-28 04:25: Faz 3: orta kalitede 263–315 çizim çağrısı, 0,87–1,07 M üçgen (gölge geçişi dahil); NaN ve harita dışı konumda otomatik yola dönüş (testle doğrulandı); README ve yeni ekran görüntüsü kolajı güncellendi. v1.0.0 etiketi yerelde oluşturuldu ama oturumun git vekili etiket gönderimini reddetti (HTTP 403); GitHub'da Releases → "Draft a new release" ile v1.0.0 elle açılabilir.
 - 2026-12-28 04:20: Claude görüntüleyicisinde kontrol: sayfa açılıyor, garaj ve menü görünüyor, hata yok (eğerek sürüş dinleyicisi yalnızca açılınca ekleniyor). Telefonda rekorlar/görevler/skor tablosu için düğme. Görsel hasar: çarpma yönüne göre buruşan göçük, %55'te çatlak ön cam, tamirde düzelir. Prosedürel radyo (Y tuşu ya da 📻): Boğaz FM (hicaz makamı + darbuka), Galata Radyo (lo-fi), Kadıköy Caz, Anadolu Pop; kokpit ekranında istasyon adı. Uzaktan şehir kornaları.
+- 2026-12-28 04:30: Lodos havası: tozlu ılık pus, köpüklü ve dalgalı Boğaz, rıhtımlardan (en çok Anadolu yakası) taşan dalga sıçramaları, savrulan toz, köprülerde araca yan rüzgâr (sert raffede 3 sn'de ~0,8 m itme), rüzgâr sesi. Kariyerde "Kız Kulesi Lodosu" yarışı. Otomatik pilot 8/8 temiz, fizik testi değişmedi.

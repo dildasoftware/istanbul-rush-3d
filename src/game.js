@@ -536,14 +536,15 @@ export async function startGame() {
     applyLook(player.car, def, player.setNeon);
     const veh = player.veh;
     veh.s = tunedStats(def, getTune(def.id));
-    veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : 1;
+    veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : settings.weather === 'lodos' ? 0.97 : 1;
     const mode = evInfo ? evInfo.ev.type : settings.mode === 'career' ? 'free' : settings.mode;
     const ev = evInfo ? evInfo.ev : null;
     // Etkinliğe özel hava ve saat
     if (ev && (ev.weather || ev.time)) { world.applyTime(ev.time || (settings.time === 'cycle' ? 'sunset' : settings.time), ev.weather || settings.weather); G0.envOverride = true; }
     else if (G0.envOverride) { G0.envOverride = false; applyTimeSetting(true); }
     const wx = (ev && ev.weather) || settings.weather;
-    veh.gripMul = wx === 'rain' ? 0.8 : wx === 'snow' ? 0.6 : wx === 'fog' ? 0.95 : 1;
+    veh.gripMul = wx === 'rain' ? 0.8 : wx === 'snow' ? 0.6 : wx === 'fog' ? 0.95 : wx === 'lodos' ? 0.97 : 1;
+    if (wx === 'lodos') setTimeout(() => UI.toast('🌬️ Lodos esiyor: köprülerde yan rüzgâr, sahilde dalga', 2600), 900);
     G.laps = (ev && ev.laps) || LAPS[mode] || 1;
     G.taxiRides = 0;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
@@ -1133,11 +1134,11 @@ export async function startGame() {
       w.spin.rotation.x += spin * dt * w.side;
     }
     // ışıklar
-    const night = tmode() === 'night' || settings.weather !== 'clear';
+    const night = tmode() === 'night' || world.weather !== 'clear';
     player.tailM.emissiveIntensity = v.braking || (input.state.brake > 0 && v.vf > 0.5) ? 4.5 : night ? 1.6 : 0.5;
     player.headM.emissiveIntensity = night ? 5 : 1.0;
-    player.spot.intensity = tmode() === 'night' ? 180 : settings.weather !== 'clear' ? 60 : 0;
-    player.beamMat.opacity = tmode() === 'night' ? (settings.weather === 'clear' ? 0.05 : 0.1) : settings.weather !== 'clear' ? 0.035 : 0;
+    player.spot.intensity = tmode() === 'night' ? 180 : world.weather !== 'clear' ? 60 : 0;
+    player.beamMat.opacity = tmode() === 'night' ? (world.weather === 'clear' ? 0.05 : 0.1) : world.weather !== 'clear' ? 0.035 : 0;
     const flick = 0.85 + Math.random() * 0.35;
     for (const f of player.flames) { f.visible = v.nitroOn; f.scale.set(flick, flick, 0.8 + Math.random() * 0.7); }
   }
@@ -1154,7 +1155,7 @@ export async function startGame() {
     const wheelsList = [[track, zr, 'rl'], [-track, zr, 'rr']];
     if (front) wheelsList.push([track, zf, 'fl'], [-track, zf, 'fr']);
     else { skid.add('fl', 0, 0, 0, 0, 0); skid.add('fr', 0, 0, 0, 0, 0); }
-    const wet = settings.weather === 'rain', snow = settings.weather === 'snow';
+    const wet = world.weather === 'rain', snow = world.weather === 'snow';
     for (const [lx, lz, id] of wheelsList) {
       const [x, z] = w2w(lx, lz);
       skid.add(id, x, z, fx, fz, snow ? v.skid * 0.5 : wet ? v.skid * 0.3 : v.skid);
@@ -1327,9 +1328,10 @@ export async function startGame() {
       let steps = 0;
       const wasNitro = player.veh.nitroOn;
       while (acc >= STEP && steps < 30) {
+        player.veh.ext = world.lodos.accelAt(player.veh.x, player.veh.z);
         player.veh.step(STEP, inp);
         player.veh.collide();
-        for (const r of racers) { r.veh.step(STEP, r.input || { throttle: 0, brake: 1, steer: 0 }); r.veh.collide(); }
+        for (const r of racers) { r.veh.ext = world.lodos.accelAt(r.veh.x, r.veh.z); r.veh.step(STEP, r.input || { throttle: 0, brake: 1, steer: 0 }); r.veh.collide(); }
         police.step(STEP);
         acc -= STEP; steps++;
       }
@@ -1411,7 +1413,8 @@ export async function startGame() {
         G.hinted = true;
         UI.toast(touch ? 'Sürmek için sağ alttaki GAZ düğmesine basılı tut' : 'Klavye çalışmıyorsa oyunun üstüne bir kez tıkla, sonra W ya da ↑ tuşuna bas', 4200);
       }
-      audio.update(player.veh, inp.throttle, settings.weather, true);
+      audio.windG = world.wind ? world.wind.g : 0;
+      audio.update(player.veh, inp.throttle, world.weather, true);
       audio.horn(inp.horn);
       if (Math.random() < dt * 0.05) audio.gull();
       // uzaktan şehir kornaları (İstanbul trafiği)

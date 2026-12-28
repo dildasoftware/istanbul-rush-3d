@@ -1,6 +1,7 @@
 // 3D İstanbul: zemin, su, rıhtım, yollar, şeritler, binalar, ağaçlar, lambalar,
 // köprüler, camiler, Galata, Kız Kulesi, vapurlar, martılar, gökyüzü ve hava durumu.
 import * as THREE from 'three';
+import { createLodos } from './lodos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import * as M from './map.js';
@@ -163,26 +164,27 @@ export function createWorld(renderer, scene, quality) {
   const applyParams = (P, mode, night, n0, weather, forceEnv) => {
     world.timeMode = mode;
     world.nightAmt = n0;
-    const wet = weather === 'rain', snow = weather === 'snow', fogW = weather === 'fog';
-    const turb = wet || snow ? 18 : fogW ? 12 : P.turb;
+    const wet = weather === 'rain', snow = weather === 'snow', fogW = weather === 'fog', lod = weather === 'lodos';
+    const turb = wet || snow ? 18 : fogW ? 12 : lod ? 14 : P.turb;
     skyU.rayleigh.value = wet || snow ? (night ? 0.3 : 0.9) : P.ray;
     skyU.mieCoefficient.value = P.mie * turb / 2; skyU.mieDirectionalG.value = P.mieG;
-    skyU.cloudCoverage.value = wet || snow ? 0.85 : fogW ? 0.7 : night ? 0.3 : 0.38;
-    skyU.cloudDensity.value = wet || snow ? 0.75 : 0.4;
+    skyU.cloudCoverage.value = wet || snow ? 0.85 : fogW ? 0.7 : lod ? 0.72 : night ? 0.3 : 0.38;
+    skyU.cloudDensity.value = wet || snow ? 0.75 : lod ? 0.6 : 0.4;
     const phi = THREE.MathUtils.degToRad(90 - P.elev), theta = THREE.MathUtils.degToRad(P.azim);
     sunDir.setFromSphericalCoords(1, phi, theta);
     skyU.sunPosition.value.copy(sunDir);
     // Gece: ay yönünden soğuk ışık
     const lightDir = night ? new THREE.Vector3(0.4, 0.6, -0.5).normalize() : sunDir.clone();
     world.lightDir = lightDir;
-    sun.color.set(P.sunCol); sun.intensity = P.sunI * (wet || snow ? 0.45 : fogW ? 0.55 : 1);
+    sun.color.set(P.sunCol); sun.intensity = P.sunI * (wet || snow ? 0.45 : fogW ? 0.55 : lod ? 0.72 : 1);
     hemi.color.set(P.hemiSky); hemi.groundColor.set(P.hemiG); hemi.intensity = P.hemiI * (wet || snow ? 1.4 : 1);
     let fogC = new THREE.Color(P.fog);
     if (wet) fogC.lerp(new THREE.Color(night ? 0x10141c : 0x737b86), 0.7);
     if (snow) fogC.lerp(new THREE.Color(night ? 0x1a2230 : 0x9aa5b2), 0.75);
     if (fogW) fogC.lerp(new THREE.Color(night ? 0x1c2330 : mode === 'day' ? 0xbac4cc : 0xc9b4b2), 0.82);
+    if (lod) fogC.lerp(new THREE.Color(night ? 0x1d1a1c : mode === 'day' ? 0xa79c8c : 0xa78a74), 0.6); // lodosun tozlu, ılık pusu
     scene.fog.color.copy(fogC);
-    scene.fog.near = wet || snow ? 80 : fogW ? 18 : P.fogN; scene.fog.far = wet || snow ? 850 : fogW ? 330 : P.fogF;
+    scene.fog.near = wet || snow ? 80 : fogW ? 18 : lod ? 60 : P.fogN; scene.fog.far = wet || snow ? 850 : fogW ? 330 : lod ? 720 : P.fogF;
     if (world.fogLayer) world.fogLayer.visible = fogW;
     if (world.fogLayerMat) world.fogLayerMat.color.copy(fogC);
     renderer.toneMappingExposure = P.exposure * (snow ? 0.8 : wet ? 0.9 : 1);
@@ -204,8 +206,8 @@ export function createWorld(renderer, scene, quality) {
     envRT = pmrem.fromScene(skyScene, 0.02);
     scene.environment = envRT.texture;
     }
-    scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : fogW ? 0.75 : 1);
-    sunSprite.visible = !night && !wet && !snow;
+    scene.environmentIntensity = P.env * (snow ? 0.5 : wet ? 0.7 : fogW ? 0.75 : lod ? 0.85 : 1);
+    sunSprite.visible = !night && !wet && !snow && !lod;
     sunSprite.material.color.set(mode === 'day' ? 0x302820 : 0x6a4838);
     sunSprite.visible = sunSprite.visible && P.elev > -1.5;
     stars.material.opacity = !wet && !snow ? 0.9 * clamp((n0 - 0.4) / 0.5, 0, 1) : 0;
@@ -223,6 +225,7 @@ export function createWorld(renderer, scene, quality) {
     if (world.farLights) world.farLights.material.opacity = n;
     if (mats.farCity) mats.farCity.emissiveIntensity = n * 0.9;
     world.setWeather(weather);
+    if (world.lodos) world.lodos.set(lod, night);
   };
   world.applyTime = (mode, weather = world.weather) => {
     world.cycle = false;
@@ -268,7 +271,9 @@ export function createWorld(renderer, scene, quality) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), mats.water);
   water.rotation.x = -Math.PI / 2; water.position.y = M.WATER_Y; water.receiveShadow = true;
   root.add(water);
-  world.updaters.push((dt, t) => { waterN.offset.set(t * 0.0035, t * 0.0022); });
+  world.waterSpeed = 1; let wT = 0;
+  world.updaters.push((dt, t) => { wT += dt * world.waterSpeed; waterN.offset.set(wT * 0.0035, wT * 0.0022); });
+  world.lodos = createLodos(world, quality);
 
   // ---------- RIHTIM DUVARI + KORKULUK ----------
   {
@@ -1272,6 +1277,8 @@ export function createWorld(renderer, scene, quality) {
     const dot = T.makeDot(true);
     const snowMat = new THREE.PointsMaterial({ map: dot, size: 0.35, transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.95 });
     const rainMat = new THREE.PointsMaterial({ map: dot, size: 0.12, transparent: true, depthWrite: false, color: 0xaebdd0, opacity: 0.7 });
+    // Lodos: savrulan toz ve kuru yaprak
+    const dustMat = new THREE.PointsMaterial({ map: dot, size: 0.16, transparent: true, depthWrite: false, color: 0xb9a68a, opacity: 0.6 });
     const pts = new THREE.Points(geo, snowMat); pts.frustumCulled = false; pts.visible = false;
     scene.add(pts);
     // Yağmur çizgileri (LineSegments)
@@ -1280,9 +1287,16 @@ export function createWorld(renderer, scene, quality) {
     const lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ color: 0xb8c6d8, transparent: true, opacity: 0.45 }));
     lines.frustumCulled = false; lines.visible = false; scene.add(lines);
     world.precip = { pts, lines, pos, lpos, NP };
+    let t2 = 0;
     world.setWeather = (w) => {
       world.weather = w;
-      pts.visible = w === 'snow'; lines.visible = w === 'rain';
+      pts.visible = w === 'snow' || w === 'lodos'; lines.visible = w === 'rain';
+      pts.material = w === 'lodos' ? dustMat : snowMat;
+      // Lodos: dalgalı, köpüklü, yeşile çalan Boğaz suyu
+      const lod = w === 'lodos';
+      mats.water.normalScale.set(lod ? 1.15 : 0.45, lod ? 1.15 : 0.45);
+      mats.water.color.set(lod ? 0x14424b : 0x0b3346); mats.water.roughness = lod ? 0.16 : 0.07;
+      world.waterSpeed = lod ? 4.2 : 1;
       const snow = w === 'snow' ? 1 : 0;
       groundUniforms.snowAmt.value = snow * 0.8;
       mats.road.roughness = w === 'rain' ? 0.38 : w === 'snow' ? 0.7 : 1;
@@ -1296,12 +1310,15 @@ export function createWorld(renderer, scene, quality) {
     world.updatePrecip = (dt, cam) => {
       if (!pts.visible && !lines.visible) return;
       const { pos, lpos, NP } = world.precip;
-      const rain = lines.visible;
-      const vy = rain ? 30 : 2.2;
+      t2 += dt;
+      const rain = lines.visible, lod = world.weather === 'lodos';
+      const vy = rain ? 30 : lod ? 0.6 : 2.2;
+      const wg = world.wind ? world.wind.g : 0, wvx = lod ? world.wind.x * 15 * wg : 0, wvz = lod ? world.wind.z * 15 * wg : 0;
       for (let i = 0; i < NP; i++) {
         let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         y -= vy * dt;
-        if (!rain) { x += Math.sin(y * 0.6 + i) * dt * 0.8; z += Math.cos(y * 0.5 + i * 1.3) * dt * 0.6; }
+        if (lod) { x += (wvx + Math.sin(t2 * 3 + i) * 2) * dt; z += (wvz + Math.cos(t2 * 2.3 + i * 1.7) * 2) * dt; y += Math.sin(t2 * 4 + i * 0.7) * dt * 1.5; }
+        else if (!rain) { x += Math.sin(y * 0.6 + i) * dt * 0.8; z += Math.cos(y * 0.5 + i * 1.3) * dt * 0.6; }
         // kameranın etrafında sar
         const rx = x - cam.position.x, rz = z - cam.position.z;
         if (y < cam.position.y - 25 || y < 0) y += 50;
@@ -1332,6 +1349,7 @@ export function createWorld(renderer, scene, quality) {
     stars.position.copy(cam.position);
     moon.position.copy(cam.position).add(tmp.set(1400, 1100, -1600));
     world.updatePrecip(dt, cam);
+    world.lodos.update(dt, cam);
   };
   world.sun = sun;
   return world;
