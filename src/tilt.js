@@ -3,7 +3,7 @@
 // Böylece telefon dik, yan, masaya yakın ya da yüze dönük tutulsa da sağa eğmek hep sağ demektir.
 const RAD = Math.PI / 180;
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
-export const TILT = { dead: 1.5, full: 26, curve: 1.2, maxCenter: 15 };
+export const TILT = { dead: 1, full: 21, curve: 1.1, maxCenter: 15 };
 
 // Sağa eğim derecesi (+ sağ, - sol). ang: ekranın dönüklüğü (0, 90, 180, 270 ya da -90)
 export function tiltDegrees(beta, gamma, ang = 0) {
@@ -12,14 +12,14 @@ export function tiltDegrees(beta, gamma, ang = 0) {
   return -Math.asin(lim(ux * Math.cos(a) - uy * Math.sin(a), -1, 1)) / RAD;
 }
 // Derece → direksiyon (-1..1): küçük ölü bölge, ortada yumuşak, uçta tam; ölü bölge kenarında sıçrama yok
-export function tiltCurve(deg, sens = 1) {
+export function tiltCurve(deg, sens = 1, curve = TILT.curve) {
   const full = TILT.full / lim(sens, 0.5, 2), m = Math.abs(deg);
   if (m <= TILT.dead) return 0;
-  return Math.sign(deg) * Math.pow(Math.min(1, (m - TILT.dead) / (full - TILT.dead)), TILT.curve);
+  return Math.sign(deg) * Math.pow(Math.min(1, (m - TILT.dead) / (full - TILT.dead)), curve);
 }
 // El titremesini süzen, hızlı harekette gecikmeyi azaltan filtre
 export function tiltFilter(prev, raw, dt) {
-  const tau = lim(0.09 - Math.abs(raw - prev) * 0.008, 0.03, 0.09);
+  const tau = lim(0.075 - Math.abs(raw - prev) * 0.012, 0.018, 0.075);
   return prev + (raw - prev) * (1 - Math.exp(-dt / tau));
 }
 
@@ -31,7 +31,7 @@ export function fixAngle(beta, gamma, ang, landscape, prev = 90) {
 }
 
 export class Tilt {
-  constructor() { this.on = false; this.active = false; this.raw = 0; this.deg = 0; this.center = 0; this.sens = 1; this.bound = false; this.onActive = null; }
+  constructor() { this.on = false; this.active = false; this.raw = 0; this.deg = 0; this.center = 0; this.sens = 1; this.curve = TILT.curve; this.bound = false; this.onActive = null; }
   listen() {
     if (this.bound || typeof window.DeviceOrientationEvent === 'undefined') return;
     this.bound = true;
@@ -41,7 +41,7 @@ export class Tilt {
       const phone = Math.min(screen.width, screen.height) < 600;
       this.side = fixAngle(e.beta, e.gamma, ang, phone && screen.width > screen.height, this.side);
       this.raw = tiltDegrees(e.beta, e.gamma, this.side);
-      if (!this.active) { this.active = true; this.deg = this.raw; if (this.onActive) this.onActive(); }
+      if (!this.active) { this.active = true; this.recenter(); if (this.onActive) this.onActive(); }
     });
   }
   recenter() { this.center = lim(this.raw, -TILT.maxCenter, TILT.maxCenter); this.deg = this.raw; }
@@ -81,6 +81,6 @@ export class Tilt {
   wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
   steer(dt) {
     this.deg = tiltFilter(this.deg, this.raw, dt);
-    return tiltCurve(this.deg - this.center, this.sens);
+    return tiltCurve(this.deg - this.center, this.sens, this.curve);
   }
 }

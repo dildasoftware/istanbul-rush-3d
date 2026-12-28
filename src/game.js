@@ -39,7 +39,7 @@ import * as M from './map.js';
 import { createWorld } from './world.js';
 import { CAR_DEFS, buildCar, carMaterials } from './carmodel.js';
 import { Vehicle } from './vehicle.js';
-import { Traffic, Racer } from './traffic.js';
+import { Traffic, Racer, racerControl } from './traffic.js';
 import { Skidmarks, Particles, makeFlame } from './effects.js';
 import { GameAudio } from './audio.js';
 import { Input } from './input.js';
@@ -51,6 +51,7 @@ import { createTram } from './tram.js';
 import { createWalkers } from './walkers.js';
 import { createDamageFX } from './damagefx.js';
 import { createCrash, CRASH } from './crash.js';
+import { laneAssist } from './steer.js';
 import { Radio } from './radio.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createWeekly } from './weekly.js';
@@ -98,7 +99,7 @@ export async function startGame() {
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
-  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
+  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
@@ -879,7 +880,7 @@ export async function startGame() {
   function applyControls() {
     const c = settings.ctl;
     input.opts.autoGas = c.autoGas; input.opts.slide = c.slide; input.slideV = null; document.body.classList.toggle('slide', c.slide); input.opts.sens = c.sens;
-    input.tilt.sens = c.tiltSens; input.tilt.on = c.tilt;
+    input.tilt.sens = c.tiltSens; input.tilt.curve = c.tiltCurve; input.tilt.on = c.tilt;
     if (c.tilt) input.tilt.listen();
     syncTilt();
     const t = $('touch'); t.style.setProperty('--tbs', c.tbSize); t.style.setProperty('--tbo', c.tbOp);
@@ -888,7 +889,7 @@ export async function startGame() {
     $('fpsBox').classList.toggle('hidden', !c.fps);
   }
   function openSettings() {
-    const ov = $('settingsOv');
+    const ov = $('settingsOv'); tpSync();
     ov.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k;
       if (el.type === 'checkbox') el.checked = !!settings.ctl[k]; else el.value = settings.ctl[k];
@@ -897,11 +898,15 @@ export async function startGame() {
           if (k === 'tilt') { await setTilt(el.checked); el.checked = settings.ctl.tilt; return; }
           settings.ctl[k] = el.checked;
         } else settings.ctl[k] = +el.value;
-        applyControls(); save();
+        applyControls(); save(); tpSync();
       };
     });
     ov.classList.remove('hidden');
   }
+  // Eğme tarzı: tek dokunuşla hazır ayar (rahat: geniş hareket, pro: küçük hareket)
+  const TP = [[0.75, 1.3], [1, 1.1], [1.4, 1.1]], tpBtns = [...document.querySelectorAll('[data-tp]')];
+  const tpSync = () => tpBtns.forEach((b, i) => b.classList.toggle('on', Math.abs(settings.ctl.tiltSens - TP[i][0]) < 0.01 && Math.abs(settings.ctl.tiltCurve - TP[i][1]) < 0.01));
+  tpBtns.forEach((b, i) => { b.onclick = () => { [settings.ctl.tiltSens, settings.ctl.tiltCurve] = TP[i]; applyControls(); save(); openSettings(); }; });
   $('setBtn').onclick = openSettings;
   $('pauseSetBtn').onclick = openSettings;
   $('setClose').onclick = () => $('settingsOv').classList.add('hidden');
@@ -1095,6 +1100,15 @@ export async function startGame() {
     if (player.def.bike) {
       const can = v.nitroOn && inp.throttle > 0.8 && v.vf > 5 && v.vf < 44 && Math.abs(inp.steer) < 0.3 && !v.air; player.car.whT = can ? 0.62 : 0;
       if ((player.car.wh || 0) > 0.2) { RX.wh += dt; } else { if (RX.wh > 0.8) { v.nitro = Math.min(1, v.nitro + 0.08); UI.toast(`TEK TEKER ${RX.wh.toFixed(1).replace('.', ',')} sn`, 1200); } RX.wh = 0; }
+    }
+  }
+  // Sürüş yardımları: şerit yardımı ve yarışta viraj freni
+  function driveAssist(inp) {
+    const c = settings.ctl, v = player.veh;
+    if (c.lane > 0 && !inp.handbrake) inp.steer = laneAssist(v, inp.steer, M.nearestRoadPoint(v.x, v.z), c.lane);
+    if (c.autoBrake && G.mode === 'race' && !G.finished && M.paths.race && v.vf > 12) {
+      const pr = M.projectOnPath(M.paths.race, v.x, v.z, G.sHint, 30), k = racerControl(v, M.paths.race, pr.s, 0, []), ex = v.vf - k.target * 0.9;
+      if (ex > 0) { inp.throttle = 0; inp.brake = Math.max(inp.brake, clamp(ex / 3, 0.25, 1)); }
     }
   }
   function launch() { // geri sayımın son 0,35 saniyesinde gaza basan iyi kalkar
@@ -1397,6 +1411,8 @@ export async function startGame() {
       cam.shake = Math.max(0, cam.shake - dt * 2.2);
     }
     camera.lookAt(cam.look);
+    // telefonu eğince ufuk düz kalsın: görüntü ters yöne yarı açı kadar döner
+    { const on = input.tilt.on && input.tilt.active && settings.ctl.horizon && state === 'play'; cam.tilt = damp(cam.tilt || 0, on ? clamp(input.tilt.deg - input.tilt.center, -24, 24) * 0.5 * Math.PI / 180 : 0, 12, dt); if (Math.abs(cam.tilt) > 1e-4) camera.rotateZ(-cam.tilt); }
     // dik ekranda yatay görüş çok daralıyor: dikey görüş açısını en-boy oranına göre aç
     const asp = camera.aspect;
     camera.fov = damp(camera.fov, asp < 1 ? Math.min(98, fov * (1 + (1 - asp) * 0.6)) : fov, 4, dt);
@@ -1656,7 +1672,7 @@ export async function startGame() {
     }
     if (!player) return;
     if (state === 'play') {
-      const inp = input.update(dt);
+      input.kmh = player.veh.kmh; const inp = input.update(dt); if (input.enabled && !crash.on) driveAssist(inp);
       if (!crash.on) G.preV = { x: player.veh.vx, z: player.veh.vz };
       if (input.tilt.on && input.tilt.active) $('tiltDot').style.left = `${50 + inp.steer * 46}%`;
       if (G.countdown > 0) {
@@ -1665,7 +1681,7 @@ export async function startGame() {
         const after = Math.ceil(G.countdown);
         if (after !== before) {
           if (after > 0 && after <= 3) { UI.flash(String(after), 'Hazır ol', 0); audio.countBeep(false); }
-          else if (after <= 0) { UI.flash('BAŞLA!', '', 900); audio.countBeep(true); input.enabled = true; launch(); }
+          else if (after <= 0) { UI.flash('BAŞLA!', '', 900); audio.countBeep(true); input.enabled = true; input.tilt.recenter(); launch(); }
         }
       } else if (!G.finished) G.t += dt;
       // fizik

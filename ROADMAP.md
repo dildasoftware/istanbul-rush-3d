@@ -117,3 +117,19 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Hareket izni geç gelince eğmenin kapanması düzeltildi; uygulama içi için kaydırarak direksiyon
 - [ ] Gerçek telefonda eğme, su ve kare hızı denemesi
 - [ ] Sıradaki: lastik aşınması ve pit stop, tekrar izleme, podyum, sıralama turu, yarış bayrakları
+
+### 28.12.2026 15:59 · Hassasiyet araştırması
+Karşılaştırılanlar: SuperTuxKart (kaynak kodu: tuşla tam direksiyon ~0,23 sn, bırakınca 0,1 sn; eğmede tam direksiyon ~24°), HexGL (kaynak kodu: ölü bölgesiz, doğrusal eğme), BeamNG (direksiyon filtresi), GRID Autosport (Eğme ve Eğme Pro, ölü bölge, doğrusallık), Real Racing 3 (direksiyon ve fren yardımı).
+Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
+
+| | önce | sonra |
+|---|---|---|
+| tuşa basınca %90 dönüş | 483 ms | 317 ms |
+| telefonu eğince %90 dönüş | 517 ms | 300 ms |
+| bırakınca toparlanma | 483 ms | 283 ms |
+| 4° eğimde dönüş | 1,8°/sn | 3,4°/sn |
+
+- [x] src/steer.js: yeni tuş direksiyonu, şerit yardımı; araç ağırlığına göre çeviklik
+- [x] Eğme: 21°'de tam direksiyon, 1° ölü bölge, yarış başında kendiliğinden düz konum, Rahat/Normal/Pro, ortada yumuşaklık, düz kalan ufuk
+- [x] Yarışta viraj freni yardımı
+- [ ] Oransal gaz ve fren (GRID'deki kaydırmalı gaz gibi), elle vites

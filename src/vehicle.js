@@ -92,7 +92,8 @@ export class Vehicle {
     let steerIn = inp.steer;
     // Drift yardımı: kayma yönüne otomatik karşı direksiyon
     if (A.drift && this.drift > 0.1 && sp > 8) steerIn = clamp(steerIn + Math.sign(vs) * Math.min(0.5, slipAng) * 0.6 * Math.sign(vf), -1, 1);
-    this.steerA = damp(this.steerA, steerIn * maxSteer, 9, dt);
+    const agile = clamp(1.25 - (s.mass - 200) / 4200, 0.72, 1.25); // hafif araç daha çevik
+    this.steerA = damp(this.steerA, steerIn * maxSteer, 20, dt);
     let yawT = -(vf / s.wb) * Math.tan(this.steerA);
     if (this.drift > 0.05) {
       // Drift: gaz ve direksiyonla açıyı yönet
@@ -101,7 +102,7 @@ export class Vehicle {
     }
     if (inp.handbrake && sp > 6) yawT *= 1.35;
     if (A.esc && !inp.handbrake && this.drift < 0.3) yawT = lerp(yawT, -(vf / s.wb) * Math.tan(this.steerA), 0.5);
-    const resp = lerp(10, 3.2, this.drift) * this.gripMul;
+    const resp = lerp(15 * agile, 3.2, this.drift) * this.gripMul;
     this.yaw = damp(this.yaw, yawT, resp, dt);
     this.h += this.yaw * dt;
 

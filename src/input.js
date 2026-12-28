@@ -1,4 +1,5 @@
 // Birleşik giriş: klavye + dokunmatik + oyun kumandası
+import { digitalSteer } from './steer.js';
 import { clamp } from './util.js';
 import { Tilt } from './tilt.js';
 
@@ -96,10 +97,7 @@ export class Input {
     let nitro = k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyN') || t.nitro;
     let horn = k.has('KeyH');
     // Dijital direksiyonu yumuşat (klavye/dokunmatik)
-    const sr = this.opts.sens;
-    if (steerRaw * this.steerSmooth < 0) this.steerSmooth = 0; // ters yöne basınca eski yönden kalan pay hemen silinir
-    const rate = (steerRaw === 0 ? 7 : (Math.sign(steerRaw) !== Math.sign(this.steerSmooth) ? 9 : 4.2)) * (0.6 + 0.4 * sr);
-    this.steerSmooth += clamp(steerRaw - this.steerSmooth, -rate * dt, rate * dt);
+    this.steerSmooth = digitalSteer(this.steerSmooth, steerRaw, dt, this.opts.sens, this.kmh || 0);
     let steer = this.steerSmooth * Math.min(1, this.opts.sens);
     if (this.opts.sens > 1 && steerRaw !== 0) steer = clamp(this.steerSmooth * this.opts.sens, -1, 1);
     // Eğerek sürüş: tuşa basılıyken tuş geçerli, değilse telefonun eğimi

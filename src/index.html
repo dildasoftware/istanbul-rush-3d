@@ -288,6 +288,7 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
 body.tilting #tiltBar{display:block}
 body.tilting #tLeft,body.tilting #tRight{display:none}
 /* ayar satırları sola yaslı; uzun bildirimler ekrana sığar */
+.pre{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}.pre span{flex:1;text-align:left}.pre button{padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:inherit;font:inherit;font-size:12px;cursor:pointer}.pre button.on{background:#ffc531;color:#111}
 .setPanel .tg span,.setPanel .sl span{text-align:left}
 #toast{width:max-content;max-width:86vw;text-align:center}
 /* ---------- Dik telefonda oyun içi ekran ---------- */
@@ -474,12 +475,17 @@ body.bikeSel #carBar .nb{display:none}
       <label class="tg"><input type="checkbox" data-k="slide"><span>Kaydırarak direksiyon (telefon)</span></label>
       <label class="tg"><input type="checkbox" data-k="crash"><span>Ağır kazada düşme ve takla</span></label>
       <label class="tg"><input type="checkbox" data-k="tilt"><span>Eğerek sür <small>Telefonu sağa eğ: sağ, sola eğ: sol</small></span></label>
+      <div class="pre"><span>Eğme tarzı</span><button type="button" data-tp="0">Rahat</button><button type="button" data-tp="1">Normal</button><button type="button" data-tp="2">Pro</button></div>
+      <label class="tg"><input type="checkbox" data-k="horizon"><span>Eğince ufuk düz kalsın</span></label>
       <label class="sl"><span>Eğme hassasiyeti</span><input type="range" min="0.6" max="1.6" step="0.05" data-k="tiltSens"></label>
+      <label class="sl"><span>Ortada yumuşaklık <small>Artınca küçük eğimler daha az döndürür</small></span><input type="range" min="1" max="2" step="0.05" data-k="tiltCurve"></label>
       <label class="sl"><span>Direksiyon hassasiyeti</span><input type="range" min="0.5" max="1.5" step="0.05" data-k="sens"></label>
       <label class="sl"><span>Dokunmatik tuş boyutu</span><input type="range" min="0.75" max="1.35" step="0.05" data-k="tbSize"></label>
       <label class="sl"><span>Tuş opaklığı</span><input type="range" min="0.3" max="1" step="0.05" data-k="tbOp"></label>
     </section>
     <section><h4>SÜRÜŞ YARDIMLARI</h4>
+      <label class="sl"><span>Şerit yardımı <small>Direksiyon boştayken aracı yola hizalar, 0 kapalı</small></span><input type="range" min="0" max="1" step="0.1" data-k="lane"></label>
+      <label class="tg"><input type="checkbox" data-k="autoBrake"><span>Viraj freni <small>Yarışta virajdan önce kendiliğinden yavaşlar</small></span></label>
       <label class="tg"><input type="checkbox" data-k="abs"><span>ABS <small>Frenlerken direksiyon hâkimiyeti</small></span></label>
       <label class="tg"><input type="checkbox" data-k="esc"><span>Denge kontrolü <small>İstemeden kaymayı toparlar</small></span></label>
       <label class="tg"><input type="checkbox" data-k="driftAssist"><span>Drift yardımı <small>Driftte otomatik karşı direksiyon</small></span></label>
