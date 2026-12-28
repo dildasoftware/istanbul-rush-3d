@@ -149,6 +149,16 @@ export class GameAudio {
     }
   }
   gull() { this.tone('triangle', 1700, 1100, 0.18, 0.05); this.tone('triangle', 1800, 1200, 0.2, 0.05, 0.25); }
+  // Dalga sıçraması: rıhtıma çarpan dalganın gürültü patlaması (önce boğuk çarpma, sonra köpük hışırtısı)
+  splash(vol = 1) {
+    if (!this.ctx || !this.noise || vol < 0.03) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(380, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.35); f.frequency.exponentialRampToValueAtTime(900, t + 1.1);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32 * vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random() * 1.5); src.stop(t + 1.25);
+  }
   // Vapur düdüğü: alçak, kalın, iki tonlu; mesafeye göre kısık
   ferryHorn(vol = 1) {
     if (!this.ctx || vol < 0.03) return;

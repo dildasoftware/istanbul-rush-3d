@@ -82,6 +82,7 @@ export function createLodos(world, quality) {
     const dxdz = ((side < 0 ? M.shoreW(z + 1) : M.shoreE(z + 1)) - shoreX);
     let tx = dxdz, tz = 1; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
     const nx = side * tz, nz = -side * tx; // karaya doğru (rıhtımdan promenada)
+    if (L.onSplash) L.onSplash(shoreX, z);
     const n = 18 + Math.floor(Math.random() * 14), strength = 0.8 + L.gust * 0.5;
     for (let k = 0; k < n; k++) {
       const i = next; next = (next + 1) % NP;

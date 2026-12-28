@@ -158,6 +158,12 @@ export async function startGame() {
   await nextFrame();
   const traffic = new Traffic(scene, settings.quality);
   const city = createCityLife(scene, world, settings.quality);
+  // lodosta rıhtıma çarpan dalga sesi (yakındakiler duyulur)
+  world.lodos.onSplash = (x, z) => {
+    if (state !== 'play') return;
+    const d = Math.hypot(x - player.veh.x, z - player.veh.z);
+    if (d < 70 && Math.random() < 0.6) audio.splash(Math.pow(1 - d / 70, 1.5));
+  };
   const tramway = createTram(scene, world, settings.quality);
   const walkers = createWalkers(scene, world, settings.quality);
   traffic.stopAhead = (x, z, fx, fz) => {
