@@ -675,6 +675,22 @@ function buildPaths() {
     [sahilW(215), 215],
   ];
   paths.race = makePath(resample(chaikin(resample(race, 10, true), 3, true), 3, true), true);
+  // Tarihi Yarımada: Karaköy'den sahil boyunca güneye, Divanyolu'ndan batıya (Alman Çeşmesi, Dikilitaş),
+  // Sultanahmet Camii'nin batısından kuzeye, Ayasofya'nın kuzeyinden sahile dönen kısa, virajlı şehir pisti
+  const yar = [
+    ...sahilPts(-1, 215, 390, 6),
+    [-340, 390], [-340, 300], [-420, 300], [-420, 215],
+  ];
+  paths.tracks = {
+    bogaz: { id: 'bogaz', name: 'Boğaz Turu', path: paths.race },
+    yarimada: { id: 'yarimada', name: 'Tarihi Yarımada', path: makePath(resample(chaikin(resample(yar, 10, true), 3, true), 3, true), true) },
+  };
+  paths.trackId = 'bogaz';
+}
+export function setTrack(id) {
+  const t = paths.tracks[id] || paths.tracks.bogaz;
+  paths.race = t.path; paths.trackId = t.id;
+  return t;
 }
 
 // ---------------- TAKSİ DURAKLARI ----------------

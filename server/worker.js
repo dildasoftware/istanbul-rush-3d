@@ -2,6 +2,7 @@
 // Uç noktalar: GET /top?board=time  ·  POST /submit {board, value, car, name}
 const BOARDS = {
   time: { lower: true, min: 40, max: 600 }, race: { lower: true, min: 80, max: 1200 },
+  time_y: { lower: true, min: 20, max: 600 }, race_y: { lower: true, min: 60, max: 1200 },
   drift: { lower: false, min: 1, max: 200000 }, jump: { lower: false, min: 1, max: 200 }, escape: { lower: false, min: 5, max: 3600 },
 };
 const CARS = new Set(['gt', 'taxi', 'suv', 'classic', 'hatch', 'ev', 'dolmus', 'v12']);

@@ -9,6 +9,7 @@ const KEY = 'ghost_time_v2'; // pist değiştiğinde eski hayalet geçersiz
 export class GhostSystem {
   constructor(scene) {
     this.scene = scene;
+    this.key = KEY;
     this.best = store.get(KEY, null);
     this.rec = null;
     this.car = null; this.carKey = '';
@@ -17,6 +18,8 @@ export class GhostSystem {
       transparent: true, opacity: 0.34, depthWrite: false,
     });
   }
+  // pist değişince ilgili hayaleti yükle (Boğaz Turu eski anahtarı korur)
+  setTrack(id) { this.key = id === 'bogaz' ? KEY : KEY + '_' + id; this.best = store.get(this.key, null); }
   startRecording(def, paint) {
     this.rec = { car: def.id, paint, pts: [], splits: [], time: 0 };
   }
@@ -36,7 +39,7 @@ export class GhostSystem {
     r.time = t;
     if (this.best && this.best.time <= t) return false;
     this.best = r;
-    store.set(KEY, r);
+    store.set(this.key, r);
     return true;
   }
   show() {

@@ -30,7 +30,7 @@ export const CLUBS = [
     events: [
       { id: 'f1', type: 'taxi', title: 'Sultanahmet Seferi', desc: '5 yolcuyu hedefine ulaştır', rides: 5, reward: 700 },
       { id: 'f2', type: 'police', title: 'Kapalıçarşı Kaçışı', desc: '2 yıldızla başla, polisi atlat', heat: 2, reward: 800 },
-      { id: 'f3', type: 'race', title: 'Patron: Sultan Ahmet', desc: '3 tur · birinci ol', laps: 3, skill: 1.06, needPos: 1, reward: 1600, boss: true },
+      { id: 'f3', type: 'race', title: 'Patron: Sultan Ahmet', desc: 'Tarihi Yarımada · 4 tur · birinci ol', laps: 4, skill: 1.06, needPos: 1, reward: 1600, boss: true, track: 'yarimada' },
     ],
   },
   {

@@ -8,14 +8,15 @@ export { $ };
 export const MODES = [
   { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 20 nazar boncuğu' },
-  { id: 'race', name: 'Yarış: Boğaz Turu', desc: '3 rakip · 2 tur · iki köprü' },
-  { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır' },
+  { id: 'race', name: 'Yarış', desc: '3 rakip · Boğaz Turu ya da Tarihi Yarımada' },
+  { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
 const WEATHERS = [['clear', 'Açık'], ['rain', 'Yağmur'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
+const TRACKS = [['bogaz', 'Boğaz Turu'], ['yarimada', 'Tarihi Yarımada']];
 
 export function fmtTime(t) {
   if (t == null || !isFinite(t)) return '--:--.--';
@@ -30,7 +31,7 @@ export function buildMenu(defs, settings, cb) {
     const b = document.createElement('button');
     b.className = 'mode' + (settings.mode === m.id ? ' sel' : '');
     b.innerHTML = `<b>${m.name}</b><span>${m.desc}</span>`;
-    b.onclick = () => { settings.mode = m.id; [...modes.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); cb.change(); };
+    b.onclick = () => { settings.mode = m.id; [...modes.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); const tb = $('trackBox'); if (tb) tb.classList.toggle('hidden', !(m.id === 'race' || m.id === 'time')); cb.change(); };
     modes.appendChild(b);
   }
   const seg = (el, list, key, onChange) => {
@@ -42,6 +43,9 @@ export function buildMenu(defs, settings, cb) {
       el.appendChild(b);
     }
   };
+  seg($('segTrack'), TRACKS, 'track', cb.track);
+  const trackVis = () => $('trackBox').classList.toggle('hidden', !(settings.mode === 'race' || settings.mode === 'time'));
+  trackVis();
   seg($('segTime'), TIMES, 'time', cb.time);
   seg($('segWeather'), WEATHERS, 'weather', cb.weather);
   seg($('segQuality'), QUALITIES, 'quality', cb.quality);
@@ -76,6 +80,7 @@ export function showRecords(rec, extra = '') {
     <h4 style="margin:0;font-size:10px;letter-spacing:.24em;color:#a6abb8">REKORLAR</h4>
     <div class="row">Yarış en iyi <b>${fmtTime(rec.race)}</b></div>
     <div class="row">Zamana karşı <b>${fmtTime(rec.time)}</b></div>
+    ${rec.race_y != null || rec.time_y != null ? `<div class="row">Yarımada yarış · tur <b>${fmtTime(rec.race_y)} · ${fmtTime(rec.time_y)}</b></div>` : ''}
     <div class="row">Bakiye <b style="color:#ffc531">₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
     <div class="row">Taksi yolcusu <b>${rec.rides || 0}</b></div>
     <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/20</b></div>

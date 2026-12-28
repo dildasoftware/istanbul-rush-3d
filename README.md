@@ -34,7 +34,7 @@
 - **6 mod:**
   - Kariyer: semt kulüpleri ve patron yarışları
   - Serbest Sürüş: hız radarları, drift bölgeleri ve 20 gizli nazar boncuğu var.
-  - Yarış: Boğaz Turu (3 rakip, 2 tur, iki köprü)
+  - Yarış: 3 rakip, iki pist — Boğaz Turu (2 tur, iki köprü) ve Tarihi Yarımada (4 tur, Ayasofya ve Sultanahmet Camii arasından)
   - Zamana Karşı
   - Taksi Görevi: yolcu alıp zamanında bırakıyor, ₺ kazanıyorsun.
   - Polis Kovalamacası: aranma seviyesi zamanla yükseliyor. Polisten 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun.

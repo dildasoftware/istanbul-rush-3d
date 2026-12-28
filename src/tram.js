@@ -411,6 +411,12 @@ export function createTram(scene, world, quality) {
   placeBodies();
   R.x = S.x; R.z = z;
 
+  // park: yarımada yarışında tramvay batı uç durağında bekler
+  R.setHold = (on) => {
+    R.hold = on;
+    if (on) { S.x = stops[0]; S.idx = 0; S.state = 'dwell'; S.t = 1e9; S.dir = 1; S.v = 0; setDest(); placeBodies(); tram.position.set(S.x, 0.02, z); R.x = S.x; }
+    else if (S.t > 1e8) S.t = 4;
+  };
   // trafik için: araç önünde tramvay varsa duracağı mesafe
   R.stopAhead = (x, zz, fx, fz) => {
     if (Math.abs(zz - z) > 30 || x < X0 - 40 || x > X1 + 40) return null;

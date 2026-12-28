@@ -5,6 +5,8 @@ import { Vehicle } from '../src/vehicle.js';
 import { CAR_DEFS } from '../src/carmodel.js';
 import { racerControl } from '../src/traffic.js';
 M.buildMap();
+// kullanım: node tools/autopilot.mjs [bogaz|yarimada]
+if (process.argv[2]) console.log('pist:', M.setTrack(process.argv[2]).name);
 const P = M.paths.race, dt = 1 / 120;
 let fail = 0;
 for (const def of CAR_DEFS) {

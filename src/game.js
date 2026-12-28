@@ -88,7 +88,7 @@ export async function startGame() {
   const setLoad = (p, tip) => { $('loadBar').style.width = `${Math.round(p * 100)}%`; if (tip) $('loadTip').textContent = tip; };
 
   // ---------- ayarlar ----------
-  const settings = Object.assign({ mode: 'free', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {}, tune: {} }, store.get('settings', {}));
+  const settings = Object.assign({ mode: 'free', track: 'bogaz', time: 'sunset', weather: 'clear', quality: 'medium', car: 0, paints: {}, tune: {} }, store.get('settings', {}));
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
@@ -284,9 +284,15 @@ export async function startGame() {
   const gates = [];
   const ghost = new GhostSystem(scene);
   const raceCPs = [];
-  {
+  let cpTrack = null;
+  // kontrol noktaları ve kapılar seçili piste göre kurulur (pist değişince yeniden)
+  function buildCPs() {
+    if (cpTrack === M.paths.trackId) return;
+    cpTrack = M.paths.trackId;
+    for (const g of gates) scene.remove(g);
+    gates.length = 0; raceCPs.length = 0;
     const P = M.paths.race;
-    const NCP = Math.round(P.len / 140);
+    const NCP = Math.max(5, Math.round(P.len / 140));
     for (let k = 0; k < NCP; k++) {
       const s = (k / NCP) * P.len;
       const p = M.samplePath(P, s);
@@ -296,6 +302,7 @@ export async function startGame() {
       gates.push(gt);
     }
   }
+  buildCPs();
   // Hedef işaretleri (taksi): ışık sütunu + yer halkası
   function makeBeacon(color) {
     const g = new THREE.Group();
@@ -554,13 +561,15 @@ export async function startGame() {
     veh.gripMul = settings.weather === 'rain' ? 0.8 : settings.weather === 'snow' ? 0.6 : settings.weather === 'fog' ? 0.95 : settings.weather === 'lodos' ? 0.97 : 1;
     const mode = evInfo ? evInfo.ev.type : settings.mode === 'career' ? 'free' : settings.mode;
     const ev = evInfo ? evInfo.ev : null;
+    // pist: kariyer etkinliği kendi pistini, diğerleri menüdeki seçimi kullanır
+    G.track = (mode === 'race' || mode === 'time') ? ((ev && ev.track) || (ev ? 'bogaz' : settings.track) || 'bogaz') : 'bogaz';
     // Etkinliğe özel hava ve saat
     if (ev && (ev.weather || ev.time)) { world.applyTime(ev.time || (settings.time === 'cycle' ? 'sunset' : settings.time), ev.weather || settings.weather); G0.envOverride = true; }
     else if (G0.envOverride) { G0.envOverride = false; applyTimeSetting(true); }
     const wx = (ev && ev.weather) || settings.weather;
     veh.gripMul = wx === 'rain' ? 0.8 : wx === 'snow' ? 0.6 : wx === 'fog' ? 0.95 : wx === 'lodos' ? 0.97 : 1;
     if (wx === 'lodos') setTimeout(() => UI.toast('🌬️ Lodos esiyor: köprülerde yan rüzgâr, sahilde dalga', 2600), 900);
-    G.laps = (ev && ev.laps) || LAPS[mode] || 1;
+    G.laps = (ev && ev.laps) || (G.track === 'yarimada' && mode === 'race' ? 4 : LAPS[mode]) || 1;
     G.taxiRides = 0;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
@@ -574,6 +583,9 @@ export async function startGame() {
     $('fuel').classList.toggle('hidden', !(mode === 'free' || mode === 'taxi'));
     veh.damage = 0; // garajdan çıkışta araç tamirli
     skid.clear();
+    M.setTrack(G.track); buildCPs(); ghost.setTrack(G.track);
+    // yarımada pistinde tramvay Beyazıt'ta park eder (pistin Divanyolu bölümünü kapatmasın)
+    if (tramway.ok) tramway.setHold(G.track === 'yarimada');
     if (mode === 'race' || mode === 'time') {
       const P = M.paths.race;
       const sp = M.samplePath(P, mode === 'race' ? 0 : 0, mode === 'race' ? 2.6 : 0);
@@ -997,24 +1009,26 @@ export async function startGame() {
     let title, body;
     if (G.mode === 'race') {
       const pos = G.pos;
-      if (pos === 1) { lb.submit('race', t, player.def.id); weekly.add('raceWin', 1); }
-      const best = records.race == null || t < records.race;
-      if (pos === 1 && best) records.race = t;
+      const rk = G.track === 'yarimada' ? 'race_y' : 'race';
+      if (pos === 1) { lb.submit(rk, t, player.def.id); weekly.add('raceWin', 1); }
+      const best = records[rk] == null || t < records[rk];
+      if (pos === 1 && best) records[rk] = t;
       const prize = [400, 250, 150, 75][pos - 1] || 50;
       records.money += prize;
       title = pos === 1 ? 'Birincisin! 🏆' : `${pos}. oldun`;
-      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.race)}<br>Ödül: <b>₺${prize}</b>`;
+      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records[rk])}<br>Ödül: <b>₺${prize}</b>`;
     } else {
-      const prevBest = records.time;
-      const best = records.time == null || t < records.time;
-      if (best) records.time = t;
+      const tk = G.track === 'yarimada' ? 'time_y' : 'time';
+      const prevBest = records[tk];
+      const best = records[tk] == null || t < records[tk];
+      if (best) records[tk] = t;
       const newGhost = ghost.finish(t);
-      const pbTime = lb.submit('time', t, player.def.id); weekly.add('timeRun', 1);
+      const pbTime = lb.submit(tk, t, player.def.id); weekly.add('timeRun', 1);
       const prize = best ? 200 : 60;
       records.money += prize;
       title = best ? 'Yeni rekor! ⚡' : 'Tur tamam';
       const diff = prevBest != null ? `<br>Fark: <b style="color:${t <= prevBest ? '#4ade80' : '#f87171'}">${t <= prevBest ? '−' : '+'}${Math.abs(t - prevBest).toFixed(2)} sn</b>` : '';
-      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records.time)}${diff}<br>Ödül: <b>₺${prize}</b>${newGhost ? '<br>👻 Hayalet kaydedildi: bir dahaki sefere kendinle yarış' : ''}`;
+      body = `Süre <b>${UI.fmtTime(t)}</b><br>En iyi: ${UI.fmtTime(records[tk])}${diff}<br>Ödül: <b>₺${prize}</b>${newGhost ? '<br>👻 Hayalet kaydedildi: bir dahaki sefere kendinle yarış' : ''}`;
     }
     if (G.event) {
       const ev = G.event.ev;

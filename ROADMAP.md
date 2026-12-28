@@ -47,6 +47,7 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 
 ## Sonraki büyük adımlar (Faz 4, ileride)
 - [ ] Gerçek eğimli arazi (yokuşlu sokaklar) ve Tarihi Yarımada haritası (Eminönü, Sultanahmet, Haliç, Galata Köprüsü).
+- [x] İkinci pist: Tarihi Yarımada (866 m, 6 viraj; yarış ve zamana karşı).
 - [x] T1 tramvay hattı (Divanyolu: Beyazıt - Kapalıçarşı, Çemberlitaş, Sultanahmet).
 - [ ] Galata Köprüsü'nde oltacılar, Eminönü meydanı (Tarihi Yarımada haritasıyla birlikte).
 - [ ] Çevrimiçi skor tablosunun canlıya alınması (Cloudflare hesabı gerekir; kullanıcı yapacak).
@@ -82,3 +83,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 04:42: Sahil yürüyüşçüleri: promenatta iki yönde yürüyen, kışlık montlu yayalar (adım animasyonu, yağmurda şemsiye, gece ve kötü havada daha az kişi); araç yaklaşınca kenara kaçarlar. İskele, köprü, yalı ve çay bahçesi önlerinde yürümezler; her ~9 m'ye en fazla bir yaya. 5 çizim çağrısı.
 - 2026-12-28 04:45: Bayraklar lodosta sert dalgalanıyor; yüksek kalitede trafik %50 daha yoğun (44 araç). Düşük kalitede tramvay bölgesi 162 çizim çağrısı.
 - 2026-12-28 04:50: Tarihi Yarımada detayları: Beyazıt durağında Kapalıçarşı kapısı (alacalı sivri kemer, madalyon, altın yazılı tabela, kubbecikli çarşı bloğu, kemerden görünen ışıklı çarşı koridoru); Sultanahmet tarafında Alman Çeşmesi (sekizgen, porfir sütunlu, yeşil kubbe). Anıtlar gece projektörle aydınlanıyor. Kapalıçarşı ve Çemberlitaş taksi hedeflerine eklendi. Otomatik pilot 8/8 temiz.
+- 2026-12-28 04:53: İkinci pist "Tarihi Yarımada": Karaköy'den sahil boyunca güneye, Divanyolu'ndan (Alman Çeşmesi, Dikilitaş önünden) batıya, Sultanahmet Camii'nin batısından kuzeye, Ayasofya'nın kuzeyinden sahile. Menüde yarış ve zamana karşı için pist seçimi; yarışta 4 tur; pist başına rekor, hayalet ve skor tablosu panosu; yarımada yarışında tramvay Beyazıt'ta park eder. Kariyerde Fatih patronu bu pistte. Otomatik pilot: yarımadada 8/8 araç 2 tur temiz (sert çarpma 0), Boğaz Turu 8/8 temiz.
