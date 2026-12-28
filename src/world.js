@@ -87,6 +87,16 @@ export function createWorld(renderer, scene, quality) {
   mats.stone = new THREE.MeshStandardMaterial({ map: stoneT.map, normalMap: stoneT.normalMap, roughness: 0.85, emissive: 0xffc58a, emissiveIntensity: 0 });
   mats.whiteStone = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.8, emissive: 0xffd9a8, emissiveIntensity: 0 });
   mats.lead = new THREE.MeshStandardMaterial({ color: 0x5f6b77, roughness: 0.42, metalness: 0.65 });
+  // Ayasofya'nın aşı boyalı sıvası: hafif lekeli, ince yatay derzli düz yüzey (iri taş blok dokusu değil)
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) { const v = 215 + Math.floor(Math.random() * 40); g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.35)`; g.fillRect(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 6, 2 + Math.random() * 4); }
+    g.fillStyle = 'rgba(120,90,70,0.10)'; for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 256, 2);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(0.25, 0.25);
+    mats.ochre = new THREE.MeshStandardMaterial({ map: t, color: 0xe7a173, roughness: 0.88, emissive: 0xffc58a, emissiveIntensity: 0 });
+  }
+  mats.brick = mats.stone.clone(); mats.brick.color.set(0xb8644c);
   mats.gold = new THREE.MeshStandardMaterial({ color: 0xe2b84a, roughness: 0.25, metalness: 1, emissive: 0x7a5510, emissiveIntensity: 0 });
   mats.win = new THREE.MeshStandardMaterial({ color: 0x1c232b, roughness: 0.3, metalness: 0.3, emissive: 0xffc070, emissiveIntensity: 0 });
   mats.trunk = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 });
@@ -216,7 +226,7 @@ export function createWorld(renderer, scene, quality) {
     const n = world.nightAmt;
     mats.facA.emissiveIntensity = mats.facB.emissiveIntensity = mats.facOld.emissiveIntensity = n * 0.75;
     mats.glass.emissiveIntensity = n * 0.9;
-    mats.stone.emissiveIntensity = n * 0.22; mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
+    mats.stone.emissiveIntensity = n * 0.22; mats.ochre.emissiveIntensity = n * 0.2; mats.brick.emissiveIntensity = n * 0.2; mats.whiteStone.emissiveIntensity = n * 0.35; mats.paintWhite.emissiveIntensity = n * 0.25;
     mats.win.emissiveIntensity = n * 1.6; mats.gold.emissiveIntensity = n * 0.8;
     if (mats.sign) mats.sign.emissiveIntensity = n * 1.1;
     mats.glow.emissiveIntensity = night ? 4 : wet || snow ? 1.5 : 0.15;
@@ -976,6 +986,85 @@ export function createWorld(renderer, scene, quality) {
   }
   if (M.landmarks.mosqueEU) buildMosque(M.landmarks.mosqueEU, { minarets: 6 });
   if (M.landmarks.mosqueAS) buildMosque(M.landmarks.mosqueAS, { minarets: 4, small: true });
+
+  // ---------- AYASOFYA ----------
+  // Ölçekli (~%80): sığ ana kubbe ve 40 pencereli kasnak, doğu-batı yarım kubbeleri, köşe eksedraları,
+  // kuzey-güney payandaları ve pencereli kemer duvarları, doğuda apsis, batıda narteks, dört minare (güneydoğudaki tuğla).
+  if (M.landmarks.ayasofya) {
+    const lm = M.landmarks.ayasofya;
+    const g = new THREE.Group(); g.position.set(lm.x, 0, lm.z);
+    const bt = new Batch(), wb = new Batch();
+    const O = mats.ochre, L = mats.lead, ST = mats.stone;
+    bt.add(ST, new THREE.BoxGeometry(62, 0.5, 54), mtx(0, 0.25, 0));
+    bt.add(O, new THREE.BoxGeometry(46, 16, 44), mtx(0, 8, 0)); // yan nefler ve galeriler
+    bt.add(O, new THREE.BoxGeometry(6.5, 13, 42), mtx(-26.2, 6.5, 0)); // iç narteks
+    bt.add(O, new THREE.BoxGeometry(3.5, 9, 38), mtx(-31, 4.5, 0)); // dış narteks
+    bt.add(L, new THREE.BoxGeometry(7, 0.5, 42.6), mtx(-26.2, 13.2, 0));
+    // apsis (doğu)
+    bt.add(O, new THREE.CylinderGeometry(7, 7, 15, 20, 1, false, 0, Math.PI), mtx(23, 7.5, 0));
+    bt.add(L, new THREE.SphereGeometry(7.1, 18, 8, 0, Math.PI, 0, Math.PI / 2), mtx(23, 15, 0, 0, 1, 0.75, 1));
+    // orta kule bloğu (kubbe ayakları + kuzey/güney kemer duvarları)
+    bt.add(O, new THREE.BoxGeometry(26, 8.5, 27), mtx(0, 20, 0));
+    for (const sd of [-1, 1]) {
+      for (let row = 0; row < 2; row++) for (let k = -3; k <= 3; k++) {
+        wb.add(mats.win, new THREE.BoxGeometry(1.5, 2.4, 0.12), mtx(k * 2.9, 18.2 + row * 3.2, sd * 13.56));
+      }
+      // yan cephe pencereleri (alt kat ve galeri)
+      for (let row = 0; row < 2; row++) for (let k = -4; k <= 4; k++) {
+        if (k === 0) continue;
+        wb.add(mats.win, new THREE.BoxGeometry(1.4, 2.6, 0.12), mtx(k * 4.6, 4.2 + row * 6.2, sd * 22.06));
+        wb.add(mats.win, new THREE.CylinderGeometry(0.7, 0.7, 0.12, 10, 1, false, 0, Math.PI), mtx(k * 4.6, 5.5 + row * 6.2, sd * 22.06, 0, 1, 1, 1, Math.PI / 2));
+      }
+      // payandalar: üstü eğimli dev kütleler
+      for (const bx of [-17, -6.5, 6.5, 17]) {
+        const bg = new THREE.BoxGeometry(4.6, 21, 4.4);
+        const bp = bg.attributes.position;
+        for (let i = 0; i < bp.count; i++) if (bp.getY(i) > 0 && bp.getZ(i) > 0) bp.setY(i, bp.getY(i) - 5.5); // dış üst kenar aşağı
+        bg.computeVertexNormals();
+        bt.add(O, bg, mtx(bx, 10.5, sd * 24.1, sd > 0 ? 0 : Math.PI));
+      }
+    }
+    // batı cephesi pencereleri
+    for (let k = -3; k <= 3; k++) wb.add(mats.win, new THREE.BoxGeometry(0.12, 2.6, 1.5), mtx(-32.8, 4.5, k * 4.8));
+    // yarım kubbeler (doğu-batı) ve köşe eksedraları
+    for (const sx of [-1, 1]) {
+      bt.add(O, new THREE.CylinderGeometry(11.2, 11.2, 4.5, 24, 1, false, sx > 0 ? 0 : Math.PI, Math.PI), mtx(sx * 9.5, 18.2, 0));
+      bt.add(L, new THREE.SphereGeometry(11.3, 24, 10, 0, Math.PI, 0, Math.PI / 2), mtx(sx * 9.5, 20.4, 0, sx > 0 ? Math.PI / 2 : -Math.PI / 2, 1, 0.68, 1));
+      for (const sz of [-1, 1]) {
+        bt.add(O, new THREE.CylinderGeometry(4.8, 4.8, 3, 14), mtx(sx * 16.5, 17.5, sz * 7.5));
+        bt.add(L, new THREE.SphereGeometry(4.9, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), mtx(sx * 16.5, 19, sz * 7.5, 0, 1, 0.6, 1));
+      }
+    }
+    // ana kubbe: kasnak (40 pencere ve aralarında kaburgalar) + sığ kubbe
+    const DR = 11.2, DY = 24.2;
+    bt.add(O, new THREE.CylinderGeometry(DR, DR + 0.4, 2.6, 40), mtx(0, DY + 1.3, 0));
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * Math.PI * 2;
+      wb.add(mats.win, new THREE.BoxGeometry(0.75, 1.5, 0.12), mtx(Math.sin(a) * (DR + 0.08), DY + 1.25, Math.cos(a) * (DR + 0.08), a));
+      const a2 = a + Math.PI / 40;
+      bt.add(O, new THREE.BoxGeometry(0.5, 2.4, 0.9), mtx(Math.sin(a2) * (DR + 0.45), DY + 1.2, Math.cos(a2) * (DR + 0.45), a2));
+    }
+    bt.add(L, new THREE.SphereGeometry(DR + 0.35, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), mtx(0, DY + 2.6, 0, 0, 1, 0.58, 1));
+    const top = DY + 2.6 + (DR + 0.35) * 0.58;
+    bt.add(mats.gold, new THREE.CylinderGeometry(0.12, 0.25, 2.6, 8), mtx(0, top + 1.1, 0));
+    bt.add(mats.gold, new THREE.SphereGeometry(0.4, 10, 8), mtx(0, top + 0.5, 0));
+    bt.add(mats.gold, new THREE.TorusGeometry(0.6, 0.11, 6, 14, Math.PI * 1.4), mtx(0, top + 2.8, 0, 0, 1, 1, 1, 0, Math.PI * 0.8));
+    // minareler: batıdaki ikisi eş, kuzeydoğudaki beyaz ve ince, güneydoğudaki tuğla
+    const mins = [[-29.5, -21.5, ST, 42, 2], [-29.5, 21.5, ST, 42, 2], [26.5, -21.5, mats.whiteStone, 38, 1], [26.5, 21.5, mats.brick, 36, 1]];
+    for (const [mx, mz, mm, MH, nb] of mins) {
+      bt.add(ST, new THREE.BoxGeometry(3, 6, 3), mtx(mx, 3, mz));
+      bt.add(mm, new THREE.CylinderGeometry(0.95, 1.15, MH - 6, 14), mtx(mx, 6 + (MH - 6) / 2, mz));
+      for (let b = 0; b < nb; b++) {
+        const fy = MH * (nb === 2 ? [0.62, 0.8][b] : 0.74);
+        bt.add(mm, new THREE.CylinderGeometry(1.75, 1.2, 0.8, 14), mtx(mx, fy, mz));
+        wb.add(mats.win, new THREE.TorusGeometry(1.75, 0.07, 4, 18), mtx(mx, fy + 0.9, mz, 0, 1, 1, 1, Math.PI / 2));
+      }
+      bt.add(L, new THREE.ConeGeometry(1.15, 8, 14), mtx(mx, MH + 4, mz));
+      bt.add(mats.gold, new THREE.CylinderGeometry(0.07, 0.13, 1.8, 6), mtx(mx, MH + 8.8, mz));
+    }
+    bt.build(g); wb.build(g, { cast: false });
+    root.add(g);
+  }
 
   // ---------- GALATA KULESİ ----------
   if (M.landmarks.tower) {

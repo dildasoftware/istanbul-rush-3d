@@ -268,6 +268,13 @@ function placeLandmarks() {
     reserve(p[0], p[1] + 12, 19, 19); // ana ibadet alanı (katı)
     reserve(p[0], p[1] - 22, 17, 13); // avlu duvarları içi katı (basit)
   }
+  // Ayasofya: Sultanahmet Camii'nin kuzeydoğusunda (gerçekte de meydanın karşı yakası); uzun ekseni doğu-batı
+  p = findSpot(-298, 262, 33, 28, 1, 45);
+  if (p) {
+    landmarks.ayasofya = { x: p[0], z: p[1], name: 'Ayasofya' };
+    reserveFree(p[0], p[1], 33.5, 28.5);
+    reserve(p[0], p[1], 30.5, 26.5); // ana yapı, apsis, narteks ve payandalar (katı)
+  }
   // Galata benzeri kule
   p = findSpot(sahilW(175) - 50, 175, 11, 11, 3);
   if (p) { landmarks.tower = { x: p[0], z: p[1], name: 'Galata Kulesi' }; reserveFree(p[0], p[1], 13, 13); forCircle(p[0], p[1], 9.2, (i) => { grid.solid[i] = 1; grid.occ[i] = 1; }); }
@@ -674,7 +681,7 @@ function buildPaths() {
 export const destinations = [];
 function buildDestinations() {
   const anchors = [
-    ['Galata Kulesi', landmarks.tower], ['Sultanahmet Camii', landmarks.mosqueEU], ['Çamlıca Camii', landmarks.mosqueAS],
+    ['Galata Kulesi', landmarks.tower], ['Sultanahmet Camii', landmarks.mosqueEU], ['Ayasofya', landmarks.ayasofya], ['Çamlıca Camii', landmarks.mosqueAS],
     ['Ortaköy', { x: sahilW(-2), z: -2 }], ['Beşiktaş İskelesi', { x: sahilW(100), z: 108 }], ['Bebek', { x: sahilW(-160), z: -160 }],
     ['Sarıyer', { x: sahilW(-440), z: -440 }], ['Levent', { x: -380, z: -300 }], ['Üsküdar İskelesi', { x: sahilE(100), z: 112 }],
     ['Kız Kulesi Manzarası', { x: sahilE(215), z: 215 }], ['Kadıköy İskelesi', { x: sahilE(285), z: 296 }], ['Beylerbeyi Sarayı', { x: sahilE(-20), z: -20 }],
