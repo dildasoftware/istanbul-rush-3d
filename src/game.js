@@ -757,6 +757,7 @@ export async function startGame() {
   const tut = { on: false, i: 0, t: 0, hold: 0, dt: 0 };
   function tutStart() {
     if (settings.tutorialDone || !['free', 'taxi', 'time'].includes(G.mode)) return;
+    if (G.countdown > 0) { setTimeout(() => { if (state === 'play' && !tut.on) tutStart(); }, 500); return; } // geri sayım bitince
     tut.on = true; tut.i = 0; tut.t = 0; tut.hold = 0; tutShow();
   }
   function tutShow() {

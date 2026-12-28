@@ -28,7 +28,7 @@ export const CLUBS = [
   {
     id: 'fatih', name: 'Fatih', boss: 'Sultan Ahmet', color: '#ef4444', desc: 'Tarihi yarımadanın efsaneleri. Polis bile onlara yetişemez.', unlockCar: 'v12',
     events: [
-      { id: 'f1', type: 'taxi', title: 'Sultanahmet Seferi', desc: '5 yolcuyu hedefine ulaştır', rides: 5, reward: 700 },
+      { id: 'f1', type: 'time', title: 'Sultanahmet Turu', desc: 'Tarihi Yarımada · hedef sürenin altında bir tur', target: 46, track: 'yarimada', reward: 700 },
       { id: 'f2', type: 'police', title: 'Kapalıçarşı Kaçışı', desc: '2 yıldızla başla, polisi atlat', heat: 2, reward: 800 },
       { id: 'f3', type: 'race', title: 'Patron: Sultan Ahmet', desc: 'Tarihi Yarımada · 4 tur · birinci ol', laps: 4, skill: 1.06, needPos: 1, reward: 1600, boss: true, track: 'yarimada' },
     ],

@@ -55,7 +55,6 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - [x] Müzik ve radyo (telifsiz, prosedürel).
 
 ## Sıradaki adaylar (küçükten büyüğe)
-- Kariyerde Tarihi Yarımada'da zamana karşı etkinliği (mevcut bir etkinliği taşıyarak).
 - Yeni haftada haftalık görev havuzuna yarımada görevi (hafta ortasında havuz değişirse ilerleme karışır).
 - Büyük işler (Faz 4): Haliç ve Galata Köprüsü, eğimli arazi.
 
@@ -94,3 +93,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 05:03: Boğaz'da balıkçı tekneleri: beyaz-mavi ahşap tekneler (dümen evi, flama, olta, balıkçı, ağ) vapur hatlarından, köprülerden ve Kız Kulesi'nden uzakta yavaşça dolaşıyor; lodosta daha çok sallanıyor. Kariyer etkinlikleri doğrudan başlatılarak denendi: Kız Kulesi Lodosu (lodos, Boğaz Turu) ve Sultan Ahmet (yarımada, 4 tur, tramvay park) doğru açılıyor.
 - 2026-12-28 05:05: Galata Kulesi gece projektörle aydınlanıyor (kopya malzeme gece ışığını almıyordu, düzeltildi). Ayarlar panelinin altına künye: geliştiren Dilara Bilişik, kaynak kodu bağlantısı.
 - 2026-12-28 05:09: Telefon düzeni: üst sol satır küçüldü ve sarılıyor (yakıt/hasar ikinci satırda, orta panelle çakışmıyor); dokunmatik telefonda yarış sıra listesi gizli (hız göstergesiyle çakışıyordu, sıra üst kutuda). Yarımada zamana karşı ve yarış bitişleri denendi: sonuç ekranı, pist başına rekor ve hayalet kaydı doğru.
+- 2026-12-28 05:10: Kariyer: Fatih'in ilk etkinliği "Sultanahmet Turu" oldu (Tarihi Yarımada'da zamana karşı, hedef 46 sn, araca göre ölçeklenir). İlk sürüş rehberi geri sayım bitince açılıyor (geri sayım rakamıyla üst üste biniyordu).
