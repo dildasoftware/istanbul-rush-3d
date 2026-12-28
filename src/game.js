@@ -47,6 +47,7 @@ import * as UI from './ui.js';
 import { GhostSystem } from './ghost.js';
 import { createCockpit } from './cockpit.js';
 import { createCityLife } from './citylife.js';
+import { createTram } from './tram.js';
 import { createDamageFX } from './damagefx.js';
 import { Radio } from './radio.js';
 import { createLeaderboard } from './leaderboard.js';
@@ -156,7 +157,19 @@ export async function startGame() {
   await nextFrame();
   const traffic = new Traffic(scene, settings.quality);
   const city = createCityLife(scene, world, settings.quality);
-  traffic.stopAhead = city.stopAhead;
+  const tramway = createTram(scene, world, settings.quality);
+  traffic.stopAhead = (x, z, fx, fz) => {
+    const a = city.stopAhead(x, z, fx, fz), b = tramway.ok ? tramway.stopAhead(x, z, fx, fz) : null;
+    return a == null ? b : b == null ? a : Math.min(a, b);
+  };
+  // tramvay zili: oyuncuya uzaklığa göre kısılır
+  tramway.onBell = (x, z, warn) => {
+    const d = Math.hypot(x - player.veh.x, z - player.veh.z);
+    if (d > 140 || !audio.tone) return;
+    const vol = 0.09 * (1 - d / 140);
+    audio.tone('sine', 1320, 1310, 0.35, vol, 0); audio.tone('sine', 1320, 1310, 0.35, vol, 0.28);
+    if (warn) audio.tone('sine', 1320, 1310, 0.35, vol, 0.56);
+  };
   setLoad(0.7, 'Garaj ışıkları yakılıyor…');
   await nextFrame();
 
@@ -1218,6 +1231,7 @@ export async function startGame() {
     }
     const markers = [];
     for (const c of traffic.cars) markers.push({ x: c.x, z: c.z, color: 'rgba(255,255,255,0.5)', r: 1.6 });
+    if (tramway.ok) for (let k = -1; k <= 1; k++) markers.push({ x: tramway.x + k * 11, z: tramway.z, color: '#e11d48', r: 2.2 });
     for (const r of racers) markers.push({ x: r.x, z: r.z, color: r.color, r: 3, edge: false });
     if (G.target && (G.mode === 'race' || G.mode === 'time')) markers.push({ x: G.target.x, z: G.target.z, color: '#22d3ee', r: 4, ring: true, edge: true });
     if (G.taxi) { const t = G.taxi.phase === 'pick' ? G.taxi.pick : G.taxi.dst; markers.push({ x: t.x, z: t.z, color: G.taxi.phase === 'pick' ? '#ffc531' : '#22c55e', r: 4.5, ring: true, edge: true }); }
@@ -1345,6 +1359,7 @@ export async function startGame() {
       }
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       city.update(dt);
+      if (tramway.ok) tramway.update(dt, { player: player.veh, vehicles: [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh), ...traffic.cars], signalStop: city.stopAhead });
       cityRules(dt, inp);
       tutUpdate(dt, inp);
       if (G.mode === 'free') {
@@ -1369,6 +1384,13 @@ export async function startGame() {
         player.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; c.speed *= 0.6; });
         for (const r of racers) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
       }
+      if (tramway.ok && Math.abs(player.veh.z - tramway.z) < 8 && Math.abs(player.veh.x - tramway.x) < 26) {
+        for (const tb of tramway.bodies) {
+          const hit = player.veh.collideWith(tb, 40000, null);
+          if (hit > 4) cam.shake = Math.min(1, cam.shake + hit / 18);
+        }
+      }
+      for (const c of police.cops) if (tramway.ok && Math.abs(c.veh.z - tramway.z) < 8 && Math.abs(c.veh.x - tramway.x) < 26) for (const tb of tramway.bodies) c.veh.collideWith(tb, 40000, null);
       for (const b of police.blocks || []) for (const bc of b.cars) {
         if (Math.abs(bc.x - player.veh.x) > 9 || Math.abs(bc.z - player.veh.z) > 9) continue;
         const hit = player.veh.collideWith(bc, 9000, null);
@@ -1516,5 +1538,5 @@ export async function startGame() {
   renderer.setAnimationLoop(loop);
 
   // Test/otomasyon için küçük kanca
-  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
+  window.__irush = { police, acts, perf, snapCam: () => { const v = player.veh; cam.h = v.h; cam.pos.set(v.x - Math.sin(v.h) * 9, 3.5, v.z - Math.cos(v.h) * 9); }, renderer, settings, startRun, get player() { return player; }, get state() { return state; }, input, M, camera, G, world, toGarage, cycleCam, addDamage: (d) => addDamage(d), ghost, weekly, enterPhoto, exitPhoto, savePhoto, G0, applyTimeSetting, get traffic() { return traffic; }, city, tramway, camOverride: (p, l, fov) => { cam.override = p ? { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov } : null; } };
 }

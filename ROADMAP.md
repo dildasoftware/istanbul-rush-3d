@@ -47,7 +47,8 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 
 ## Sonraki büyük adımlar (Faz 4, ileride)
 - [ ] Gerçek eğimli arazi (yokuşlu sokaklar) ve Tarihi Yarımada haritası (Eminönü, Sultanahmet, Haliç, Galata Köprüsü).
-- [ ] T1 tramvay hattı, Galata Köprüsü'nde oltacılar, Eminönü meydanı.
+- [x] T1 tramvay hattı (Divanyolu: Beyazıt - Kapalıçarşı, Çemberlitaş, Sultanahmet).
+- [ ] Galata Köprüsü'nde oltacılar, Eminönü meydanı (Tarihi Yarımada haritasıyla birlikte).
 - [ ] Çevrimiçi skor tablosunun canlıya alınması (Cloudflare hesabı gerekir; kullanıcı yapacak).
 - [x] Hasar görselleri (göçük ve kırık cam).
 - [x] Müzik ve radyo (telifsiz, prosedürel).
@@ -74,3 +75,4 @@ Bu dosya projenin tek doğruluk kaynağıdır. Her oturum önce bu dosyayı okur
 - 2026-12-28 03:53: Faz 3: orta kalitede 263–315 çizim çağrısı, 0,87–1,07 M üçgen (gölge geçişi dahil); NaN ve harita dışı konumda otomatik yola dönüş (testle doğrulandı); README ve yeni ekran görüntüsü kolajı güncellendi. v1.0.0 etiketi yerelde oluşturuldu ama oturumun git vekili etiket gönderimini reddetti (HTTP 403); GitHub'da Releases → "Draft a new release" ile v1.0.0 elle açılabilir.
 - 2026-12-28 03:55–04:04: Claude görüntüleyicisinde kontrol: sayfa açılıyor, garaj ve menü görünüyor, hata yok (eğerek sürüş dinleyicisi yalnızca açılınca ekleniyor). Telefonda rekorlar/görevler/skor tablosu için düğme. Görsel hasar: çarpma yönüne göre buruşan göçük, %55'te çatlak ön cam, tamirde düzelir. Prosedürel radyo (Y tuşu ya da 📻): Boğaz FM (hicaz makamı + darbuka), Galata Radyo (lo-fi), Kadıköy Caz, Anadolu Pop; kokpit ekranında istasyon adı. Uzaktan şehir kornaları.
 - 2026-12-28 04:18: Lodos havası: tozlu ılık pus, köpüklü ve dalgalı Boğaz, rıhtımlardan (en çok Anadolu yakası) taşan dalga sıçramaları, savrulan toz, köprülerde araca yan rüzgâr (sert raffede 3 sn'de ~0,8 m itme), rüzgâr sesi. Kariyerde "Kız Kulesi Lodosu" yarışı. Otomatik pilot 8/8 temiz, fizik testi değişmedi.
+- 2026-12-28 04:28: T1 tramvayı: Divanyolu Caddesi'nde ray, parke taşı yatak, katener direkleri ve telleri; 3 durak sundurması (tabela, bank, bekleyen yolcular); 3 modüllü tramvay (hedef tabelası KABATAŞ/BAĞCILAR, gece aydınlık pencereler, far/stop yönü), duraklarda bekler, ışığa uyar, önüne çıkan araca fren yapıp zil çalar, çarpışma gövdesi var. Mini haritada kırmızı. Ayrıca eski bir hata düzeltildi: kara zemini çokgeni kendini kesiyordu, bazı yerlerde zemin yerine alttaki su görünüyordu. Otomatik pilot 8/8 temiz.

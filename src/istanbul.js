@@ -9,7 +9,7 @@ import { mulberry32, clamp } from './util.js';
 
 // ---------- köşe renkli birleştirici ----------
 const _c = new THREE.Color();
-class VC {
+export class VC {
   constructor() { this.geos = []; }
   add(geo, m, hex) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -146,7 +146,7 @@ const B = (x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => mtx(x, y, z, ry, sx, 
 const SKIN = ['#e8b890', '#c98f65', '#a8734f', '#f0c8a5'];
 const CLOTH = ['#2b3a55', '#5a4a3a', '#3f4f3a', '#6b2d2d', '#4a4f57', '#1f2937', '#7c5c3b', '#334155'];
 // İnsan: ayakta veya taburede oturan, kollar öne uzanmış (olta tutar)
-function person(vc, P, rnd, { sit = false, arms = 'front', cap = rnd() < 0.6 } = {}) {
+export function person(vc, P, rnd, { sit = false, arms = 'front', cap = rnd() < 0.6 } = {}) {
   const skin = SKIN[Math.floor(rnd() * SKIN.length)], jacket = CLOTH[Math.floor(rnd() * CLOTH.length)], pants = rnd() < 0.5 ? '#22252b' : '#3b3a36';
   const hip = sit ? 0.46 : 0.86;
   if (sit) {
@@ -187,7 +187,7 @@ function person(vc, P, rnd, { sit = false, arms = 'front', cap = rnd() < 0.6 } =
   return { handY: ty + 0.03, handZ: 0.46 };
 }
 
-function bench(vc, P, rnd) {
+export function bench(vc, P, rnd) {
   const iron = '#1f3b2d', wood = ['#8a5a33', '#7a4e2c', '#9a6a3f'][Math.floor(rnd() * 3)];
   for (const s of [-1, 1]) {
     vc.add(G.box, mul(P, B(s * 0.82, 0.22, 0.05, 0.06, 0.44, 0.06)), iron);

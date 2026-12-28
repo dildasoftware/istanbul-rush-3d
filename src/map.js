@@ -711,6 +711,7 @@ export function buildMap(progress = () => {}) {
   placeLandmarks();
   placeSigns();
   placeStations();
+  placeTram();
   placeBuildings(rnd);
   progress(0.3);
   placeStreetside(rnd);
@@ -862,6 +863,47 @@ function placeStations() {
     for (const [ax, az] of [[-8.5, -4.2], [8.5, -4.2], [-8.5, 1.8], [8.5, 1.8]]) reserve(cx + ax, cz + az, 0.3, 0.3); // tente direkleri
     stations.push({ x: cx, z: cz, name: ['Boğaz Petrol', 'Galata Akaryakıt', 'Anadolu Enerji', 'Marmara Petrol'][stations.length] });
   }
+}
+
+// ---------------- T1 TRAMVAYI (Divanyolu) ----------------
+// Gerçek T1 hattı Sultanahmet'ten Çemberlitaş ve Beyazıt'a Divanyolu'ndan geçer. Haritadaki Divanyolu Caddesi'nin
+// ortasına ray, kenarlarına katener direkleri, kaldırımlara durak sundurmaları yerleştirilir.
+export const tram = { ok: false, z: 0, x0: 0, x1: 0, stops: [], poles: [], shelters: [] };
+function placeTram() {
+  const r = roads.find((q) => q.name === 'Divanyolu Caddesi');
+  if (!r) return;
+  const z = r.pts[0][1], xa = Math.min(r.pts[0][0], r.pts[1][0]), xb = Math.max(r.pts[0][0], r.pts[1][0]);
+  tram.z = z; tram.x0 = xa + 12; tram.x1 = xb - 24; tram.hw = r.w / 2;
+  const half = 16.6; // 33 m'lik araç
+  tram.stops = [
+    { x: tram.x0 + half + 1, name: 'Beyazıt - Kapalıçarşı' },
+    { x: -380, name: 'Çemberlitaş' },
+    { x: tram.x1 - half - 1, name: 'Sultanahmet' },
+  ];
+  const crossX = VXW.filter((x) => x > xa && x < xb);
+  const free = (cx, cz, hx, hz) => forRect(cx, cz, hx, hz, 0, (i) => (grid.occ[i] || grid.solid[i] ? false : undefined));
+  // katener direkleri: kavşaklardan uzak, iki kenarda, ~34 m arayla
+  for (let x = tram.x0 - 6; x <= tram.x1 + 18; x += 34) {
+    if (crossX.some((c) => Math.abs(c - x) < 10)) continue;
+    const pair = [];
+    for (const sd of [-1, 1]) {
+      const pz = z + sd * (tram.hw + 0.55);
+      if (free(x, pz, 0.5, 0.5)) pair.push(pz);
+    }
+    if (pair.length === 2) { for (const pz of pair) reserve(x, pz, 0.5, 0.5); tram.poles.push(x); }
+  }
+  // durak sundurmaları: önce güney, olmazsa kuzey kaldırımı
+  for (const st of tram.stops) {
+    for (const sd of [1, -1]) {
+      const cz = z + sd * (tram.hw + 1.7);
+      if (!free(st.x, cz, 3.4, 0.9)) continue;
+      reserveFree(st.x, cz, 3.4, 0.9);
+      reserve(st.x, cz + sd * 0.6, 3.2, 0.25); // arka cam duvar
+      tram.shelters.push({ x: st.x, z: cz, side: sd, name: st.name });
+      break;
+    }
+  }
+  tram.ok = true;
 }
 
 // ---------------- TRAFİK IŞIKLARI ----------------

@@ -254,10 +254,14 @@ export function createWorld(renderer, scene, quality) {
     const sh = new THREE.Shape();
     const E = M.W - 3; // dış arazi ayrı ızgara
     const f = side < 0 ? M.shoreW : M.shoreE;
-    sh.moveTo(side * E, E); // shape y = -z
+    // shape y = -z. Kıyı kuzeyden güneye, sonra dış köşeler: kendini kesmeyen çokgen
+    // (önceki sıra köşeden kıyıya çapraz kenarlar çiziyordu; üçgenleme bazı yerlerde zemin bırakmıyor, alttan su görünüyordu)
+    sh.moveTo(f(-E), E);
+    for (let z = -E + 4; z <= E; z += 4) sh.lineTo(f(z), -z);
+    sh.lineTo(f(E), -E);
     sh.lineTo(side * E, -E);
-    for (let z = -E; z <= E; z += 4) sh.lineTo(f(z), -z);
     sh.lineTo(side * E, E);
+    sh.closePath();
     const g = new THREE.ShapeGeometry(sh, 1);
     g.rotateX(-Math.PI / 2);
     return g;
