@@ -649,12 +649,15 @@ function buildPaths() {
   const loopC = [...sahilPts(1, 300, -40, 6), [340, -40], [340, 300]];
   const loopD = [[-420, -415], [-185, -415], [-185, -125], [-420, -125]];
   const loopE = [[420, -415], [420, -125], [185, -125], [185, -415]];
+  // Tarihi Yarımada: Ayasofya ve Sultanahmet Camii'nin çevresinden, Divanyolu'nda tramvayın yanından geçen döngü
+  const loopF = [[-420, 215], [-260, 215], [-260, 390], [-420, 390]];
   const defs = [
     { pts: loopA, lanes: [1.9, 5.2], n: 3, speed: 15, big: true },
     { pts: loopB, lanes: [1.9, 3.6], n: 1, speed: 13 },
     { pts: loopC, lanes: [1.9, 3.6], n: 1, speed: 13 },
     { pts: loopD, lanes: [2.6], n: 1, speed: 11 },
     { pts: loopE, lanes: [2.6], n: 1, speed: 11 },
+    { pts: loopF, lanes: [2.6], n: 2, speed: 10 },
   ];
   for (const d of defs) {
     const fwd = resample(chaikin(resample(d.pts, 9, true), 3, true), 3, true);
