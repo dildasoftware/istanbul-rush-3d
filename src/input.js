@@ -26,6 +26,8 @@ export class Input {
       if (k === 'KeyO') this.emit('photo');
       if (k === 'KeyY') this.emit('radio');
       if (k === 'KeyL') this.emit('lights');
+      if (k === 'KeyE') this.emit('gearUp');
+      if (k === 'KeyQ') this.emit('gearDown');
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); for (const k in this.touch) this.touch[k] = false; this.slideV = null; });
@@ -45,6 +47,26 @@ export class Input {
     el.addEventListener('touchstart', (e) => { if (!this.touch[key]) down(e); else e.preventDefault(); }, { passive: false });
     el.addEventListener('touchend', up, { passive: false });
     el.addEventListener('touchcancel', up, { passive: false });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  // Kademeli pedal: basınca tam, parmağı aşağı kaydırdıkça azalır, yukarı kaydırınca yeniden dolar
+  bindPedal(el, key) {
+    this.pedal = this.pedal || {}; this.pedal[key] = 1;
+    const FREE = 12, FULL = 78, MIN = 0.12; let id = null, y0 = 0;
+    const set = (v) => { this.pedal[key] = v; el.style.setProperty('--pv', v); };
+    const move = (y) => { if (this.opts.pedals === false) { set(1); return; } if (y < y0) y0 = y; set(Math.max(MIN, 1 - clamp((y - y0 - FREE) / FULL, 0, 1))); };
+    const down = (y) => { y0 = y; set(1); if (!this.touch[key]) { this.touch[key] = true; el.classList.add('on'); try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} } };
+    const up = () => { id = null; this.touch[key] = false; el.classList.remove('on'); set(1); };
+    const onTouch = (e) => {
+      e.preventDefault(); const live = [...e.touches].filter((t) => el.contains(t.target));
+      if (!live.length) { up(); return; }
+      let t = live.find((q) => q.identifier === id); if (!t) { t = live[live.length - 1]; id = t.identifier; down(t.clientY); }
+      move(t.clientY);
+    };
+    for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) el.addEventListener(ev, onTouch, { passive: false });
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; try { el.setPointerCapture(e.pointerId); } catch (_) {} down(e.clientY); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && this.touch[key]) move(e.clientY); });
+    for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') up(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   // Yön tuşları tek bir alan gibi çalışır: parmak kaldırılmadan ◀'den ▶'ye kaydırılınca yön hemen değişir,
@@ -86,8 +108,9 @@ export class Input {
   }
   update(dt) {
     const k = this.keys, t = this.touch;
-    let thr = (k.has('KeyW') || k.has('ArrowUp') || t.gas) ? 1 : 0;
-    let brk = (k.has('KeyS') || k.has('ArrowDown') || t.brake) ? 1 : 0;
+    const P = this.pedal || {}, soft = k.has('KeyZ') ? 0.45 : 1; // Z basılıyken klavyede yarım gaz
+    let thr = (k.has('KeyW') || k.has('ArrowUp')) ? soft : t.gas ? P.gas ?? 1 : 0;
+    let brk = (k.has('KeyS') || k.has('ArrowDown')) ? soft : t.brake ? P.brake ?? 1 : 0;
     const R = k.has('KeyD') || k.has('ArrowRight') || t.right, L = k.has('KeyA') || k.has('ArrowLeft') || t.left;
     // iki yön birden basılıysa son basılan geçerli (A'yı bırakmadan D'ye basınca araç hemen sağa döner)
     if (R && !this.prevR) this.lastDir = 1; else if (L && !this.prevL) this.lastDir = -1;
@@ -115,10 +138,10 @@ export class Input {
       const rt = p.buttons[7] ? p.buttons[7].value : 0, lt = p.buttons[6] ? p.buttons[6].value : 0;
       thr = Math.max(thr, rt); brk = Math.max(brk, lt);
       if (p.buttons[0]?.pressed) hand = true;
-      if (p.buttons[1]?.pressed || p.buttons[5]?.pressed) nitro = true;
+      if (p.buttons[1]?.pressed || (!this.opts.manual && p.buttons[5]?.pressed)) nitro = true;
       if (p.buttons[10]?.pressed) horn = true;
       const edge = (i, ev) => { const pr = !!p.buttons[i]?.pressed; if (pr && !this.padPrev[i]) this.emit(ev); this.padPrev[i] = pr; };
-      edge(3, 'camera'); edge(9, 'pause'); edge(2, 'reset');
+      edge(3, 'camera'); edge(9, 'pause'); edge(2, 'reset'); if (this.opts.manual) { edge(5, 'gearUp'); edge(4, 'gearDown'); }
       break;
     }
     // geri sayımda gaza basma anı: tam zamanında basılırsa iyi kalkış

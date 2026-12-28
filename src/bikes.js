@@ -413,7 +413,7 @@ export const BIKE_DEFS = [
   { id: 'efe', name: 'Efe 500', tag: 'Klasik motor', desc: 'Damla depo, krom egzozlar, dikişli deri sele. Sahil turu için birebir.', L: 2.15, Wd: 0.8, wheelR: 0.32, wheelW: 0.1, rimColor: 0xe6e9ec, paints: ['#0e3b2e', '#7a1420', '#1d2733', '#d9cba8', '#16181c', '#24508f'],
     bike: { type: 'classic', wb: 1.44, head: [0.93, 0.4], off: 0.02, wF: 0.1, wR: 0.12, rim: 0.245, style: 'spoke', discF: 0.15, discR: 0.11, pivot: [0.4, -0.22], pose: POSE.classic, look: 2 },
     stats: { maxSpeed: 48, accel: 8.2, grip: 8.0, brake: 12.5, steer: 0.5, mass: 290, wb: 1.44, drift: 0.4 } },
-  { id: 'marti', name: 'Martı 125', tag: 'Skuter', desc: 'Şehrin en pratik aracı. Dar sokakta, trafikte ve vapur kuyruğunda rahat.', L: 1.9, Wd: 0.72, wheelR: 0.235, wheelW: 0.11, rimColor: 0x8c9096, paints: ['#e9e3d2', '#7fb7b2', '#c4141c', '#2b3a4d', '#f0b400', '#16181c'],
+  { id: 'marti', noGear: true, name: 'Martı 125', tag: 'Skuter', desc: 'Şehrin en pratik aracı. Dar sokakta, trafikte ve vapur kuyruğunda rahat.', L: 1.9, Wd: 0.72, wheelR: 0.235, wheelW: 0.11, rimColor: 0x8c9096, paints: ['#e9e3d2', '#7fb7b2', '#c4141c', '#2b3a4d', '#f0b400', '#16181c'],
     bike: { type: 'scooter', wb: 1.28, head: [0.86, 0.35], off: 0.05, wF: 0.11, wR: 0.12, rim: 0.155, style: 'scoot', discF: 0.11, discR: 0.1, pivot: [0.3, -0.25], pose: POSE.scooter, look: 3 },
     stats: { maxSpeed: 31, accel: 6.0, grip: 8.4, brake: 11.5, steer: 0.62, mass: 200, wb: 1.28, drift: 0.3 } },
 ];

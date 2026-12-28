@@ -5,6 +5,14 @@ import { sdfAt, sdfGrad } from './map.js';
 
 const GEARS = [0, 0.16, 0.3, 0.45, 0.6, 0.78, 1.02];
 
+// Elle viteste çekiş: x = hızın o vitesin tepe hızına oranı. Düşük devirde zayıf, %90 civarında en güçlü, kesicide sıfır.
+export function gearPull(x, gear) {
+  if (gear < 6 && x >= 1) return 0;
+  if (x < 0.55) return gear === 1 ? 1 : lerp(0.3, 1, x / 0.55);
+  if (x < 0.9) return lerp(1, 1.12, (x - 0.55) / 0.35);
+  return lerp(1.12, 1, Math.min(1, (x - 0.9) / 0.1));
+}
+
 export class Vehicle {
   static groundAt = null; // (x, z) → zemin yüksekliği (rampalar); null = düz
   constructor(def) {
@@ -24,14 +32,27 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.accLong = 0; this.accLat = 0;
     this.nitroOn = false; this.reversing = false; this.braking = false;
     this.wheelSpin = 0; this.rearSpin = 0; this.gripMul = 1;
-    this.airShift = 0;
+    this.shiftT = 0; this.gearX = 0;
     this.y = 0; this.vy = 0; this.air = false; this.climb = 0; this.slope = 0; this.landV = 0; this.airT = 0;
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get kmh() { return Math.abs(this.vf) * 3.6; }
 
+  // Elle vites etkin mi? (tek vitesli elektrikli ve skuterde vites yok)
+  get manual() { return !!(this.assist && this.assist.manual) && !this.def.noGear; }
+  // Vites değiştir: dir +1 / -1. 'perfect' | 'ok' | 'high' (devir çok yüksek) | null
+  shift(dir) {
+    if (!this.manual || this.gear < 1) return null;
+    const g = this.gear + dir; if (g < 1 || g > 6) return null;
+    const r = Math.abs(this.vf) / this.s.maxSpeed;
+    if (dir < 0 && r > GEARS[g] * 1.04) return 'high';
+    const x = r / GEARS[this.gear], perfect = dir > 0 && x > 0.9 && x < 1;
+    this.gear = g; this.shiftT = perfect ? 0.05 : 0.14; // debriyaj arası: çekiş kesilir
+    return perfect ? 'perfect' : 'ok';
+  }
+
   step(dt, inp) {
-    const s = this.s;
+    const s = this.s, man = this.manual;
     if (this.air) { this.airStep(dt, inp); return; }
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     const rx = -fz, rz = fx;
@@ -43,11 +64,16 @@ export class Vehicle {
     const dm = (1 - 0.45 * clamp((this.damage - 0.3) / 0.7, 0, 1)) * (this.limp ? 0.4 : 1);
     const vmax = s.maxSpeed * (this.nitroOn ? 1.18 : 1) * (0.55 + 0.45 * dm);
     let acc = 0;
+    const gx = man && this.gear > 0 ? Math.max(0, vf) / s.maxSpeed / GEARS[this.gear] : 0;
+    this.gearX = gx; this.shiftT = Math.max(0, this.shiftT - dt);
+    const pull = !man ? 1 : this.shiftT > 0 ? 0 : gearPull(gx, Math.max(1, this.gear));
     this.braking = false; this.reversing = false;
     if (thr > 0) {
       if (vf >= -0.5) {
-        const r = Math.max(0, vf) / vmax;
-        acc += thr * s.accel * dm * (this.nitroOn ? 1.55 : 1) * Math.max(0, 1 - Math.pow(r, 2.4)) * (vf < 6 ? 0.85 + vf / 40 : 1);
+        // yarım gaz daha düşük bir hızda dengelenir, tam gaz eskisi gibi
+        const r = Math.max(0, vf) / (vmax * (0.25 + 0.75 * thr));
+        if (r > 1) acc -= Math.min(0.9, (r - 1) * 6);
+        acc += thr * pull * s.accel * dm * (this.nitroOn ? 1.55 : 1) * Math.max(0, 1 - Math.pow(r, 2.4)) * (vf < 6 ? 0.85 + vf / 40 : 1);
       } else { acc += thr * s.brake; this.braking = true; }
     }
     if (brk > 0) {
@@ -55,6 +81,8 @@ export class Vehicle {
       else if (vf > -s.maxSpeed * 0.22) { acc -= brk * s.accel * 0.55; this.reversing = true; }
     }
     if (thr === 0 && brk === 0) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 0.9);
+    // motor freni: elle viteste devir yüksekken gaz kesilince ya da kesiciye girince araç yavaşlar
+    if (man && vf > 2 && this.shiftT <= 0) acc -= gx > 1.01 ? Math.min(4, (gx - 1) * 30) : (1 - thr) * 2.6 * gx;
     acc -= 0.00055 * vf * Math.abs(vf);
     if (inp.handbrake) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 5.5);
     const prevVf = vf;
@@ -143,8 +171,11 @@ export class Vehicle {
     if (this.reversing && vf < 0) this.gear = -1;
     else {
       if (this.gear < 1) this.gear = 1;
+      if (man) { if (sp < 1 && thr === 0) this.gear = 1; } // durunca birinci vitese iner
+      else {
       while (this.gear < 6 && r > GEARS[this.gear]) this.gear++;
       while (this.gear > 1 && r < GEARS[this.gear - 1] * 0.85) this.gear--;
+      }
     }
     let rpmT;
     if (this.gear === -1) rpmT = 900 + (Math.abs(vf) / (s.maxSpeed * 0.22)) * 4000;
@@ -152,6 +183,7 @@ export class Vehicle {
       const lo = GEARS[this.gear - 1], hi = GEARS[this.gear];
       const k = clamp((r - lo) / (hi - lo), 0, 1);
       rpmT = this.gear === 1 ? 900 + k * 6300 : 2600 + k * 4600;
+      if (man) { const x = r / hi; rpmT = Math.max(900, x * 7200); if (x > 0.995 && this.gear < 6 && thr > 0.2) rpmT = 7250 - 350 * ((this.limT = ((this.limT || 0) + dt * 9) % 1)); }
       if (sp < 1.5) rpmT = 900 + thr * 3800;
       if (this.drift > 0.3 && thr > 0.5) rpmT = Math.max(rpmT, 5200 + this.drift * 1500);
     }

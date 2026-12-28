@@ -96,7 +96,7 @@ export const CAR_DEFS = [
     stats: { maxSpeed: 63, accel: 8.6, grip: 8.8, brake: 15, steer: 0.64, mass: 1150, wb: 2.55, drift: 0.95 },
   },
   {
-    id: 'ev', name: 'Rüzgar EV', tag: 'Elektrikli', desc: 'Sessiz ama ani. Elektrik motoru ilk metreden tam tork verir. Kariyerde Üsküdar kulübünü yen.',
+    id: 'ev', noGear: true, name: 'Rüzgar EV', tag: 'Elektrikli', desc: 'Sessiz ama ani. Elektrik motoru ilk metreden tam tork verir. Kariyerde Üsküdar kulübünü yen.',
     L: 4.6, Wd: 1.92, wheelR: 0.35, wheelW: 0.26, axF: 0.18, axR: 0.8, unlock: 'uskudar',
     paints: ['#e8eef2', '#2a9d8f', '#0b3d91', '#ff6b35', '#1b1d22', '#c0c7cf'],
     body: {

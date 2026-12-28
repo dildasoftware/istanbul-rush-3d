@@ -133,3 +133,9 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Eğme: 21°'de tam direksiyon, 1° ölü bölge, yarış başında kendiliğinden düz konum, Rahat/Normal/Pro, ortada yumuşaklık, düz kalan ufuk
 - [x] Yarışta viraj freni yardımı
 - [ ] Oransal gaz ve fren (GRID'deki kaydırmalı gaz gibi), elle vites
+
+### 28.12.2026 19:16 · Kademeli gaz ve elle vites
+- [x] Kademeli pedal: basınca tam, parmak aşağı kaydıkça azalır; klavyede Z yarım gaz, kumandada tetik. Yarım gaz daha düşük hızda dengelenir
+- [x] Elle vites (ayarlardan): ▲ ▼, E/Q, kumandada RB/LB; devir kesici, motor freni, mükemmel vites, yüksek devirde vites düşürme koruması. Elektrikli ve skuterde yok
+- [x] tools/geartest.mjs
+- [ ] Sıradaki: lastik aşınması ve pit stop, podyum

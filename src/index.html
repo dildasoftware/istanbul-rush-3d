@@ -338,7 +338,7 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
 .thRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.thRow button{flex:1 1 150px;min-height:44px;border-radius:12px;font-weight:800;color:#fff;background:rgba(255,255,255,.12)}.thRow #thCopy{background:var(--gold);color:#111}
 @media (max-height:420px){#tiltHelp{padding:8px}.thBox{max-width:640px;padding:12px 16px;font-size:12.5px;line-height:1.35}.thBox>b{font-size:15px}.thBox p{margin:4px 0}.thBox ol{margin-bottom:6px}.thBox code{padding:6px 10px}.thRow{margin-top:8px}.thRow button{min-height:40px}}
 /* ---------- Kaza, rüzgâr çekişi, kaydırarak direksiyon ---------- */
-body.crashing #touch,body.crashing #speedo,body.crashing #minimap,body.crashing #modebox{opacity:0;pointer-events:none;transition:opacity .25s}
+body.crashing #gearBox,body.crashing #touch,body.crashing #speedo,body.crashing #minimap,body.crashing #modebox{opacity:0;pointer-events:none;transition:opacity .25s}
 body.crashing::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,0,0,.55));animation:hitv .5s ease-out}
 body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);transition:filter 1.6s}
 @keyframes hitv{from{opacity:0;background-color:rgba(255,255,255,.7)}to{opacity:1}}
@@ -347,6 +347,21 @@ body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);tr
 #draft{position:fixed;left:50%;bottom:38%;transform:translateX(-50%);opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;z-index:5}#draft.show{opacity:1}
 #draft b{display:block;font-size:12px;font-style:italic;color:#bfe9ff;text-shadow:0 1px 4px #000}#draft i{display:block;width:130px;height:4px;margin:4px auto 0;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}#draft u{display:block;height:100%;background:#7fd4ff;transform-origin:left;transform:scaleX(0)}
 .thBox small{display:block;margin-top:10px;font-size:11px;color:rgba(255,255,255,.5)}
+/* kademeli pedal: dolu kısım basma miktarı */
+#tGas,#tBrake{overflow:hidden}
+#tGas::before,#tBrake::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--pv,1) * 100%);opacity:0;pointer-events:none}
+#tGas::before{background:rgba(34,197,94,.55)}#tBrake::before{background:rgba(239,68,68,.55)}
+#tGas.on::before,#tBrake.on::before{opacity:1}#touch #tGas.on,#touch #tBrake.on{background:rgba(255,255,255,.12)}
+/* elle vites */
+#gearBox{display:none;position:absolute;z-index:3;align-items:center;gap:6px;right:calc(26px + env(safe-area-inset-right));bottom:calc(250px + env(safe-area-inset-bottom))}
+body.manual #gearBox{display:flex}
+#gearBox b{min-width:30px;text-align:center;font-size:28px;font-style:italic;font-weight:900;color:#ffc531;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#gearBox button{width:62px;height:52px;border-radius:16px;border:1.5px solid rgba(255,255,255,.25);background:rgba(15,18,24,.6);color:#fff;font-size:20px;font-weight:900;touch-action:none;pointer-events:auto;cursor:pointer}
+#gearBox button:active{background:rgba(255,255,255,.35)}
+#gUp.hint{background:#ef4444!important;border-color:#fff}#gDown.hint{background:#2563eb!important}
+@media (max-width:560px){body.touch #gearBox{right:calc(12px + env(safe-area-inset-right));bottom:calc(222px + env(safe-area-inset-bottom));gap:4px}body.touch #gDown{position:relative;top:36px}}
+@media (orientation:landscape) and (max-height:520px){body.touch #gearBox{flex-direction:column-reverse;right:calc(206px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));gap:2px}body.touch #gearBox button{width:56px;height:44px}body.touch #gearBox b{font-size:22px;line-height:1}}
+@media (orientation:landscape) and (max-width:900px) and (max-height:520px){body.touch #gearBox{right:calc(206px + env(safe-area-inset-right))}}
 body.slide #tRight{opacity:0}
 body.slide #tLeft{width:calc(196px * var(--tbs,1));border-radius:46px;font-size:0!important;z-index:2}
 body.slide #tLeft::before{content:"";width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.5);transform:translateX(var(--sx,0px));box-shadow:0 2px 10px rgba(0,0,0,.4)}
@@ -430,6 +445,7 @@ body.bikeSel #carBar .nb{display:none}
   <canvas id="speedo" width="460" height="460"></canvas>
   <div id="center"><div id="msg"></div><div id="sub"></div></div>
   <div id="toast"></div>
+  <div id="gearBox"><button type="button" id="gDown" aria-label="Vites düşür">▼</button><b id="gNum">1</b><button type="button" id="gUp" aria-label="Vites yükselt">▲</button></div>
   <div id="touch" class="hidden">
     <div id="tiltBar"><div class="trk"><i></i><b id="tiltDot"></b></div><button id="tiltMid">Düz konumu ayarla</button></div>
     <div class="tb" id="tLeft">◀</div><div class="tb" id="tRight">▶</div>
@@ -472,6 +488,8 @@ body.bikeSel #carBar .nb{display:none}
   <div class="setGrid">
     <section><h4>KONTROLLER</h4>
       <label class="tg"><input type="checkbox" data-k="autoGas"><span>Otomatik gaz <small>Telefonda sadece direksiyon ve fren</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="pedals"><span>Kademeli gaz ve fren <small>Pedala bas, azaltmak için parmağını aşağı kaydır</small></span></label>
+      <label class="tg"><input type="checkbox" data-k="manual"><span>Elle vites <small>Telefonda ▲ ▼, klavyede E ve Q, kumandada RB ve LB</small></span></label>
       <label class="tg"><input type="checkbox" data-k="slide"><span>Kaydırarak direksiyon (telefon)</span></label>
       <label class="tg"><input type="checkbox" data-k="crash"><span>Ağır kazada düşme ve takla</span></label>
       <label class="tg"><input type="checkbox" data-k="tilt"><span>Eğerek sür <small>Telefonu sağa eğ: sağ, sola eğ: sol</small></span></label>

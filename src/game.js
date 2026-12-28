@@ -99,7 +99,7 @@ export async function startGame() {
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
   if (!settings.tune) settings.tune = {};
-  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
+  settings.ctl = Object.assign({ autoGas: false, slide: false, crash: true, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, manual: false, pedals: true, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, fps: false }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1 }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
@@ -475,7 +475,7 @@ export async function startGame() {
   // Dokunmatik düğmeler
   if (touch) {
     input.bindSteer($('tLeft'), $('tRight'));
-    input.bindButton($('tGas'), 'gas'); input.bindButton($('tBrake'), 'brake');
+    input.bindPedal($('tGas'), 'gas'); input.bindPedal($('tBrake'), 'brake');
     input.bindButton($('tHand'), 'hand'); input.bindButton($('tNitro'), 'nitro');
   }
   // Tam ekran (destekleyen tarayıcılarda; çerçeve izin vermezse sessizce geç)
@@ -529,7 +529,18 @@ export async function startGame() {
   $('muteBtn').onclick = () => { audio.setMuted(!audio.muted); $('muteBtn').textContent = 'Ses: ' + (audio.muted ? 'Kapalı' : 'Açık'); };
   $('rotateOk').onclick = () => { settings.portraitOk = true; save(); document.body.classList.add('portraitOk'); };
   document.body.classList.toggle('portraitOk', !!settings.portraitOk);
-  $('pauseKeys').innerHTML = touch ? 'Dokunmatik: ◀ ▶ direksiyon · GAZ · FREN · EL FRENİ · NİTRO' : 'W/S gaz-fren · A/D direksiyon · Boşluk el freni · Shift nitro · C kamera · R yola dön';
+  $('pauseKeys').innerHTML = touch ? 'Dokunmatik: ◀ ▶ direksiyon · GAZ · FREN · EL FRENİ · NİTRO' : 'W/S gaz-fren · A/D direksiyon · Boşluk el freni · Shift nitro · Z yarım gaz · E/Q vites (elle) · C kamera · R yola dön';
+  // Elle vites
+  function shiftGear(dir) {
+    if (state !== 'play' || !player || crash.on || !input.enabled || !settings.ctl.manual) return;
+    const v = player.veh; if (v.def.noGear) { UI.toast('Bu araçta vites yok, tek kademeli', 1400); return; }
+    const r = v.shift(dir);
+    if (r === 'high') UI.toast('Devir çok yüksek, önce yavaşla', 900);
+    else if (r === 'perfect' && input.state.throttle > 0.5 && performance.now() - (shiftGear.t || 0) > 1500) { shiftGear.t = performance.now(); v.nitro = Math.min(1, v.nitro + 0.04); UI.toast('Mükemmel vites · +nitro', 800); }
+    if (r && r !== 'high') { try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} }
+  }
+  input.on('gearUp', () => shiftGear(1)); input.on('gearDown', () => shiftGear(-1));
+  for (const [id, d] of [['gUp', 1], ['gDown', -1]]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); shiftGear(d); });
   input.on('camera', () => cycleCam());
   input.on('pause', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') togglePause(); });
   input.on('reset', () => { if (state === 'play') respawn(); });
@@ -712,7 +723,7 @@ export async function startGame() {
     Vehicle.groundAt = mode === 'free' ? acts.groundAt : null;
     traffic.groundAt = Vehicle.groundAt;
     veh.y = 0; veh.vy = 0; veh.air = false; veh.landed = null;
-    veh.assist = { abs: settings.ctl.abs, esc: settings.ctl.esc, drift: settings.ctl.driftAssist };
+    veh.assist = { abs: settings.ctl.abs, esc: settings.ctl.esc, drift: settings.ctl.driftAssist, manual: settings.ctl.manual };
     tut.on = false; $('tut').classList.add('hidden'); setTimeout(() => { if (state === 'play') tutStart(); }, 400);
     veh.fuel = 1; veh.limp = false; G.fuelWarned = false; G.stationT = 0; G.sigPrev = new Map();
     $('fuel').classList.toggle('hidden', !(mode === 'free' || mode === 'taxi'));
@@ -885,7 +896,8 @@ export async function startGame() {
     syncTilt();
     const t = $('touch'); t.style.setProperty('--tbs', c.tbSize); t.style.setProperty('--tbo', c.tbOp);
     audio.setVolume(c.vol);
-    if (player) player.veh.assist = { abs: c.abs, esc: c.esc, drift: c.driftAssist };
+    if (player) player.veh.assist = { abs: c.abs, esc: c.esc, drift: c.driftAssist, manual: c.manual };
+    input.opts.manual = c.manual; input.opts.pedals = c.pedals;
     $('fpsBox').classList.toggle('hidden', !c.fps);
   }
   function openSettings() {
@@ -1534,6 +1546,8 @@ export async function startGame() {
   let zoneT = 0, lastZone = '';
   function updateHUD(dt) {
     const v = player.veh;
+    { const m = v.manual, b = document.body.classList; if (m !== b.contains('manual')) b.toggle('manual', m);
+      if (m) { const g = v.vf < -0.5 ? 'R' : String(v.gear), el = $('gNum'); if (el.textContent !== g) el.textContent = g; $('gUp').classList.toggle('hint', v.gear > 0 && v.gear < 6 && v.gearX > 0.9); $('gDown').classList.toggle('hint', v.gear > 1 && v.gearX < 0.42); } }
     speedo.draw(v.kmh, v.rpm, v.gear, v.nitro, v.nitroOn, v.s.maxSpeed * 3.6);
     zoneT -= dt;
     if (zoneT <= 0) {
