@@ -573,7 +573,11 @@ export async function startGame() {
       veh.reset(sp.x, sp.z, sp.heading);
       input.enabled = true;
       if (mode === 'taxi') newPassenger();
-      if (mode === 'police') { police.start(veh); if (ev && ev.heat) police.heat = ev.heat; }
+      if (mode === 'police') {
+        police.start(veh); if (ev && ev.heat) police.heat = ev.heat;
+        police.onHeat = (h) => { UI.flash(`ARANMA ${'★'.repeat(h)}`, h >= 3 ? 'Barikatlar kuruluyor!' : 'Daha fazla polis geliyor', 1800); audio.fail(); };
+        police.onBlock = () => UI.toast('🚧 Önünde barikat var! Etrafından dolaş', 2200);
+      }
       acts.setVisible(mode === 'free');
     }
     cam.h = veh.h;
@@ -774,7 +778,7 @@ export async function startGame() {
       if (city.state(sg, axis) !== 'r') continue;
       const el = $('camflash'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
       audio.tone && audio.tone('square', 1800, 1800, 0.08, 0.06);
-      if (G.mode === 'police') { police.heat = Math.min(4, (police.heat || 1) + 1); UI.toast('📸 Kırmızıda geçtin! Aranma seviyesi arttı', 2200); }
+      if (G.mode === 'police') { police.heat = Math.min(5, (police.heat || 1) + 1); UI.toast('📸 Kırmızıda geçtin! Aranma seviyesi arttı', 2200); }
       else { const fine = Math.min(records.money, 50); records.money -= fine; save(); UI.toast(`📸 EDS: Kırmızı ışık ihlali${fine ? ` · -₺${fine}` : ''}`, 2400); }
       records.redLights = (records.redLights || 0) + 1;
     }
@@ -1192,6 +1196,7 @@ export async function startGame() {
     if (G.mode === 'free') markers.push(...acts.markers(v));
     if (G.mode === 'free' || G.mode === 'taxi') markers.push(...city.markers());
     for (const c of police.cops) markers.push({ x: c.veh.x, z: c.veh.z, color: Math.floor(G.t * 6) % 2 ? '#ff2b38' : '#2b6bff', r: 4, edge: true });
+    for (const b of police.blocks || []) markers.push({ x: b.x, z: b.z, color: '#f97316', r: 4.5, edge: true });
     $('moneyVal').textContent = '₺' + records.money.toLocaleString('tr-TR');
     updateDamageHUD();
     minimap.draw(v.x, v.z, v.h, markers, cam.mode === 1 ? 0.6 : 0.85);
@@ -1205,11 +1210,11 @@ export async function startGame() {
       big = UI.fmtTime(G.t);
       bot = `Kontrol noktası ${Math.max(0, G.cpNext - 1)}/${raceCPs.length - 1}`;
     } else if (G.mode === 'police') {
-      top = `ARANMA ${'★'.repeat(police.heat || 1)}${'☆'.repeat(4 - (police.heat || 1))}`;
+      top = `ARANMA ${'★'.repeat(police.heat || 1)}${'☆'.repeat(5 - (police.heat || 1))}`;
       big = UI.fmtTime(G.t);
       if (!police.cops.length) bot = 'Polis geliyor…';
       else if (police.bust > 0.3) bot = `YAKALANIYORSUN %${Math.round(police.bust / 3 * 100)} · hareket et!`;
-      else if (police.evade > 0.3) bot = `İZİ KAYBETTİRİYORSUN %${Math.round(police.evade / 8 * 100)}`;
+      else if (police.evade > 0.3) bot = `İZİ KAYBETTİRİYORSUN %${Math.round(police.evade / police.evadeNeed * 100)} · saklan`;
       else bot = `En yakın polis ${Math.round(police.dmin || 0)} m · 150 m uzaklaş`;
     } else if (G.mode === 'taxi' && G.taxi) {
       top = G.event ? `KARİYER · ${G.taxiRides}/${G.event.ev.rides} yolcu` : `KAZANÇ ₺${records.money.toLocaleString('tr-TR')} · ${records.rides} yolcu`;
@@ -1319,6 +1324,11 @@ export async function startGame() {
         if (Math.abs(c.x - player.veh.x) > 8 || Math.abs(c.z - player.veh.z) > 8 || player.veh.y > 1.3) continue;
         player.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; c.speed *= 0.6; });
         for (const r of racers) r.veh.collideWith(c, 1400, (dx, dz) => { c.bx += dx; c.bz += dz; });
+      }
+      for (const b of police.blocks || []) for (const bc of b.cars) {
+        if (Math.abs(bc.x - player.veh.x) > 9 || Math.abs(bc.z - player.veh.z) > 9) continue;
+        const hit = player.veh.collideWith(bc, 9000, null);
+        if (hit > 4) cam.shake = Math.min(1, cam.shake + hit / 20);
       }
       for (const c of police.cops) {
         const hit = player.veh.collideWith(c.veh, 1700, (dx, dz) => { c.veh.x += dx; c.veh.z += dz; });

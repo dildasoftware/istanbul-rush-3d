@@ -321,11 +321,38 @@ export class PoliceChase {
     this.stop();
     this.active = true; this.heat = 1; this.t = 0; this.bust = 0; this.evade = 0; this.result = null;
     this.playerStats = player.s;
-    this.spawnT = 2.5;
+    this.spawnT = 2.5; this.blockT = 14;
   }
   stop() {
     for (const c of this.cops) this.scene.remove(c.car.group);
-    this.cops = []; this.active = false; this.audio.siren(0);
+    for (const b of this.blocks || []) for (const c of b.cars) this.scene.remove(c.car.group);
+    this.cops = []; this.blocks = []; this.active = false; this.audio.siren(0);
+  }
+  // Kaçış eşiği: aranma seviyesi yükseldikçe izi kaybettirmek uzar
+  get evadeNeed() { return 6 + this.heat * 1.6; }
+  // Barikat: oyuncunun önünde, yolun üzerinde çapraz park etmiş iki polis aracı
+  spawnBlock(pv) {
+    const sp = Math.hypot(pv.vx, pv.vz);
+    if (sp < 8) return;
+    const fx = pv.vx / sp, fz = pv.vz / sp;
+    for (const ahead of [190, 160, 220, 140]) {
+      const p = M.nearestRoadPoint(pv.x + fx * ahead, pv.z + fz * ahead);
+      if (!p || M.sdfAt(p.x, p.z) < 4 || Math.hypot(p.x - pv.x, p.z - pv.z) < 110) continue;
+      const nx = -p.dirz, nz = p.dirx; // yola dik
+      const cars = [];
+      for (const s of [-1, 1]) {
+        const car = buildCar(POLICE_DEF, { detail: 'low', paint: '#f4f6f8' });
+        car.optimize([]);
+        const x = p.x + nx * s * 2.6, z = p.z + nz * s * 2.6;
+        const h = Math.atan2(nx, nz) + (s > 0 ? 0.35 : Math.PI - 0.35);
+        car.group.position.set(x, 0, z); car.group.rotation.y = h;
+        this.scene.add(car.group);
+        cars.push({ car, x, z, h, L: POLICE_DEF.L, radius: POLICE_DEF.Wd / 2 + 0.05, vx: 0, vz: 0 });
+      }
+      this.blocks.push({ cars, t: 0, x: p.x, z: p.z });
+      return true;
+    }
+    return false;
   }
   spawn(pv) {
     const car = buildCar(POLICE_DEF, { detail: 'low', paint: '#f4f6f8' });
@@ -388,24 +415,35 @@ export class PoliceChase {
     if (!this.active || this.result) return null;
     this.t += dt;
     if (this.spawnT > 0) { this.spawnT -= dt; if (this.spawnT <= 0) this.spawn(pv); return null; }
-    const want = Math.min(4, 1 + Math.floor(this.t / 40));
-    if (want > this.heat) this.heat = want;
-    if (this.cops.length < this.heat) this.spawn(pv);
+    const want = Math.min(5, 1 + Math.floor(this.t / 35));
+    if (want > this.heat) { this.heat = want; this.onHeat && this.onHeat(this.heat); }
+    const copsWanted = [1, 2, 3, 3, 4][this.heat - 1];
+    if (this.cops.length < copsWanted) this.spawn(pv);
+    // barikatlar (3 yıldız ve üstü)
+    if (this.heat >= 3) {
+      this.blockT -= dt;
+      if (this.blockT <= 0) { this.blockT = this.heat >= 5 ? 18 : 26; if (this.spawnBlock(pv)) this.onBlock && this.onBlock(); }
+    }
+    for (const b of [...this.blocks]) {
+      b.t += dt;
+      if (b.t > 70 || Math.hypot(b.x - pv.x, b.z - pv.z) > 320) { for (const c of b.cars) this.scene.remove(c.car.group); this.blocks.splice(this.blocks.indexOf(b), 1); }
+    }
     let dmin = Infinity;
     for (const c of [...this.cops]) { this.drive(c, pv, dt); dmin = Math.min(dmin, Math.hypot(c.veh.x - pv.x, c.veh.z - pv.z)); }
     // yakalanma / kaçış ölçerleri
     if (dmin < 9 && Math.abs(pv.vf) < 3) this.bust += dt; else this.bust = Math.max(0, this.bust - dt * 0.6);
     if (dmin > 150) this.evade += dt; else this.evade = Math.max(0, this.evade - dt * 2.5);
+    this.cooling = dmin > 150;
     // ışıklar ve siren
     const ph = Math.floor(t * 6) % 2;
-    for (const c of this.cops) {
+    for (const c of [...this.cops, ...this.blocks.flatMap((b) => b.cars)]) {
       const L = c.car.lights.police;
       if (L) { L.red.emissiveIntensity = ph ? 6 : 0.2; L.blue.emissiveIntensity = ph ? 0.2 : 6; }
     }
     this.audio.siren(dmin < 260 ? clamp(1 - dmin / 260, 0.05, 1) : 0);
     this.dmin = dmin;
     if (this.bust > 3) { this.result = 'busted'; this.audio.siren(0); }
-    else if (this.evade > 8) { this.result = 'escaped'; this.audio.siren(0); }
+    else if (this.evade > this.evadeNeed) { this.result = 'escaped'; this.audio.siren(0); }
     return this.result;
   }
   // fizik alt adımı
