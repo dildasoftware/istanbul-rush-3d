@@ -103,6 +103,31 @@ function settsTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+function glyphTexture() {
+  // pembe granit üstünde kazınmış, soyut sembol sütunları (her yüzde aynı desen)
+  const [c, g] = canvas(256, 1024);
+  const grd = g.createLinearGradient(0, 0, 256, 0); grd.addColorStop(0, '#a87e70'); grd.addColorStop(0.5, '#bb9384'); grd.addColorStop(1, '#a87e70');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 1024);
+  let a = 330; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '60,40,35' : '230,210,200'},${(0.05 + rnd() * 0.08).toFixed(2)})`; g.fillRect(rnd() * 256, rnd() * 1024, 2, 2); }
+  g.strokeStyle = 'rgba(70,45,38,0.55)'; g.fillStyle = 'rgba(70,45,38,0.5)'; g.lineWidth = 2.2;
+  for (let face = 0; face < 4; face++) {
+    const x0 = face * 64 + 22;
+    g.beginPath(); g.moveTo(x0 - 6, 40); g.lineTo(x0 - 6, 1000); g.moveTo(x0 + 26, 40); g.lineTo(x0 + 26, 1000); g.stroke();
+    for (let y = 52; y < 990; y += 22 + rnd() * 8) {
+      const t = Math.floor(rnd() * 6), cx = x0 + 10;
+      g.beginPath();
+      if (t === 0) { g.arc(cx, y + 7, 6, 0, Math.PI * 2); g.stroke(); }
+      else if (t === 1) { g.moveTo(cx - 8, y + 13); g.lineTo(cx, y); g.lineTo(cx + 8, y + 13); g.stroke(); }
+      else if (t === 2) { g.fillRect(cx - 8, y + 4, 16, 5); }
+      else if (t === 3) { g.moveTo(cx - 7, y); g.quadraticCurveTo(cx + 10, y + 7, cx - 7, y + 14); g.stroke(); }
+      else if (t === 4) { g.moveTo(cx, y); g.lineTo(cx, y + 14); g.moveTo(cx - 6, y + 4); g.lineTo(cx + 6, y + 4); g.stroke(); }
+      else { g.ellipse(cx, y + 7, 9, 4, 0, 0, Math.PI * 2); g.stroke(); g.fillRect(cx - 1, y + 5, 3, 3); }
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 export function createTram(scene, world, quality) {
   const R = { ok: false, bodies: [], markers: [] };
   if (!M.tram.ok) return R;
@@ -175,6 +200,51 @@ export function createTram(scene, world, quality) {
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
   const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xdfeff7, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false });
   stop.build(propMat, scene, true); stopGlass.build(glassMat, scene, false);
+
+  // ---------- TARİHİ ANITLAR ----------
+  const mon = new VC();
+  const glyphMat = new THREE.MeshStandardMaterial({ map: glyphTexture(), roughness: 0.6 });
+  for (const mo of M.tram.monuments || []) {
+    const x = mo.x, zz = mo.z;
+    const STONE = 0xcfc5b2, MARBLE = 0xddd6c8;
+    // basamaklı kaide
+    mon.add(new THREE.BoxGeometry(7.0, 0.3, 7.0), mtx(x, 0.15, zz), 0xb3aa98);
+    mon.add(new THREE.BoxGeometry(6.0, 0.3, 6.0), mtx(x, 0.45, zz), 0xbdb4a2);
+    if (mo.type === 'column') {
+      // Çemberlitaş: taş kaide üstünde demir çemberli porfir tamburlar, en üstte örme taş bölüm
+      mon.add(new THREE.BoxGeometry(4.6, 3.4, 4.6), mtx(x, 2.3, zz), STONE);
+      mon.add(new THREE.BoxGeometry(4.9, 0.35, 4.9), mtx(x, 4.15, zz), MARBLE);
+      mon.add(new THREE.CylinderGeometry(1.75, 1.9, 0.9, 20), mtx(x, 4.75, zz), MARBLE);
+      let y = 5.2;
+      for (let k = 0; k < 7; k++) {
+        mon.add(new THREE.CylinderGeometry(1.48, 1.5, 3.3, 20), mtx(x, y + 1.65, zz), k % 2 ? 0x6e3d40 : 0x744245);
+        mon.add(new THREE.CylinderGeometry(1.6, 1.6, 0.36, 20), mtx(x, y + 3.3, zz), 0x3d3a36); // demir çember
+        y += 3.48;
+      }
+      mon.add(new THREE.CylinderGeometry(1.42, 1.46, 4.2, 18), mtx(x, y + 2.1, zz), 0xb5a88f);
+      mon.add(new THREE.BoxGeometry(3.2, 0.5, 3.2), mtx(x, y + 4.45, zz), 0xa99c84);
+    } else {
+      // Dikilitaş: mermer kaide, köşelerde bronz küpler, hiyeroglifli pembe granit gövde
+      mon.add(new THREE.BoxGeometry(3.9, 3.0, 3.9), mtx(x, 2.1, zz), MARBLE);
+      mon.add(new THREE.BoxGeometry(4.2, 0.3, 4.2), mtx(x, 3.75, zz), 0xd2cab9);
+      mon.add(new THREE.BoxGeometry(3.0, 1.4, 3.0), mtx(x, 4.6, zz), 0xd6cfc0);
+      for (const ex of [-1.1, 1.1]) for (const ez of [-1.1, 1.1]) mon.add(new THREE.BoxGeometry(0.55, 0.5, 0.55), mtx(x + ex, 5.55, zz + ez), 0x7a5a2e);
+      // alçak demir çit
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2;
+        mon.add(new THREE.BoxGeometry(6.4, 0.06, 0.06), mtx(x + Math.sin(a) * 3.2, 1.25, zz + Math.cos(a) * 3.2, a + Math.PI / 2), 0x2e3134);
+        for (let j = -3; j <= 3; j++) mon.add(new THREE.BoxGeometry(0.05, 0.9, 0.05), mtx(x + Math.sin(a) * 3.2 + Math.cos(a) * j, 0.95, zz + Math.cos(a) * 3.2 - Math.sin(a) * j), 0x2e3134);
+      }
+      const shaft = new THREE.CylinderGeometry(0.62 * Math.SQRT2, 1.0 * Math.SQRT2, 18.6, 4, 1, true);
+      shaft.rotateY(Math.PI / 4);
+      const sm = new THREE.Mesh(shaft, glyphMat); sm.position.set(x, 5.8 + 9.3, zz); sm.castShadow = true; scene.add(sm);
+      const pyr = new THREE.ConeGeometry(0.62 * Math.SQRT2, 1.25, 4); pyr.rotateY(Math.PI / 4);
+      mon.add(pyr, mtx(x, 5.8 + 18.6 + 0.62, zz), 0xb48a7a);
+    }
+  }
+  const monMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  mon.build(monMat, scene, true);
+  R.monuments = M.tram.monuments || [];
 
   // ---------- TRAMVAY ----------
   const [sideT, sideE] = sideTextures();

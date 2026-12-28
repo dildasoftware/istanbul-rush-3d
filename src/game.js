@@ -1359,6 +1359,9 @@ export async function startGame() {
       }
       if (G.mode === 'time') { if (G.countdown <= 0 && !G.finished) ghost.record(G.t, player.veh); ghost.update(G.countdown > 0 ? 0 : G.t, player.veh); }
       city.update(dt);
+      if (tramway.ok && tramway.monuments) for (const mo of tramway.monuments) {
+        if (!mo.seen && Math.hypot(mo.x - player.veh.x, mo.z - player.veh.z) < 30) { mo.seen = true; UI.toast(`🏛️ ${mo.name} · ${mo.info}`, 2600); }
+      }
       if (tramway.ok) tramway.update(dt, { player: player.veh, vehicles: [player.veh, ...racers.map((r) => r.veh), ...police.cops.map((c) => c.veh), ...traffic.cars], signalStop: city.stopAhead });
       cityRules(dt, inp);
       tutUpdate(dt, inp);

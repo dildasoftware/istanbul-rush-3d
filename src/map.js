@@ -903,6 +903,22 @@ function placeTram() {
       break;
     }
   }
+  // T1 duraklarının yanındaki tarihi anıtlar: Çemberlitaş Sütunu ve Dikilitaş (kuzey kaldırımının arkası)
+  tram.monuments = [];
+  const mons = [
+    { type: 'column', near: tram.stops[1].x, name: 'Çemberlitaş Sütunu', info: 'MS 330 · Konstantin Sütunu' },
+    { type: 'obelisk', near: tram.stops[2].x, name: 'Dikilitaş', info: 'MS 390 · Theodosius Dikilitaşı' },
+  ];
+  for (const mo of mons) {
+    for (const off of [0, -9, 9, -18, 18]) {
+      const x = mo.near + off, cz = z - (tram.hw + 1.2 + 3.6);
+      if (!free(x, cz, 3.6, 3.6)) continue;
+      reserveFree(x, cz, 3.6, 3.6);
+      reserve(x, cz, 2.5, 2.5); // kaide: araç çarparsa durur
+      tram.monuments.push({ ...mo, x, z: cz });
+      break;
+    }
+  }
   tram.ok = true;
 }
 
