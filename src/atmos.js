@@ -33,7 +33,7 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
     Object.assign(sh.uniforms, lampU);
     if (wet) Object.assign(sh.uniforms, wetU);
     sh.vertexShader = 'varying vec3 vLW;\n' + (wet ? 'uniform mat4 reflMat; varying vec4 vRP;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', VERT + (wet ? '\n vRP = reflMat * vec4(vLW, 1.0);' : ''));
-    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol; uniform vec4 headP; uniform float headI, headW;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform sampler2D roadDet; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0; vec3 gDet = vec3(0.0);\n' : '') + sh.fragmentShader;
+    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol; uniform vec4 headP; uniform float headI, headW;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform sampler2D roadDet; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0, gSoft = 0.0; vec3 gDet = vec3(0.0);\n' : '') + sh.fragmentShader;
     if (wet) {
       // yolda büyük ölçekli doğal farklılık: yama, lastik izi, eski asfalt (tekrar eden doku hissini kırar)
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
@@ -50,10 +50,10 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
           diffuseColor.rgb *= mix(0.42, 1.0, texture2D(lampMap, (vLW.xz + ${W1}) / ${WW}).g); }`)
         .replace('#include <normal_fragment_maps>', `vec3 nFlat = normal;
         #include <normal_fragment_maps>
-        normal = normalize(mix(normal, nFlat, wetAmt * (0.45 + gPud * 0.5)));`)
+        normal = normalize(mix(normal, nFlat, max(wetAmt * (0.45 + gPud * 0.5), gSoft)));`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor - gDet.g * 0.14 - gDet.b * 0.22 + gDet.r * 0.1, 0.2, 1.0);
-        roughnessFactor = mix(roughnessFactor, 0.34 - gPud * 0.24, wetAmt);`)
+        roughnessFactor = mix(roughnessFactor, 0.34 - gPud * 0.24, wetAmt * (1.0 - gSoft * 0.85));`)
         .replace('#include <opaque_fragment>', `
         if (wetAmt > 0.01 && reflOn > 0.5) {
           vec3 vd = normalize(vViewPosition);
@@ -61,7 +61,7 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
           vec2 uv = vRP.xy / vRP.w + (normal.xy - nFlat.xy) * (0.055 - gPud * 0.04);
           float sp = mix(0.018, 0.004, gPud);
           vec3 rc = texture2D(reflMap, uv).rgb * 0.34 + texture2D(reflMap, uv + vec2(0.0, sp)).rgb * 0.24 + texture2D(reflMap, uv - vec2(0.0, sp)).rgb * 0.18 + texture2D(reflMap, uv + vec2(0.0, sp * 2.4)).rgb * 0.14 + texture2D(reflMap, uv - vec2(0.0, sp * 2.4)).rgb * 0.10;
-          float k = wetAmt * ${wet.toFixed(2)} * clamp((0.10 + 0.95 * fr) * mix(0.62, 1.0, gPud), 0.0, 0.92);
+          float k = wetAmt * ${wet.toFixed(2)} * clamp((0.10 + 0.95 * fr) * mix(0.62, 1.0, gPud), 0.0, 0.92) * (1.0 - gSoft * 0.88); // çim ve yaprak ayna gibi parlamaz
           outgoingLight = mix(outgoingLight, rc, k);
         }
         #include <opaque_fragment>`);
@@ -270,7 +270,7 @@ export function makeLeafTexture() {
 // Yaprak malzemesi: uzakta seyrelmez, güneşe karşı ışık geçirir, rüzgârda sallanır
 export const windU = { windT: { value: 0 }, windA: { value: 1 } };
 export function leafMaterial() {
-  const m = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, map: makeLeafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), { k: 1.3 });
+  const m = lampLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: 0.35, map: makeLeafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), { k: 1.3 });
   const p = m.onBeforeCompile, pk = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     p.call(m, sh, r); Object.assign(sh.uniforms, windU);
@@ -292,8 +292,11 @@ export function leafMaterial() {
 const LOBES = [
   [[0, 5.2, 0, 1.75], [1.45, 4.6, 0.5, 1.2], [-1.35, 4.9, -0.6, 1.3], [0.4, 4.4, -1.5, 1.1], [-0.4, 4.3, 1.4, 1.15], [0.2, 6.5, 0.1, 1.25], [0.95, 5.9, -0.7, 1.0], [-0.8, 6.0, 0.7, 0.95]],
   [[0.2, 5.5, 0, 1.6], [1.7, 5.1, -0.3, 1.15], [-1.5, 4.5, 0.4, 1.15], [0.1, 4.5, 1.6, 1.05], [-0.5, 5.0, -1.4, 1.2], [-0.5, 6.7, -0.2, 1.1], [1.0, 6.4, 0.6, 1.0]],
+  [[0, 12.2, 0, 1.6], [1.9, 9.8, 0.8, 1.5], [-1.8, 10.3, -0.9, 1.55], [0.8, 11.0, -1.9, 1.45], [-0.7, 10.8, 1.9, 1.45], [1.1, 12.0, 0.9, 1.2], [-1.0, 12.3, -0.6, 1.2], [2.6, 8.9, -0.8, 1.0], [-2.4, 9.1, 0.8, 1.0]],
+  [[0.1, 12.7, 0, 1.45], [2.1, 10.4, -0.6, 1.45], [-1.7, 9.6, 1.0, 1.5], [0.3, 9.9, 2.1, 1.35], [-0.6, 11.5, -1.8, 1.45], [1.0, 11.9, 1.0, 1.25], [-2.2, 11.1, -0.4, 1.15], [1.7, 8.6, 1.6, 0.95]],
 ];
-export function makeCrown(rnd, cards = 90, variant = 0, cypress = false) {
+export function makeCrown(rnd, cards = 90, variant = 0, cypress = false, big = 1) {
+  const cy = variant > 1 ? 10.2 : 5; // orman ağacında taç yüksektedir
   const L = cypress ? Array.from({ length: 16 }, (_, i) => { const t = i / 15; return [(rnd() - 0.5) * 0.12, 1.9 + t * 8.2, (rnd() - 0.5) * 0.12, Math.max(0.22, Math.sin(Math.PI * Math.pow(t * 0.92 + 0.06, 0.72)) * 0.86)]; }) : LOBES[variant % LOBES.length];
   const P = [], N = [], U = [], C = [], v = new THREE.Vector3(), o = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), t2 = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const vol = L.reduce((s, l) => s + l[3] * l[3], 0);
@@ -302,14 +305,14 @@ export function makeCrown(rnd, cards = 90, variant = 0, cypress = false) {
     for (let i = 0; i < k; i++) {
       const y = 1 - 2 * (i + 0.5) / k, ph = i * 2.39996 + rnd(), rr = Math.sqrt(1 - y * y);
       n.set(Math.cos(ph) * rr, y, Math.sin(ph) * rr); o.copy(n).multiplyScalar(l[3] * (cypress ? 0.66 + rnd() * 0.22 : 0.60 + rnd() * 0.36)); o.y *= 0.88; o.add(v.set(l[0], l[1], l[2]));
-      const sz = cypress ? 0.40 + rnd() * 0.14 : 0.72 + rnd() * 0.34;
+      const sz = cypress ? 0.40 + rnd() * 0.14 : (0.72 + rnd() * 0.34) * big * (variant > 1 ? 1.12 : 1);
       // kartlar dışa doğru, hafif aşağı sarkık: kenarda tek tek dal uçları görünür
       e.set((rnd() - 0.5) * 1.5, (rnd() - 0.5) * 1.5, rnd() * 6.283); q.setFromUnitVectors(t2.set(0, 0, 1), n); a.set(sz, 0, 0).applyEuler(e).applyQuaternion(q); b.set(0, sz * (cypress ? 1.7 : 1), 0).applyEuler(e).applyQuaternion(q);
       const tone = 0.82 + rnd() * 0.3;
       for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
         const x = o.x + a.x * s + b.x * t, yy = o.y + a.y * s + b.y * t, z = o.z + a.z * s + b.z * t;
-        P.push(x, yy, z); v.set(x - l[0], yy - l[1], z - l[2]).normalize(); v.addScaledVector(t2.set(x, (yy - (cypress ? yy : 5)) * 0.8, z).normalize(), 0.7); v.y += 0.22; v.normalize(); N.push(v.x, v.y, v.z); U.push((s + 1) / 2, (t + 1) / 2);
-        const dl = Math.hypot(x - l[0], yy - l[1], z - l[2]) / l[3], sh = cypress ? clamp(0.55 + dl * 0.3, 0.5, 1) * tone : clamp(0.36 + (yy - 3) * 0.17, 0.3, 1) * clamp(0.32 + dl * 0.55, 0.38, 1.05) * tone; C.push(sh, sh, sh * 0.94); // iç ve alt kısım gölgede
+        P.push(x, yy, z); v.set(x - l[0], yy - l[1], z - l[2]).normalize(); v.addScaledVector(t2.set(x, (yy - (cypress ? yy : cy)) * 0.8, z).normalize(), 0.7); v.y += 0.22; v.normalize(); N.push(v.x, v.y, v.z); U.push((s + 1) / 2, (t + 1) / 2);
+        const dl = Math.hypot(x - l[0], yy - l[1], z - l[2]) / l[3], sh = cypress ? clamp(0.55 + dl * 0.3, 0.5, 1) * tone : clamp(0.36 + (yy - cy + 2) * (variant > 1 ? 0.13 : 0.17), 0.3, 1) * clamp(0.32 + dl * 0.55, 0.38, 1.05) * tone; C.push(sh, sh, sh * 0.94); // iç ve alt kısım gölgede
       }
     }
   }

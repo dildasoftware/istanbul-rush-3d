@@ -56,7 +56,7 @@ export function liveReflect(m, { base = 0.9, coat = 2.4 } = {}) {
         clearcoatRadiance = mix(clearcoatRadiance, min(textureLod(liveMap, vec3(lvR.x, lvR.yz), 0.6).rgb, vec3(9.0)) * ${coat.toFixed(2)}, liveOn);
         radiance = mix(radiance, min(textureLod(liveMap, vec3(lvB.x, lvB.yz), 3.2).rgb, vec3(6.0)) * ${base.toFixed(2)}, liveOn * 0.85);
       }
-      #endif`);
+      #endif`).replace('#include <opaque_fragment>', `{ float pk = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (pk > 0.9) outgoingLight *= (0.9 + (pk - 0.9) / (1.0 + (pk - 0.9) * 2.2)) / pk; } // güneş parlaması kaportayı yakmaz\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `${pk}|live${base}_${coat}`;
   return m;

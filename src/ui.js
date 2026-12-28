@@ -7,8 +7,8 @@ export { $ };
 
 export const MODES = [
   { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
-  { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 20 nazar boncuğu' },
-  { id: 'race', name: 'Yarış', desc: '3 rakip · 4 farklı pist' },
+  { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 34 nazar boncuğu' },
+  { id: 'race', name: 'Yarış', desc: '3 rakip · 7 farklı pist' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },

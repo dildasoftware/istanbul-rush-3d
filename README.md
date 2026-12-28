@@ -83,7 +83,7 @@ Oyun kumandası da çalışır: RT gaz, LT fren, sol çubuk direksiyon, A el fre
 
 ## Geliştirme
 
-Testler: `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada|kopru|anadolu|buyuk|orman|marmara]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/tilttest.mjs` (eğerek sürüş), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
+Testler: `python3 tools/featuretest.py` (39 özelliği gerçek oyunda çalıştırıp ölçer), `node tools/phystest.mjs` (araç fiziği), `node tools/autopilot.mjs [bogaz|yarimada|kopru|anadolu|buyuk|orman|marmara]` (her araçla seçilen pisti yapay zekâyla iki tur sürer; takılma, çarpma, NaN arar), `node tools/tilttest.mjs` (eğerek sürüş), `node tools/maptest.mjs` (harita), `python3 tools/shot.py` (tarayıcıda ekran görüntüsü). Yol haritası ve ilerleme: [ROADMAP.md](ROADMAP.md).
 
 
 ```bash

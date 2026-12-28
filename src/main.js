@@ -1,4 +1,5 @@
 // Giriş noktası
+import './haze.js'; // sis parçaları, malzemeler oluşmadan önce genişletilir
 import { startGame } from './game.js';
 
 startGame().catch((e) => {

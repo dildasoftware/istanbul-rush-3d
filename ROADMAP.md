@@ -172,3 +172,16 @@ Boğaz GT, 100 km/s ölçümü (tools/steertest.mjs):
 - [x] Düzeltildi: çimen maskesi kuzey-güney ters düşüyordu; eğik kıyıda sahil yolu daralıyordu; 560 m sınırı oyuncuyu geri ışınlıyordu; `lastGood` önceki sürüşten kalıyordu
 - [x] Uzaktaki ayrıntı çizilmez (`lodAt`), köşe verisi sıkıştırıldı (`compact`), GB tipli dizi kullanır
 - Ölçüm (yazılımsal çizici, orta): telefon düzeninde kare süresi eskiyle aynı ya da biraz düşük, bilgisayar düzeninde yaklaşık %10 yüksek; yükleme yaklaşık 1 sn uzadı; JS belleği 340 MB
+
+### 29.12.2026 02:59 · Gerçek referanslara göre İstanbul ve özellik testi
+Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme yeniden çizildi (fotoğraf dokusu kullanılmadı, hepsi prosedürel).
+- [x] Yavuz Sultan Selim Köprüsü: tepede yaklaşan üçgen kesitli beton bacaklar, koyu çelik gövde, beyaz yelpaze askılar, tabliyeye inen ana kablo
+- [x] Kara surları: küçük kireçtaşı + beş sıra tuğla hatılı dokusu, yer yer yıkık burçlar, dış sur, bostanlar, mermer Altın Kapı (Yedikule)
+- [x] Rumeli Feneri (iki kademeli sekizgen, 30 m) ve Anadolu Feneri (silindir, 19 m)
+- [x] Belgrad Ormanı ve Polonezköy: uzun gövdeler, kapanan taç, sonbahar tonları, yaprak örtüsü, çalılar, düşen yapraklar, ahşap levha; bordür ve lamba yok
+- [x] Bakırköy, Bayrampaşa, Zeytinburnu cepheleri (facC yeni kaplama, facD 1970-90 mozaik apartman)
+- [x] `src/haze.js`: yere yakın pus, semte göre yoğunluk, güneşe doğru aydınlanma
+- [x] `tools/featuretest.py`: 39 özelliği çalıştırıp ölçer
+- [x] Düzeltildi: çimende kaldırım kabartması, ıslak çimenin ayna gibi parlaması, köprü tabliyesinden geçen kıyı taşı şeridi, güneşe karşı kaportada aşırı parlama
+- Oyun alanı küçültülmüş ölçektedir: köprü ve kuleler gerçek boyunun yaklaşık üçte biri
+- Ölçüm (yazılımsal çizici, orta): telefon düzeninde kare süresi yaklaşık %5, bilgisayar düzeninde yaklaşık %5 arttı; bellek ve yükleme benzer. Gerçek cihazda FPS ölçülmedi.

@@ -120,20 +120,14 @@ export function makePavement() {
 
 // ---------------- ÇİMEN ----------------
 export function makeGrass() {
-  const S = 256;
-  const rnd = mulberry32(31);
-  const [c, g] = makeCanvas(S, S);
-  const img = g.createImageData(S, S);
-  for (let i = 0; i < S * S; i++) {
-    const x = i % S, y = Math.floor(i / S);
-    const n = tileNoise(x / 24, y / 24, S / 24, 4);
-    const r = rnd();
-    img.data[i * 4] = 52 + n * 40 + r * 14;
-    img.data[i * 4 + 1] = 88 + n * 50 + r * 20;
-    img.data[i * 4 + 2] = 38 + n * 20;
-    img.data[i * 4 + 3] = 255;
+  // tek tek ot yaprakları: koyu dipten açık uca, her kenarda döşenir
+  const S = 512, rnd = mulberry32(31), [c, g] = makeCanvas(S, S); g.fillStyle = 'rgb(44,62,28)'; g.fillRect(0, 0, S, S);
+  for (let k = 0; k < 900; k++) { const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 34; g.fillStyle = rnd() < 0.5 ? 'rgba(92,98,44,.10)' : 'rgba(30,48,20,.14)'; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.beginPath(); g.arc(x + ox, y + oy, r, 0, 6.3); g.fill(); } }
+  for (let k = 0; k < 15000; k++) {
+    const x = rnd() * S, y = rnd() * S, a = rnd() * 6.283, L = 5 + rnd() * 11, t = k / 15000, h = rnd(), v = 0.55 + t * 0.6 + rnd() * 0.15, dx = Math.cos(a) * L, dy = Math.sin(a) * L;
+    g.strokeStyle = h < 0.82 ? `rgb(${74 * v | 0},${104 * v | 0},${42 * v | 0})` : h < 0.95 ? `rgb(${112 * v | 0},${112 * v | 0},${56 * v | 0})` : `rgb(${128 * v | 0},${108 * v | 0},${68 * v | 0})`; g.lineWidth = 0.8 + rnd() * 0.9;
+    for (const ox of x < 20 ? [0, S] : x > S - 20 ? [0, -S] : [0]) for (const oy of y < 20 ? [0, S] : y > S - 20 ? [0, -S] : [0]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + dx * 0.6 - dy * 0.15, y + oy + dy * 0.6 + dx * 0.15, x + ox + dx, y + oy + dy); g.stroke(); }
   }
-  g.putImageData(img, 0, 0);
   return { map: tex(c) };
 }
 
@@ -148,8 +142,11 @@ export function makeFacade(seed, style = 'apt') {
   const [c, g] = makeCanvas(Wd, H, true);
   const [ec, eg] = makeCanvas(Wd, H);
   const [rc, rg] = makeCanvas(Wd, H);
+  const mod = style === 'new', blok = style === 'blok'; // new: 2010 sonrası gri-bej kaplama; blok: 1970-90 arası apartman
   // Duvar: hafif gürültülü açık renk (araç tarafında vertex rengiyle tonlanacak)
   g.fillStyle = '#e8e2d8'; g.fillRect(0, 0, Wd, H);
+  if (mod) for (let b = 0; b < bays; b++) { g.fillStyle = b % 4 === 1 || b % 4 === 2 ? '#cfc4a4' : '#6f757c'; g.fillRect(b * bw, 0, bw, H); }
+  if (blok) for (let y = 0; y < H; y += 4) for (let x = 0; x < Wd; x += 4) { const v = 205 + rnd() * 30; g.fillStyle = `rgb(${v},${v - 5},${v - 16})`; g.fillRect(x, y, 3.4, 3.4); } // cam mozaik ve BTB
   const im = g.getImageData(0, 0, Wd, H);
   for (let i = 0; i < Wd * H; i++) {
     const x = i % Wd, y = Math.floor(i / Wd);
@@ -207,10 +204,14 @@ export function makeFacade(seed, style = 'apt') {
       }
       let wx, wy, ww, wh;
       if (style === 'old') { ww = bw * 0.42; wh = fh * 0.66; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.14; }
+      else if (mod) { ww = bw * 0.44; wh = fh * 0.5; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.2; }
+      else if (blok) { ww = bw * 0.74; wh = fh * 0.5; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.2; }
       else { ww = bw * 0.56; wh = fh * 0.56; wx = x0 + (bw - ww) / 2; wy = y0 + fh * 0.18; }
+      const balc = blok && (b % 4 === 1); // girintili balkon: boyalı yan duvar, demir korkuluk, çamaşır
+      if (balc) { g.fillStyle = 'rgba(28,26,24,.72)'; g.fillRect(x0 + 2, y0 + 5, bw - 4, fh - 9); g.fillStyle = ['#a65a3c', '#5f7f5c', '#b89a4e', '#7f8790'][f % 4]; g.fillRect(x0 + 2, y0 + 5, 9, fh - 9); g.fillStyle = '#cfcabd'; g.fillRect(x0, y0 + fh - 8, bw, 8); }
       // Pencere çerçevesi
-      g.fillStyle = style === 'old' ? '#f4efe6' : '#cfc9bf';
-      g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      const fr = mod ? 6 : 3; g.fillStyle = style === 'old' ? '#f4efe6' : mod || blok ? '#f2f2ee' : '#cfc9bf';
+      g.fillRect(wx - fr, wy - fr, ww + fr * 2, wh + fr * 2);
       // Cam (gökyüzü yansıması gibi gradyan)
       const grd = g.createLinearGradient(0, wy, 0, wy + wh);
       grd.addColorStop(0, '#5d7286'); grd.addColorStop(1, '#1d2731');
@@ -219,11 +220,16 @@ export function makeFacade(seed, style = 'apt') {
       // Kayıt: kayıt kayıt pencere bölmesi
       g.fillStyle = style === 'old' ? '#f4efe6' : '#bdb7ad';
       g.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+      if (blok) { g.fillStyle = '#eeeeea'; g.fillRect(wx + ww * 0.25 - 1, wy, 2, wh); g.fillRect(wx + ww * 0.75 - 1, wy, 2, wh); g.fillRect(wx, wy + wh * 0.28, ww, 2); if (rnd() < 0.55) { g.fillStyle = 'rgba(236,230,216,.62)'; const q = ww * (0.2 + rnd() * 0.4); g.fillRect(rnd() < 0.5 ? wx : wx + ww - q, wy, q, wh); } }
+      if (blok || mod) { // klima dış ünitesi ve çanak anten
+        if (!balc && rnd() < (blok ? 0.34 : 0.16)) { const ax = x0 + bw * (0.12 + rnd() * 0.42), ay = wy + wh + 4; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(ax + 2, ay + 3, 21, 12); g.fillStyle = '#e4e3dc'; g.fillRect(ax, ay, 21, 12); g.fillStyle = '#8b8d8c'; g.beginPath(); g.arc(ax + 7, ay + 6, 4.6, 0, 6.3); g.fill(); g.fillStyle = 'rgba(70,58,46,.3)'; g.fillRect(ax + 4, ay + 12, 2, 12); }
+        if (blok && rnd() < 0.2) { const ax = x0 + bw * (rnd() < 0.5 ? 0.06 : 0.94), ay = wy + wh * 0.4; g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(ax + 2, ay + 3, 7, 8, 0.3, 0, 6.3); g.fill(); g.fillStyle = '#dcdcd6'; g.beginPath(); g.ellipse(ax, ay, 7, 8, 0.3, 0, 6.3); g.fill(); }
+      }
       if (style === 'old') {
         // Ahşap panjur
         const sh = ['#3e6b4a', '#7a3b2e', '#2f4f6f', '#6d5a3a'][Math.floor(rnd() * 4)];
         g.fillStyle = sh; g.fillRect(wx - 12, wy - 2, 9, wh + 4); g.fillRect(wx + ww + 3, wy - 2, 9, wh + 4);
-      } else if (rnd() < 0.35) {
+      } else if (balc || (!mod && rnd() < 0.35)) {
         // Balkon korkuluğu
         g.fillStyle = 'rgba(40,40,40,0.75)';
         g.fillRect(x0 + 6, wy + wh - 14, bw - 12, 3);
@@ -524,4 +530,72 @@ export function makeBark() {
     im.data[i * 4] = v * 1.03; im.data[i * 4 + 1] = v * 0.93; im.data[i * 4 + 2] = v * 0.76; im.data[i * 4 + 3] = 255;
   }
   g.putImageData(im, 0, 0); return { map: tex(c), normalMap: heightToNormal(h, W, H, 2.2) };
+}
+
+// ---------------- KARA SURLARI: küçük kireçtaşı blokları ve ince tuğla hatılları ----------------
+// Bir döşeme 6,4 m × 6,4 m. Oranlar gerçek Theodosius surlarının fotoğraflarına göre: ~2,7 m taş, ~0,5 m beş sıra tuğla.
+export function makeTheodosian(S = 1024) {
+  const rnd = mulberry32(413), [c, g] = makeCanvas(S, S, true), im = g.createImageData(S, S), d = im.data, H = new Float32Array(S * S), pm = S / 6.4;
+  const rows = []; let y = 0;
+  for (let cyc = 0; cyc < 2; cyc++) {
+    for (let k = 0; k < 10; k++) rows.push({ y0: y, y1: y += 0.27, brick: false });
+    for (let k = 0; k < 5; k++) rows.push({ y0: y, y1: y += 0.1, brick: true });
+  }
+  const STONE = [[205, 194, 172], [190, 180, 160], [214, 204, 184], [172, 165, 152], [201, 178, 152], [182, 170, 146], [222, 214, 198]], BR = [[168, 92, 66], [152, 80, 58], [182, 108, 80], [140, 78, 60], [176, 120, 94]];
+  for (const r of rows) {
+    const a = Math.round(r.y0 * pm), b = Math.min(S, Math.round(r.y1 * pm)); let x = -rnd() * 0.5 * pm;
+    while (x < S) {
+      const w = (r.brick ? 0.3 + rnd() * 0.12 : 0.3 + Math.pow(rnd(), 1.4) * 0.5) * pm, P = r.brick ? BR : STONE, col = P[Math.floor(rnd() * P.length)], k = 0.86 + rnd() * 0.24, gone = !r.brick && rnd() < 0.045, wear = rnd(), rad = (r.brick ? 0.03 : 0.05 + wear * 0.05) * pm, jog = (rnd() - 0.5) * 0.02 * pm;
+      for (let yy = a; yy < b; yy++) for (let xx = Math.floor(x); xx < x + w; xx++) {
+        if (xx < 0 || xx >= S) continue;
+        const u = xx - x, v = yy - a, j = (r.brick ? 0.022 : 0.018) * pm, e = Math.min(u - j + jog, w - u - j, v - j, b - a - v - j), i = ((S - 1 - yy) * S + xx), q = Math.max(0, Math.min(1, e / rad));
+        const o = i * 4;
+        if (e <= 0) { const m = 0.78 + rnd() * 0.12; d[o] = 176 * m; d[o + 1] = 164 * m; d[o + 2] = 144 * m; H[i] = 0.18 + rnd() * 0.05; }
+        else { const m = k * (gone ? 0.42 : 0.80 + 0.20 * q) * (0.94 + rnd() * 0.10); d[o] = col[0] * m; d[o + 1] = col[1] * m; d[o + 2] = col[2] * m; H[i] = gone ? 0.05 : 0.35 + 0.55 * Math.sqrt(q) - wear * 0.12 + rnd() * 0.05; }
+        d[o + 3] = 255;
+      }
+      x += w;
+    }
+  }
+  // yıllanma: akıntı izleri, liken, isli lekeler
+  for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+    const i = yy * S + xx, n = tileNoise(xx / S * 7, yy / S * 7, 7, 3), n2 = tileNoise(xx / S * 24, yy / S * 5, 24, 1), k = 0.78 + n * 0.36 - Math.max(0, n2 - 0.6) * 0.55, li = Math.max(0, n - 0.62) * 1.2, o = i * 4;
+    d[o] = d[o] * k * (1 - li * 0.25); d[o + 1] = d[o + 1] * k; d[o + 2] = d[o + 2] * k * (1 - li * 0.4); H[i] += (n - 0.5) * 0.22;
+  }
+  g.putImageData(im, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(H, S, S, S / 256 * 1.3) };
+}
+// Mermer kaplama (Altın Kapı): iri, ince derzli bloklar; koyu yağmur izleri
+export function makeMarble(S = 512) {
+  const rnd = mulberry32(390), [c, g] = makeCanvas(S, S, true), H = new Float32Array(S * S).fill(0.8);
+  g.fillStyle = '#8d8a83'; g.fillRect(0, 0, S, S); const n = 8, h = S / n;
+  for (let r = 0; r < n; r++) for (let x = -rnd() * 60; x < S;) { const w = 60 + rnd() * 90, v = 196 + rnd() * 38; g.fillStyle = `rgb(${v},${v - 3},${v - 11})`; g.fillRect(x + 1, r * h + 1, w - 2, h - 2); for (let y = 0; y < h; y++) { const q = Math.round(x); if (q >= 0 && q < S) H[(Math.floor(r * h + y)) * S + q] = 0.3; } for (let q = Math.max(0, Math.round(x)); q < Math.min(S, x + w); q++) H[Math.floor(r * h) * S + q] = 0.3; x += w; }
+  for (let k = 0; k < 46; k++) { const x = rnd() * S, w = 3 + rnd() * 16, a = 0.06 + rnd() * 0.16; g.fillStyle = `rgba(52,50,46,${a})`; g.fillRect(x, 0, w, S); }
+  const im = g.getImageData(0, 0, S, S); for (let i = 0; i < S * S; i++) { const k = 0.84 + tileNoise((i % S) / S * 9, Math.floor(i / S) / S * 9, 9, 3) * 0.3; for (let q = 0; q < 3; q++) im.data[i * 4 + q] *= k; } g.putImageData(im, 0, 0);
+  return { map: tex(c), normalMap: heightToNormal(H, S, S, 2) };
+}
+// Kayar kalıp betonu: köprü kuleleri (yatay döküm izleri, hafif lekeler)
+export function makePylon(S = 512) {
+  const rnd = mulberry32(322), [c, g] = makeCanvas(S, S, true); g.fillStyle = '#b9b8b2'; g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += S / 16) { const v = 168 + rnd() * 30; g.fillStyle = `rgba(${v},${v},${v - 5},.55)`; g.fillRect(0, y, S, S / 16); g.fillStyle = 'rgba(70,70,66,.45)'; g.fillRect(0, y, S, 1.6); }
+  for (let k = 0; k < 50; k++) { g.fillStyle = `rgba(80,78,72,${rnd() * 0.07})`; g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 8, 40 + rnd() * 180); }
+  return tex(c);
+}
+// Belgrad Ormanı zemini: koyu toprak üstünde kayın ve meşe yaprakları
+export function makeLitter(S = 512) {
+  const rnd = mulberry32(1521), [c, g] = makeCanvas(S, S, true); g.fillStyle = '#3a2a1c'; g.fillRect(0, 0, S, S);
+  const COL = ['#a2562a', '#8a4523', '#c07a34', '#7a4a28', '#b5652c', '#d09a4a', '#6b4327', '#94562f', '#5c5a2c'];
+  for (let k = 0; k < 2600; k++) {
+    const L = 7 + rnd() * 9, x = rnd() * S, y = rnd() * S, a = rnd() * 6.283, late = k / 2600, sq = 0.3 + rnd() * 0.25;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const X = x + ox, Y = y + oy; if (X < -20 || X > S + 20 || Y < -20 || Y > S + 20) continue; g.save(); g.translate(X, Y); g.rotate(a);
+      g.fillStyle = 'rgba(10,6,3,.4)'; g.beginPath(); g.ellipse(1.5, 2, L, L * sq, 0, 0, 6.3); g.fill(); g.fillStyle = COL[k % COL.length]; g.globalAlpha = 0.55 + late * 0.45; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -L * sq * 2, L, 0); g.quadraticCurveTo(0, L * sq * 2, -L, 0); g.fill(); g.strokeStyle = 'rgba(50,25,10,.55)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); }
+  }
+  return tex(c);
+}
+// Belgrad Ormanı yön levhası
+export function makeWoodSign(title, rows) {
+  const [c, g] = makeCanvas(512, 640); g.fillStyle = '#4a2c1c'; g.fillRect(0, 0, 512, 640); for (let y = 0; y < 640; y += 5) { g.fillStyle = `rgba(${20 + (y * 37 % 40)},10,4,.16)`; g.fillRect(0, y, 512, 2); }
+  g.strokeStyle = '#e9e2d2'; g.lineWidth = 6; g.strokeRect(28, 28, 456, 164); g.strokeRect(28, 216, 456, 396); g.fillStyle = '#efe8d8'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '900 58px "Arial Black", Arial, sans-serif'; title.forEach((t, i) => g.fillText(t, 256, title.length > 1 ? 82 + i * 62 : 110));
+  g.font = '700 35px Arial, sans-serif'; rows.forEach(([a, b], i) => { g.textAlign = 'left'; g.fillText('• ' + a, 48, 268 + i * 72); g.textAlign = 'right'; g.fillText(b, 464, 268 + i * 72); });
+  return tex(c, { repeat: false });
 }

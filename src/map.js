@@ -327,9 +327,11 @@ function placeLandmarks() {
   if (p) { landmarks.stadium = { x: p[0], z: p[1], name: 'Marmara Stadı', a: 33, b: 33 }; reserveFree(p[0], p[1], 35, 35); forCircle(p[0], p[1], 33, (i) => { grid.solid[i] = 1; }); }
   // Kara surları: Marmara'dan kuzeye, caddelerde kapı açıklığı
   landmarks.walls = [];
-  { const zs = ROWS.map((q) => q[0]).filter((z) => z >= 215 && z <= 590); for (let k = 1; k < zs.length; k++) { const z0 = zs[k - 1] + 10, z1 = zs[k] - 10, x = -738, c = (z0 + z1) / 2, h = (z1 - z0) / 2; if (!areaClear(x, c, 4.5, h, 0, 0.5)) continue; reserveFree(x - 13, c, 22, h); reserve(x, c, 1.8, h); const n = Math.max(1, Math.round((z1 - z0) / 34)), tw = []; for (let q = 0; q <= n; q++) { const z = z0 + 4 + (z1 - z0 - 8) * q / n; reserve(x, z, 4, 4); tw.push(z); } landmarks.walls.push({ x, z0, z1, tw }); } }
+  { const zs = ROWS.map((q) => q[0]).filter((z) => z >= 215 && z <= 590); for (let k = 1; k < zs.length; k++) { const z0 = zs[k - 1] + 10, z1 = zs[k] - 10, x = -738, c = (z0 + z1) / 2, h = (z1 - z0) / 2; if (!areaClear(x, c, 4.5, h, 0, 0.5)) continue; reserveFree(x - 13, c, 22, h); reserve(x, c, 1.8, h); const n = Math.max(1, Math.round((z1 - z0) / 34)), tw = []; for (let q = 0; q <= n; q++) { const z = z0 + 4 + (z1 - z0 - 8) * q / n; reserve(x, z, 4, 4); tw.push(z); } const gate = z0 > 500 ? c : null; if (gate) reserve(x - 1, c, 5.5, 19); reserve(x - 16, c, 0.6, h - 1); landmarks.walls.push({ x, z0, z1, tw: gate ? tw.filter((z) => Math.abs(z - c) > 22) : tw, gate }); } }
+  // Orman girişlerindeki ahşap yön levhaları
+  landmarks.forestSigns = [-1, 1].map((sd) => { const q = { x: sd * 524, z: -569.5, side: sd }; reserveFree(q.x, q.z, 1.6, 1); reserve(q.x, q.z, 1.1, 0.4); return q; });
   // Boğaz'ın Karadeniz ağzındaki iki fener
-  landmarks.lighthouses = [-1, 1].map((side) => { const q = shoreFrame(side, -W + 34, 5); reserveFree(q.x, q.z, 2.6, 2.6); reserve(q.x, q.z, 2.3, 2.3); return { x: q.x, z: q.z, name: side < 0 ? 'Rumeli Feneri' : 'Anadolu Feneri' }; });
+  landmarks.lighthouses = [-1, 1].map((side) => { const q = shoreFrame(side, -W + 34, 5); reserveFree(q.x, q.z, 3.2, 3.2); reserve(q.x, q.z, 2.6, 2.6); return { x: q.x, z: q.z, ang: q.faceWater, side, name: side < 0 ? 'Rumeli Feneri' : 'Anadolu Feneri' }; });
   // Vapur iskeleleri (su içindeki platformlar; su zaten katı)
   landmarks.piers = [
     { side: -1, z: 100, name: 'Beşiktaş İskelesi' }, { side: 1, z: 100, name: 'Üsküdar İskelesi' },
@@ -372,9 +374,14 @@ function styleFor(x, z, rnd, front) {
   return { style: 'apt', h: fl * 3, roof: rnd() < (fl <= 6 ? 0.5 : 0.32) ? 'pitched' : 'flat', color: PALETTE_APT[Math.floor(rnd() * PALETTE_APT.length)] };
 }
 
+// Cephe türü: 0-1 sıvalı apartman, 2 yeni gri-bej kaplama, 3 1970-90 mozaik apartmanı (Bakırköy, Bayrampaşa, Zeytinburnu dokusu)
+function facadeFor(x, z, v) {
+  const outer = x < -512 || x > 512 || z > 550, k = outer ? [0.13, 0.26, 0.55] : [0.38, 0.76, 0.88];
+  return v < k[0] ? 0 : v < k[1] ? 1 : v < k[2] ? 2 : 3;
+}
 function pushBuilding(rnd, x, z, w, d, ang, st, front, extra = {}) {
   reserve(x, z, w / 2, d / 2, ang, true);
-  buildings.push({ x, z, w, d, ang, front, facade: Math.floor(rnd() * 2), seed: rnd(), y0: 0, ...st, ...extra });
+  buildings.push({ x, z, w, d, ang, front, facade: facadeFor(x, z, rnd()), seed: rnd(), y0: 0, ...st, ...extra });
 }
 
 function placeBuildings(rnd) {
@@ -449,7 +456,7 @@ function placeBuildings(rnd) {
       const ys = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => terrainY(x + a, z + b));
       const y0 = Math.min(...ys) - 0.5, rise = Math.max(...ys) - y0;
       const st = styleFor(x, z, rnd, false);
-      buildings.push({ x, z, w, d, ang: 0, front: 0, facade: Math.floor(rnd() * 2), seed: rnd(), y0, ...st, h: st.h + rise, outer: true });
+      buildings.push({ x, z, w, d, ang: 0, front: 0, facade: facadeFor(x, z, rnd()), seed: rnd(), y0, ...st, h: st.h + rise, outer: true });
     }
   }
 }
@@ -463,7 +470,12 @@ function tryTree(x, z, type, rnd, s = 1) {
   // Yakında bina varsa koyma
   if (grid.occ[i + 1] || grid.occ[i - 1] || grid.occ[i + N] || grid.occ[i - N]) return false;
   grid.occ[i] = 1; grid.solid[i] = 1;
-  trees.push({ x, z, type, s: s * (0.8 + rnd() * 0.45), r: rnd() * 6.28, tint: rnd() });
+  const t = { x, z, type, s: s * (0.8 + rnd() * 0.45), r: rnd() * 6.28, tint: rnd() };
+  if (type === 3) { // orman ağacı: yol kenarındakiler ışığa, yolun üstüne doğru eğilir
+    const rd = grid.roadDist[i], gx = grid.roadDist[i - 3] - grid.roadDist[i + 3], gz = grid.roadDist[i - 3 * N] - grid.roadDist[i + 3 * N], l = Math.hypot(gx, gz) || 1, a = rd < 9 ? 0.17 * (1 - rd / 11) : 0;
+    t.lx = gx / l * a + (rnd() - 0.5) * 0.09; t.lz = gz / l * a + (rnd() - 0.5) * 0.09;
+  }
+  trees.push(t);
   return true;
 }
 
@@ -498,7 +510,7 @@ function placeStreetside(rnd) {
           }
           continue;
         }
-        if (treeHere) tryTree(ox, oz, rnd() < 0.78 ? 0 : 1, rnd);
+        if (treeHere) tryTree(ox, oz, inForest(ox, oz) ? 3 : rnd() < 0.78 ? 0 : 1, rnd);
       }
       // Lamba: her 2 adımda bir, dönüşümlü taraf
       if (Math.round(s / 14) % 2 === 1) {
@@ -509,7 +521,7 @@ function placeStreetside(rnd) {
         const ix = toCell(lx), iz = toCell(lz);
         if (!inGrid(ix, iz)) continue;
         const i = iz * N + ix;
-        if (isWaterXZ(lx, lz) || grid.occ[i] || grid.cover[i] >= 2) continue;
+        if (isWaterXZ(lx, lz) || grid.occ[i] || grid.cover[i] >= 2 || inForest(lx, lz)) continue;
         grid.occ[i] = 1; grid.solid[i] = 1;
         lamps.push({ x: lx, z: lz, ang: Math.atan2(-p.nx * sd, -p.nz * sd) });
       }
@@ -520,8 +532,8 @@ function placeStreetside(rnd) {
     const jx = x + (rnd() - 0.5) * 5, jz = z + (rnd() - 0.5) * 5;
     const fo = inForest(jx, jz);
     if ((fo || valueNoise(jx / 85 + 7, jz / 85 + 3) > 0.7) && inlandDist(jx, jz) > 22) {
-      tryTree(jx, jz, rnd() < (fo ? 0.86 : 0.7) ? 0 : 1, rnd, fo ? 1.3 : 1.1);
-      if (fo && rnd() < 0.7) tryTree(x + 5.5 + (rnd() - 0.5) * 4, z + 5.5 + (rnd() - 0.5) * 4, 0, rnd, 0.95);
+      tryTree(jx, jz, fo ? 3 : rnd() < 0.7 ? 0 : 1, rnd, fo ? 1 : 1.1);
+      if (fo && rnd() < 0.7) tryTree(x + 5.5 + (rnd() - 0.5) * 4, z + 5.5 + (rnd() - 0.5) * 4, 3, rnd, 0.92);
     }
   }
 }
