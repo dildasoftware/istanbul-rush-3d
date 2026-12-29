@@ -367,6 +367,9 @@ body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);tr
 body.duo #hud{display:none!important}
 .duoRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.duoRow>div{display:flex;flex-direction:column;gap:5px;align-items:center;background:rgba(255,255,255,.05);border-top:3px solid var(--c);border-radius:12px;padding:12px 8px}.duoRow i{font-style:normal;font-size:12px;font-weight:700;color:var(--c)}.duoRow b{font:italic 800 17px Inter,system-ui,sans-serif;text-align:center}.duoRow span{font-size:11px;color:#a6abb8}.duoPick{display:flex;gap:6px}.duoPick button{min-width:40px;height:40px;padding:0 9px;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;border:1px solid transparent}.duoPick .sel{border-color:#4da3ff}
 #duoHelp{font-size:13px;line-height:1.6;color:#d4d8e0;margin:0}.duoNote{font-size:12px;color:#a6abb8;margin:0}
+#carNo{white-space:nowrap}
+#duoStart .panel{max-height:94vh;overflow:auto;gap:12px}
+@media (max-height:420px){#duoStart .panel{gap:8px;padding:12px 18px;width:min(620px,94vw)}#duoStart .duoRow>div{padding:7px}#duoStart .obtn{padding:9px}#duoStart .duoNote{display:none}}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:18;transition:opacity .28s}
 #fade.on{opacity:1}
 #rideSkip{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));z-index:21;padding:13px 22px;border-radius:14px;background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.28);color:#fff;font:700 15px Inter,system-ui,sans-serif}

@@ -191,3 +191,13 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - [x] Ağır kazadan sonra "Kaldığın yerden devam" (Gerçekçi seviyede yarış ve zamana karşı hariç)
 - [x] 27 rozet (`src/badges.js`): sürüş, ustalık, yarış ve görev, keşif; ₺ ödülü, ilerleme çubuğu, açılınca kart
 - Yayın için fikirler: çevrimiçi skor ve hayalet yarışı, günlük giriş ödülü, tekrar izleme ve paylaşım, pist editörü, ana ekrana kurulum (PWA), hata ve FPS raporu, gizlilik metni
+
+### 29.12.2026 05:00 · Kurye, drift yarışması, kaplama, arabalı vapur, iki kişilik yarış
+- [x] Kurye Vardiyası (`src/courier.js`): 150 sn vardiya, teslimatla uzar; paket sağlamlığı, sıcak teslimat serisi, kendi skor tablosu. Hedefler hep aynı yakada (Node testiyle 60 vardiya)
+- [x] Drift Yarışması (`src/driftcup.js`): açı × hız puanı, zincir çarpanı, virajda çift puan, çarpınca zincir yanar
+- [x] Kaplama ve plaka (`src/livery.js`): 7 desen boya gölgelendiricisinde çizilir (ek doku ve çizim çağrısı yok), desen parçaya sabittir; plaka Türkiye biçimine göre denetlenir
+- [x] Arabalı vapur (`src/carferry.js`): Sirkeci–Harem, serbest sürüşte. Araç vapurdayken fizik çalışmaz, yol boyunca taşınır; "Geç" düğmesi ve güverte görünümü var
+- [x] İki kişilik yarış (`src/duo.js`): iki ayrı görüntü çizilir, bu yüzden bu modda bloom, canlı yansıma ve ıslak yol yansıması kapalıdır. İnternet üzerinden değildir (sunucu ister)
+- Ölçüm (yazılımsal çizici, orta): kare süresi önceki sürümle aynı (fark %5 içinde), bellek 283 → 311 MB, dosya 1,53 MB. Gerçek cihazda FPS ölçülmedi.
+- [x] 31 rozet; `server/worker.js` yeni tabloları tanır; `tools/modetest.mjs` ve `tools/modefeat.py` testleri
+- [x] Düzeltildi: farlar yol seviyesinin altındaki açık renkli yüzeyleri aşırı aydınlatıyordu; atölyede araç bulanık görünüyordu; aynı anda iki görünüm ayarı değişince ilki kayboluyordu

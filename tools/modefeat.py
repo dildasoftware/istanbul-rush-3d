@@ -28,7 +28,7 @@ async def drift(g, ev):
     ok('Drift: zincir bankaya geçer, çarpınca yanar', r[0] > 50 and r[1] >= 1, r[:2]); ok('Drift: sonuç, rekor, trafik geri gelir', r[2] == 'results' and 'şampiyon' in r[3] and r[4] == 99999 and r[6] > 20 and r[7], r[2:])
 
 async def plaka(g, ev):
-    r = await ev("""async()=>{const I=T.I,S=I.settings,$=(i)=>document.getElementById(i);document.getElementById('toGarage')&&0;S.car=0;if(I.state!=='menu'){I.toMenu?I.toMenu():0}await new Promise(r=>setTimeout(r,400));I.records.money=700;I.records.wraps=[];if(S.tune&&S.tune.gt)S.tune.gt.wrap='';I.showGarageCar();$('wsBtn').click();
+    r = await ev("""async()=>{const I=T.I,S=I.settings,$=(i)=>document.getElementById(i);S.car=0;if(I.state!=='menu')I.toGarage();await new Promise(r=>setTimeout(r,400));I.records.money=700;I.records.wraps=[];if(S.tune&&S.tune.gt)S.tune.gt.wrap='';I.showGarageCar();$('wsBtn').click();
       const bt=()=>[...$('wsWrap').children];const dis=bt().map(b=>b.disabled);bt()[4].click();const o=[I.state,bt().length,I.records.money,I.records.wraps.slice(),I.garageCar.paint.userData.wrapU.wrId.value,S.tune.gt.wrap];bt()[0].click();o.push(I.garageCar.paint.userData.wrapU.wrId.value);bt()[4].click();o.push(I.records.money,bt()[7].disabled);
       let n=0;I.garageCar.group.traverse(q=>{if(q.isMesh&&q.geometry.attributes.wrP)n++});o.push(n);return o}""")
     ok('Kaplama: satın alınır, bir kez ödenir, paran yetmeyen kapalı', r[1] == 8 and r[2] == 100 and r[3] == ['cini'] and r[4] == 4 and r[5] == 'cini' and r[6] == 0 and r[7] == 100 and r[8] and r[9] > 0, r)

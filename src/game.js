@@ -650,7 +650,7 @@ export async function startGame() {
   }
 
   function toGarage() {
-    crashStop(); $('deadBox').classList.add('hidden');
+    crashStop(); $('deadBox').classList.add('hidden'); $('results').classList.add('hidden');
     state = 'menu';
     $('hud').classList.add('hidden'); $('menu').classList.remove('hidden');
     document.body.classList.remove('playing');
@@ -1722,7 +1722,7 @@ export async function startGame() {
   $('duoGo').onclick = () => { $('duoStart').classList.add('hidden'); duoSeries[0] = duoSeries[1] = 0; startRun(); }; $('duoCancel').onclick = () => $('duoStart').classList.add('hidden');
   addEventListener('keydown', (e) => { if (G.duo && state === 'play' && e.code === 'Backspace') { e.preventDefault(); duoRespawn(1); } });
   function duoBegin(P) {
-    const a = player, d2 = duoCar || a.def, stock = (d) => tunedStats(d, { motor: 0, turbo: 0, tire: 0, brake: 0 }), hex = d2.paints.find((h, k) => h !== a.paint && k > 0) || d2.paints[0], b = makePlayer(d2, hex, true);
+    const a = player, d2 = duoCar || a.def, stock = (d) => tunedStats(d, { motor: 0, turbo: 0, tire: 0, brake: 0 }), hex = d2.paints.find((h) => h !== a.paint) || d2.paints[0], b = makePlayer(d2, hex, true);
     b.spot = { intensity: 0 }; a.veh.s = stock(a.def); b.veh.s = stock(d2); b.veh.gripMul = a.veh.gripMul; b.veh.assist = a.veh.assist = { ...a.veh.assist, manual: false }; b.veh.fuel = 1; b.veh.limp = false;
     const q = M.samplePath(P, 0, 2.4); b.veh.reset(q.x, q.z, Math.atan2(q.dx, q.dz)); if (a.car.bike !== true && b.setNeon) b.setNeon(null);
     if (!duoHud) { duoHud = createDuoHud($('duoHud'), input, touch); duoHud.pause.onclick = () => togglePause(true); }
@@ -1834,7 +1834,7 @@ export async function startGame() {
       if (S.phase === 'shop') { big = 'Paketi al'; bot = `${q.name} · ${dm} m · dur ve al`; }
       else { big = S.timer >= 0 ? UI.fmtTime(S.timer) : 'GECİKTİ'; bot = `${q.name} · ${dm} m · 📦 %${Math.round(S.quality)}${S.drops.length > 1 ? ` · ${S.i + 1}/${S.drops.length}` : ''}`; }
     } else if (G.mode === 'drift' && G.cup) {
-      const C = G.cup; top = `DRIFT YARIŞMASI · ${Math.ceil(C.left)} sn`; big = C.score.toLocaleString('tr-TR');
+      const C = G.cup; top = `DRIFT ${C.table().findIndex((q) => q.me) + 1}/4 · ${Math.ceil(C.left)} sn`; big = C.score.toLocaleString('tr-TR');
       bot = C.chain > 0 ? `+${Math.round(C.chain).toLocaleString('tr-TR')} ×${(C.mult * (C.zone ? 2 : 1)).toFixed(1).replace('.', ',')}${C.zone ? ' · ÇİFT PUAN' : ''}` : C.zone ? 'VİRAJ: ÇİFT PUAN' : 'El freni + direksiyon';
     } else if (G.mode === 'taxi' && G.taxi) {
       top = G.event ? `KARİYER · ${G.taxiRides}/${G.event.ev.rides} yolcu` : `KAZANÇ ₺${records.money.toLocaleString('tr-TR')} · ${records.rides} yolcu`;

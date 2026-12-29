@@ -12,19 +12,24 @@
 
 ![Lodos, T1 tramvayı, Ayasofya, Kapalıçarşı, kestaneci ve Tarihi Yarımada pisti](docs/yeni-ozellikler-3.jpg)
 
+![Arabalı vapur, iki kişilik yarış, kurye ve kaplama](docs/yeni-ozellikler-4.jpg)
+
 ## Neler var?
 
 ### Oyun
-- **6 mod:**
+- **9 mod:**
   - Kariyer: semt kulüpleri ve patron yarışları
-  - Serbest Sürüş: hız radarları, drift bölgeleri, rampalar ve 20 gizli nazar boncuğu
+  - Serbest Sürüş: hız radarları, drift bölgeleri, rampalar, 34 gizli nazar boncuğu ve Sirkeci–Harem arabalı vapuru
   - Yarış: 3 rakiple yedi pist: Boğaz Turu, İki Köprü, Tarihi Yarımada, Anadolu Yakası, Büyük Boğaz Turu, Belgrad Ormanı ve Marmara Sahili. Menüde pist seçimi ve önizlemesi var.
   - Zamana Karşı: iki pistte de tek tur; her pistin kendi hayalet arabası ve rekoru var
   - Taksi Görevi: yolcu alıp zamanında bırakıyorsun, ₺ kazanıyorsun
+  - Kurye Vardiyası: motorla lokantadan paket alıp süresinde teslim ediyorsun; çarpınca paket ezilir, temiz teslimat serisi kazancı artırır
+  - Drift Yarışması: 90 saniye, 3 rakip; açı ve hız puan, zincir çarpan, virajlar çift puan
+  - İki Kişilik Yarış: aynı cihazda bölünmüş ekran (WASD + yön tuşları, telefonda iki yarıda düğmeler, kumanda)
   - Polis Kovalamacası: 5 aranma seviyesi ve barikatlar; 150 m uzaklaşıp izini kaybettirirsen kaçıyorsun, durursan yakalanıyorsun
 - **Kariyer:** 5 semt kulübü (Kadıköy, Üsküdar, Beşiktaş, Fatih, Sarıyer), 15 etkinlik ve 5 patron. Patronu yenince sonraki kulüp ve yeni araçlar açılıyor (Rüzgar EV, Sarı Dolmuş, Sultan V12). Bazı etkinlikler yağmurda, siste, lodosta, karda ya da gece geçiyor.
 - **Hedefler:** Haftalık 5 görev ve sandık, 24 caddede sokak rekorları, pist başına skor tablosu (isteğe bağlı çevrimiçi sunucu).
-- **Ekonomi ve Tuning Atölyesi:** Her etkinlik ₺ kazandırıyor. Bu parayla motor, turbo/nitro, lastik ve fren yükseltmesi alınıyor (her biri 3 seviye). Neon alt ışık, jant rengi ve cam filmi ücretsiz.
+- **Ekonomi ve Tuning Atölyesi:** Her etkinlik ₺ kazandırıyor. Bu parayla motor, turbo/nitro, lastik ve fren yükseltmesi alınıyor (her biri 3 seviye). Neon alt ışık, jant rengi, cam filmi ve kendi plakan ücretsiz; 7 kaplama deseni (şerit, dalga, çini, kamuflaj…) bir kez alınıp her araçta kullanılıyor.
 - **Hasar:** Ölüm yok. Çarptıkça araç göçer, ağır hasarda ön cam çatlar, duman çıkar ve güç düşer; %100'de pert olur, çekici seni ücret karşılığında yola bırakır. Benzin istasyonlarında yakıt ve tamir.
 - **Rampalar:** Serbest sürüşte 7 rampa; havada kalma fiziği, uçuş mesafesine göre yıldızlar.
 - **Kamera ve fotoğraf:** 5 kamera (kokpit dahil, canlı göstergeli); mola menüsünden ya da O tuşuyla fotoğraf modu, 6 filtre, filigranlı kayıt.
