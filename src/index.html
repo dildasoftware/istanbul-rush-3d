@@ -348,6 +348,25 @@ body.crashing::after{content:"";position:fixed;inset:0;pointer-events:none;z-ind
 body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);transition:filter 1.6s}
 @keyframes hitv{from{opacity:0;background-color:rgba(255,255,255,.7)}to{opacity:1}}
 #deadBox{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}#deadBox.hidden{display:none}#deadBox .thBox{margin:0}
+#duoHud{position:fixed;inset:0;z-index:12;display:flex;color:#fff;font-family:Inter,system-ui,sans-serif;pointer-events:none;user-select:none;-webkit-user-select:none}
+@media (orientation:portrait){#duoHud{flex-direction:column}}
+#duoHud .dp{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
+.dTop{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));display:flex;gap:9px;align-items:center;background:rgba(10,12,18,.62);border-left:4px solid var(--c);border-radius:10px;padding:6px 12px 6px 9px}
+.dTop .dPos{font:italic 900 30px Inter,system-ui,sans-serif;line-height:1}.dTop i{display:block;font-style:normal;font-weight:700;font-size:12px;color:var(--c)}.dTop span{font-size:12px;font-variant-numeric:tabular-nums}
+.dMap{position:absolute;right:calc(10px + env(safe-area-inset-right));top:10px;width:clamp(74px,18vmin,120px);height:clamp(74px,18vmin,120px);border-radius:50%}
+.dMsg{position:absolute;left:0;right:0;top:27%;text-align:center;font:italic 900 clamp(22px,5vmin,46px) Inter,system-ui,sans-serif;text-shadow:0 2px 12px rgba(0,0,0,.7);padding:0 8px}
+.dSpd{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;background:rgba(10,12,18,.62);border-radius:12px;padding:5px 14px 8px;min-width:84px}
+.dSpd b{font:italic 900 30px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:1}.dSpd i{font-style:normal;font-size:11px;margin-left:4px;color:#c6cad4}.dSpd u{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:4px;overflow:hidden}.dSpd s{display:block;height:100%;width:100%;background:#3b82f6}
+.dLine{position:absolute;background:#0a0c12}@media (orientation:landscape){.dLine{left:calc(50% - 2px);top:0;bottom:0;width:4px}}@media (orientation:portrait){.dLine{top:calc(50% - 2px);left:0;right:0;height:4px}}
+.dL,.dR{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:auto}.dL{left:calc(8px + env(safe-area-inset-left))}.dR{right:calc(8px + env(safe-area-inset-right))}
+.dL button,.dR button{width:clamp(54px,15vmin,72px);height:clamp(54px,15vmin,72px);border-radius:16px;background:rgba(14,17,24,.55);border:1.5px solid rgba(255,255,255,.35);color:#fff;font:800 14px Inter,system-ui,sans-serif;touch-action:none;-webkit-touch-callout:none}.dL button{font-size:22px}.dL .on,.dR .on{background:var(--c);border-color:#fff}
+#duoPause{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:44px;height:44px;border-radius:12px;background:rgba(10,12,18,.8);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:14px;pointer-events:auto;z-index:2}
+@media (orientation:portrait){#duoPause{top:calc(50% - 22px)}}
+@media (orientation:landscape){#dp1 .dTop{left:34px}}
+@media (pointer:coarse){.dSpd{bottom:auto;top:calc(58px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));transform:none;padding:3px 10px 6px;min-width:70px}.dSpd b{font-size:22px}}
+body.duo #hud{display:none!important}
+.duoRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.duoRow>div{display:flex;flex-direction:column;gap:5px;align-items:center;background:rgba(255,255,255,.05);border-top:3px solid var(--c);border-radius:12px;padding:12px 8px}.duoRow i{font-style:normal;font-size:12px;font-weight:700;color:var(--c)}.duoRow b{font:italic 800 17px Inter,system-ui,sans-serif;text-align:center}.duoRow span{font-size:11px;color:#a6abb8}.duoPick{display:flex;gap:6px}.duoPick button{min-width:40px;height:40px;padding:0 9px;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;border:1px solid transparent}.duoPick .sel{border-color:#4da3ff}
+#duoHelp{font-size:13px;line-height:1.6;color:#d4d8e0;margin:0}.duoNote{font-size:12px;color:#a6abb8;margin:0}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:18;transition:opacity .28s}
 #fade.on{opacity:1}
 #rideSkip{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));z-index:21;padding:13px 22px;border-radius:14px;background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.28);color:#fff;font:700 15px Inter,system-ui,sans-serif}
@@ -547,6 +566,13 @@ body.bikeSel #carBar .nb{display:none}
 <div id="rotate"><div class="ph">📱</div><div class="title" style="font-size:26px">Telefonu yan çevir</div><div style="color:#a6abb8;font-size:13px">En iyi deneyim için yatay ekranda oyna.</div><button class="obtn" id="rotateOk" style="margin-top:10px">Dikey devam et</button></div>
 
 <div id="draft" aria-hidden="true"><b>RÜZGÂR ÇEKİŞİ</b><i><u id="draftBar"></u></i></div>
+<div id="duoHud" class="hidden"></div>
+<div id="duoStart" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="duoT"><div class="panel">
+  <h2 class="title" id="duoT">İki Kişilik Yarış</h2>
+  <div class="duoRow"><div style="--c:#ff4d57"><i>1. Oyuncu</i><b id="duoP1"></b><span>garajdaki araç</span></div><div style="--c:#4da3ff"><i>2. Oyuncu</i><b id="duoP2"></b><span class="duoPick"><button id="duoPrev" aria-label="Önceki araç">◀</button><button id="duoSame">Aynı araç</button><button id="duoNext" aria-label="Sonraki araç">▶</button></span></div></div>
+  <p id="duoHelp"></p><p class="duoNote">Eşit olsun diye atölye güçlendirmeleri bu yarışta sayılmaz.</p>
+  <button class="obtn pri" id="duoGo">Yarışı başlat</button><button class="obtn" id="duoCancel">Vazgeç</button>
+</div></div>
 <div id="fade"></div>
 <button id="rideSkip" class="hidden">Geç ▸▸</button>
 <div id="deadBox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="deadT"><div class="thBox"><b id="deadT"></b><p id="deadP"></p><div class="thRow"><button id="deadGo">Kaldığın yerden devam</button><button id="deadRetry">Baştan başla</button><button id="deadGarage">Garaja dön</button></div></div></div>

@@ -1613,8 +1613,11 @@ export function createWorld(renderer, scene, quality) {
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   world.update = (dt, t, cam, focus) => {
     for (const u of world.updaters) u(dt, t, focus);
+    skyU.time.value = t; world.setView(cam, focus, dt); world.updatePrecip(dt, cam); world.lodos.update(dt, cam);
+  };
+  // Kameraya bağlı kısım: iki kişilik yarışta her ekran yarısı için ayrı çağrılır
+  world.setView = (cam, focus, dt = 0) => {
     for (const q of lod) { const ax = Math.abs(cam.position.x - q.x), az = Math.abs(cam.position.z - q.z); q.m.visible = az < q.d && ax < q.dx && !(q.min && az < q.min && ax < q.min); }
-    skyU.time.value = t;
     { const fx = focus.x, fz = focus.z, inl = M.sideOf(fx, fz) < 0 ? M.shoreW(fz) - fx : fx - M.shoreE(fz), far = M.inForest(fx, fz) ? 1 : 0, wl = fx < -690 && fz > 200 && fz < 610 ? 1 : 0, wx = world.weather, sc = scene.fog.color;
       updateHaze(dt, { forest: far, sea: clamp(1 - inl / 60, 0, 1), walls: wl, north: clamp((-fz - 420) / 160, 0, 1) }, world.nightAmt || 0, world.warmAmt || 0, wx, sunDir, [sc.r * 1.15 + 0.32, sc.g * 1.08 + 0.20, sc.b * 0.95 + 0.06]); }
     // Gölge kamerası oyuncuyu takip eder (doku hücresine kilitli: titremesiz)
@@ -1631,8 +1634,6 @@ export function createWorld(renderer, scene, quality) {
     sky.position.copy(cam.position);
     stars.position.copy(cam.position); world.cityGlow.mesh.position.copy(cam.position); world.glow.U.vh.value = world.viewH || 700;
     moon.position.copy(cam.position).add(tmp.set(1400, 1100, -1600));
-    world.updatePrecip(dt, cam);
-    world.lodos.update(dt, cam);
   };
   world.sun = sun;
   return world;

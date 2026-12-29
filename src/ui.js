@@ -9,6 +9,7 @@ export const MODES = [
   { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 34 nazar boncuğu' },
   { id: 'race', name: 'Yarış', desc: '3 rakip · 7 farklı pist' },
+  { id: 'duo', name: 'İki Kişilik Yarış', desc: 'Aynı ekranda arkadaşınla: bölünmüş ekran, 2 tur' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
   { id: 'kurye', name: 'Kurye Vardiyası', desc: 'Motorla paket yetiştir, sallama, seriyi bozma' },
@@ -19,7 +20,7 @@ const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece
 const WEATHERS = [['clear', 'Açık'], ['cloudy', 'Kapalı'], ['rain', 'Yağmur'], ['storm', 'Fırtına'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
 const TRACKS = [['bogaz', 'Boğaz Turu'], ['kopru', 'İki Köprü'], ['yarimada', 'Tarihi Yarımada'], ['anadolu', 'Anadolu Yakası'], ['buyuk', 'Büyük Boğaz Turu'], ['orman', 'Belgrad Ormanı'], ['marmara', 'Marmara Sahili']];
-const isLap = (s) => s.mode === 'race' || s.mode === 'time' || s.mode === 'drift';
+const isLap = (s) => s.mode === 'race' || s.mode === 'time' || s.mode === 'drift' || s.mode === 'duo';
 // yarışta pist, diğer modlarda çıkış yolu seçilir
 const roadOf = (s) => (isLap(s) ? TRACKS : M.ROUTES.map((r) => [r.id, r.name])).find((x) => x[0] === (isLap(s) ? s.track || 'bogaz' : s.route || 'sahil')) || TRACKS[0];
 
