@@ -69,6 +69,12 @@ export class Traffic {
     this.blob.frustumCulled = false; this.blob.renderOrder = 1; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.v4 = new THREE.Vector3(); this.s4 = new THREE.Vector3(); scene.add(this.blob);
     this.update(0, []);
   }
+  // trafiksiz modlar (drift yarışması, iki kişilik yarış): araçlar listeden çıkar, hiçbir sistem onları görmez
+  setEnabled(on) {
+    if (on === !this.parked) return;
+    if (!on) { this.parked = { cars: this.cars, byLane: this.byLane }; this.setVisible(false); this.cars = []; this.byLane = new Map(); }
+    else { Object.assign(this, this.parked); this.parked = null; this.setVisible(true); }
+  }
   setVisible(v) { this.shown = v; this.blob.visible = v; for (const c of this.cars) c.mesh.group.visible = v; }
   update(dt, obstacles) {
     if (this.night !== this._night) { this._night = this.night; for (const m of bigVehicleMats()) m.emissiveIntensity = (this.night || 0) * 1.2; }

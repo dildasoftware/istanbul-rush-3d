@@ -11,13 +11,15 @@ export const MODES = [
   { id: 'race', name: 'Yarış', desc: '3 rakip · 7 farklı pist' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
+  { id: 'kurye', name: 'Kurye Vardiyası', desc: 'Motorla paket yetiştir, sallama, seriyi bozma' },
+  { id: 'drift', name: 'Drift Yarışması', desc: '90 saniye, 3 rakip, virajlar çift puan' },
   { id: 'police', name: 'Polis Kovalamacası', desc: 'Aranıyorsun: kaç, yakalanma' },
 ];
 const TIMES = [['sunset', 'Gün batımı'], ['day', 'Gündüz'], ['night', 'Gece'], ['cycle', 'Döngü']];
 const WEATHERS = [['clear', 'Açık'], ['cloudy', 'Kapalı'], ['rain', 'Yağmur'], ['storm', 'Fırtına'], ['fog', 'Sis'], ['lodos', 'Lodos'], ['snow', 'Kar']];
 const QUALITIES = [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek']];
 const TRACKS = [['bogaz', 'Boğaz Turu'], ['kopru', 'İki Köprü'], ['yarimada', 'Tarihi Yarımada'], ['anadolu', 'Anadolu Yakası'], ['buyuk', 'Büyük Boğaz Turu'], ['orman', 'Belgrad Ormanı'], ['marmara', 'Marmara Sahili']];
-const isLap = (s) => s.mode === 'race' || s.mode === 'time';
+const isLap = (s) => s.mode === 'race' || s.mode === 'time' || s.mode === 'drift';
 // yarışta pist, diğer modlarda çıkış yolu seçilir
 const roadOf = (s) => (isLap(s) ? TRACKS : M.ROUTES.map((r) => [r.id, r.name])).find((x) => x[0] === (isLap(s) ? s.track || 'bogaz' : s.route || 'sahil')) || TRACKS[0];
 
@@ -53,7 +55,7 @@ export function buildMenu(defs, settings, cb) {
     const b = document.createElement('button');
     b.className = 'mode' + (settings.mode === m.id ? ' sel' : '');
     b.innerHTML = `<b>${m.name}</b><span>${m.desc}</span>`;
-    b.onclick = () => { settings.mode = m.id; [...modes.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); const tb = $('trackBox'); if (tb) tb.classList.toggle('hidden', !(m.id === 'race' || m.id === 'time')); cb.change(); };
+    b.onclick = () => { settings.mode = m.id; [...modes.children].forEach((c) => c.classList.remove('sel')); b.classList.add('sel'); trackVis(); cb.change(); };
     modes.appendChild(b);
   }
   const seg = (el, list, key, onChange) => {

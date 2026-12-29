@@ -55,6 +55,8 @@ import { createWalkers } from './walkers.js';
 import { createDamageFX } from './damagefx.js';
 import { createCrash, crashKind, CRASH } from './crash.js';
 import { createBadges } from './badges.js';
+import { createShift } from './courier.js';
+import { createCup } from './driftcup.js';
 import { laneAssist } from './steer.js';
 import { createLiveReflection, liveU, makeBeamMaterial, Spring, speedFov } from './gfx.js';
 import { Radio } from './radio.js';
@@ -69,6 +71,7 @@ import { store, clamp, damp, dampAngle, lerp, isTouchDevice, wrapAngle } from '.
 
 const $ = UI.$;
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+const onTrack = (m) => m === 'race' || m === 'time' || m === 'drift'; // pist seçilen modlar
 const LAPS = { race: 2, time: 1 };
 const RIVALS = [
   { name: 'Kemal', def: 'gt', hex: '#f1f3f5', skill: 0.9, lat: -2.6, s: 0 },
@@ -639,6 +642,7 @@ export async function startGame() {
     for (const r of racers) { scene.remove(r.car.group); disposeCar(r.car); }
     racers = [];
     gates.forEach((g) => (g.visible = false));
+    traffic.setEnabled(true); if (player) courierBox(player.car, false); G.shift = G.cup = null;
     beaconPick.visible = beaconDrop.visible = passenger.visible = guide.visible = false;
     $('board').classList.add('hidden');
     police.stop();
@@ -692,7 +696,10 @@ export async function startGame() {
     crashStop(); $('deadBox').classList.add('hidden');
     clearRun();
     G.event = evInfo;
-    const def = CAR_DEFS[settings.car];
+    // kurye motorla, drift yarışması arabayla yapılır: uygun değilse garajdaki seçimi değiştirmeden uygun araç verilir
+    const wantBike = !evInfo && settings.mode === 'kurye' ? true : !evInfo && settings.mode === 'drift' ? false : null, picked = CAR_DEFS[settings.car];
+    const def = wantBike == null || !!picked.bike === wantBike ? picked : CAR_DEFS.find((d) => !!d.bike === wantBike && (wantBike ? d.id === 'marti' : true) && carUnlocked(records, d));
+    if (def !== picked) setTimeout(() => UI.toast(`${wantBike ? 'Kurye işi motorla olur' : 'Drift yarışması arabayla olur'}: ${def.name} hazır`, 2600), 3400);
     const pi = settings.paints[def.id] ?? 0;
     if (!player || player.def !== def || player.paint !== def.paints[pi]) {
       if (player) { scene.remove(player.car.group); disposeCar(player.car); }
@@ -726,7 +733,7 @@ export async function startGame() {
     const mode = evInfo ? evInfo.ev.type : settings.mode === 'career' ? 'free' : settings.mode;
     const ev = evInfo ? evInfo.ev : null;
     // pist: kariyer etkinliği kendi pistini, diğerleri menüdeki seçimi kullanır
-    G.track = (mode === 'race' || mode === 'time') ? ((ev && ev.track) || (ev ? 'bogaz' : settings.track) || 'bogaz') : 'bogaz';
+    G.track = onTrack(mode) ? ((ev && ev.track) || (ev ? 'bogaz' : settings.track) || 'bogaz') : 'bogaz';
     // Etkinliğe özel hava ve saat
     if (ev && (ev.weather || ev.time)) { world.applyTime(ev.time || (settings.time === 'cycle' ? 'sunset' : settings.time), ev.weather || settings.weather); G0.envOverride = true; }
     else if (G0.envOverride) { G0.envOverride = false; applyTimeSetting(true); }
@@ -737,7 +744,8 @@ export async function startGame() {
     G.taxiRides = 0;
     G.mode = mode; G.t = 0; G.lap = 0; G.cpNext = 1; G.sHint = 0; G.prevS = 0; G.finished = false;
     G.drift = 0; G.driftBank = 0; G.driftIdle = 0; G.totalDrift = 0; G.wrongT = 0; G.stuck = 0;
-    G.taxi = null; G.countdown = 0; G.wreckT = 0;
+    G.taxi = null; G.shift = null; G.cup = null; G.target = null; G.countdown = 0; G.wreckT = 0;
+    traffic.setEnabled(mode !== 'drift'); courierBox(player.car, mode === 'kurye');
     Vehicle.groundAt = mode === 'free' ? acts.groundAt : null;
     traffic.groundAt = Vehicle.groundAt;
     veh.y = 0; veh.vy = 0; veh.air = false; veh.landed = null;
@@ -750,7 +758,7 @@ export async function startGame() {
     M.setTrack(G.track); buildCPs(); ghost.setTrack(G.track);
     // yarımada pistinde tramvay Beyazıt'ta park eder (pistin Divanyolu bölümünü kapatmasın)
     if (tramway.ok) tramway.setHold(G.track === 'yarimada');
-    if (mode === 'race' || mode === 'time') {
+    if (onTrack(mode)) {
       const P = M.paths.race;
       const sp = M.samplePath(P, mode === 'race' ? 0 : 0, mode === 'race' ? 2.6 : 0);
       veh.reset(sp.x, sp.z, Math.atan2(sp.dx, sp.dz));
@@ -769,6 +777,7 @@ export async function startGame() {
         $('board').classList.remove('hidden');
       }
       if (mode === 'time') { ghost.startRecording(def, def.paints[pi]); ghost.show(); }
+      if (mode === 'drift') { G.cup = createCup(P, RIVALS); $('board').classList.remove('hidden'); }
       G.countdown = 3.6;
       input.enabled = false;
     } else {
@@ -777,6 +786,7 @@ export async function startGame() {
       veh.reset(sp.x, sp.z, sp.heading);
       input.enabled = true;
       if (mode === 'taxi') newPassenger();
+      if (mode === 'kurye') { G.shift = createShift(veh.x, veh.z); shiftTarget(); }
       if (mode === 'police') {
         police.start(veh); if (ev && ev.heat) police.heat = ev.heat;
         police.onHeat = (h) => { UI.flash(`ARANMA ${'★'.repeat(h)}`, h >= 3 ? 'Barikatlar kuruluyor!' : 'Daha fazla polis geliyor', 1800); audio.fail(); };
@@ -794,7 +804,7 @@ export async function startGame() {
     perf.warm = 0; perf.t = 0; perf.n = 0;
     try { canvas.focus({ preventScroll: true }); window.focus(); } catch (_) {}
     if (G.countdown > 0) UI.flash('3', 'Hazır ol', 0);
-    else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
+    else UI.flash(UI.MODES.find((m) => m.id === mode).name, mode === 'police' ? 'Polis peşinde! 150 m uzaklaş ve izini kaybettir' : mode === 'kurye' ? 'Sarı ışıktaki lokantaya git, dur ve paketi al' : touch ? (mode === 'taxi' ? 'Sarı ışıktaki yolcuyu al · GAZ ile ilerle' : 'Sağdaki GAZ ile ilerle · ◀ ▶ ile dön') : 'W / ↑ gaz · A D direksiyon · Boşluk drift · Shift nitro', 3200);
     G.hintT = 0; G.hinted = false;
   }
 
@@ -1021,7 +1031,7 @@ export async function startGame() {
       const fb = $('fuelBar'); if (fb) { fb.style.width = Math.round(v.fuel * 100) + '%'; $('fuel').classList.toggle('low', v.fuel < 0.2); }
     }
     // Kırmızı ışık ihlali: dur çizgisini kırmızıda geçen araç
-    if (G.mode === 'race' || G.mode === 'time') return;
+    if (onTrack(G.mode)) return;
     const fx = Math.sin(v.h), fz = Math.cos(v.h);
     const axis = Math.abs(fx) > Math.abs(fz) ? 'H' : 'V';
     for (const sg of M.signals) {
@@ -1046,7 +1056,7 @@ export async function startGame() {
   function addDamage(d) {
     const v = player.veh;
     if (!(d > 0) || G.finished || G.wreckT > 0) return;
-    const cap = G.mode === 'race' || G.mode === 'time' ? 0.9 : 1;
+    const cap = onTrack(G.mode) ? 0.9 : 1;
     const before = v.damage;
     v.damage = Math.min(cap, v.damage + d * (CRASH[settings.ctl.crashLv] || CRASH[2]).dmg);
     if (before < 0.45 && v.damage >= 0.45 && v.damage < 1) UI.toast('Motor zarar gördü · güç düşüyor', 1600);
@@ -1100,7 +1110,7 @@ export async function startGame() {
     const st = crash.state, v = player.veh, bk = st.bike, dead = st.dead;
     if (dead) { // panel: baştan başla ya da garaja dön; sahne kaza anında kalır
       if (G.mode === 'police') { crashStop(); policeEnd('wrecked'); return; }
-      if ($('deadBox').classList.contains('hidden')) { const fee = G.mode === 'free' || G.mode === 'taxi' ? Math.min(records.money, 150) : 0; records.money -= fee; save(); $('deadT').textContent = bk ? 'Öldün' : 'Araç hurda oldu'; $('deadP').textContent = `${bk ? 'Kask ve tulum bu hıza yetmedi.' : 'Bu kazadan sağ çıktın ama araç gitti.'}${fee ? ` Masraf: ₺${fee}.` : ''} Virajdan önce frene bas, köprü ayaklarına dikkat et.`; $('deadGo').classList.toggle('hidden', settings.ctl.crashLv === 3 && (G.mode === 'race' || G.mode === 'time')); $('deadBox').classList.remove('hidden'); audio.fail(); }
+      if ($('deadBox').classList.contains('hidden')) { const fee = G.mode === 'free' || G.mode === 'taxi' ? Math.min(records.money, 150) : 0; records.money -= fee; save(); $('deadT').textContent = bk ? 'Öldün' : 'Araç hurda oldu'; $('deadP').textContent = `${bk ? 'Kask ve tulum bu hıza yetmedi.' : 'Bu kazadan sağ çıktın ama araç gitti.'}${fee ? ` Masraf: ₺${fee}.` : ''} Virajdan önce frene bas, köprü ayaklarına dikkat et.`; $('deadGo').classList.toggle('hidden', settings.ctl.crashLv === 3 && onTrack(G.mode)); $('deadBox').classList.remove('hidden'); audio.fail(); }
       return;
     }
     const dmg = v.damage; crashStop(); respawn(); v.damage = Math.min(0.9, Math.max(dmg, bk ? 0.2 : 0.45)); v.vx = v.vz = 0; input.enabled = !(G.countdown > 0); cam.h = v.h;
@@ -1130,7 +1140,7 @@ export async function startGame() {
       const al = dx * fx + dz * fz, gap = Math.abs(dx * rx + dz * rz) - player.def.Wd / 2 - c.radius, was = c.nearA; c.nearA = al;
       if (v.impact > 0.5) c.nearCd = 2;
       if (was != null && Math.sign(was) !== Math.sign(al) && gap < 1.15 && gap > 0 && c.nearCd <= 0 && Math.abs(v.vf - ((c.vx || 0) * fx + (c.vz || 0) * fz)) > 9) {
-        c.nearCd = 3; RX.near++; RX.nearT = 4; badges.add('near'); badges.max('nearCombo', RX.near); v.nitro = Math.min(1, v.nitro + 0.05 + 0.01 * Math.min(5, RX.near)); const m = G.mode === 'free' || G.mode === 'taxi' ? 4 * Math.min(6, RX.near) : 0; records.money += m;
+        c.nearCd = 3; RX.near++; RX.nearT = 4; badges.add('near'); badges.max('nearCombo', RX.near); v.nitro = Math.min(1, v.nitro + 0.05 + 0.01 * Math.min(5, RX.near)); const m = G.mode === 'free' || G.mode === 'taxi' || G.mode === 'kurye' ? 4 * Math.min(6, RX.near) : 0; records.money += m;
         UI.toast(`KIL PAYI${RX.near > 1 ? ` x${RX.near}` : ''} · +nitro${m ? ` · ₺${m}` : ''}`, 1000);
       }
     }
@@ -1230,6 +1240,62 @@ export async function startGame() {
         newPassenger();
       }
     }
+  }
+
+  // ---------- KURYE VARDİYASI ----------
+  // Sele arkasındaki paket kutusu (reflektör şeritli)
+  let boxMesh = null;
+  function courierBox(car, on) {
+    if (!on || !car.bike) { if (boxMesh) boxMesh.visible = false; return; }
+    if (!boxMesh) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d3231f'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#b51b18'; g.fillRect(0, 100, 128, 28); g.fillStyle = '#fff'; g.font = '900 27px Arial'; g.textAlign = 'center'; g.fillText('PAKET', 64, 56); g.font = '700 15px Arial'; g.fillText('İSTANBUL', 64, 78); g.fillStyle = '#e8edf0'; g.fillRect(0, 88, 128, 7);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = lampLit(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })), k = lampLit(new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.7 }));
+      boxMesh = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.42), m), l = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.44), k), p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.4), k); b.position.y = 0.23; l.position.y = 0.45; b.castShadow = true; boxMesh.add(b, l, p);
+    }
+    const d = CAR_DEFS.find((q) => q.id === (player && player.car === car ? player.def.id : 'marti')); boxMesh.position.set(0, d.id === 'marti' ? 0.86 : 0.93, -d.L * 0.36); boxMesh.visible = true; car.visual.add(boxMesh);
+  }
+  function shiftTarget() {
+    const S = G.shift, t = S.target, a = S.phase === 'shop';
+    beaconPick.visible = a; beaconDrop.visible = !a; (a ? beaconPick : beaconDrop).position.set(t.x, 0, t.z);
+    passenger.visible = true; passenger.position.set(t.x, 0, t.z);
+  }
+  function shiftUpdate(dt, impact) {
+    const S = G.shift, v = player.veh; if (!S || G.finished || crash.on || G.wreckT > 0) return;
+    passenger.rotation.y = Math.atan2(v.x - passenger.position.x, v.z - passenger.position.z); passenger.userData.arm.rotation.z = -0.6 + Math.sin(G.t * 8) * 0.5;
+    for (const e of S.update(dt, v, impact)) {
+      if (e.type === 'target') shiftTarget();
+      else if (e.type === 'loaded') { UI.flash(e.n > 1 ? `${e.n} paket alındı` : 'Paket alındı', `İlk adres: ${e.to}`, 2200); audio.chime(); }
+      else if (e.type === 'hit') UI.toast(`📦 Paket sallandı · %${Math.round(e.quality)}`, 900);
+      else if (e.type === 'spoiled') { UI.flash('Paket dağıldı!', 'Yeni sipariş için lokantaya dön', 2200); audio.fail(); }
+      else if (e.type === 'delivered') {
+        records.money += e.pay; badges.add('packs'); badges.max('flawless', S.flawless); save(); audio.cash();
+        UI.flash(`+₺${e.pay}`, e.late ? `Geç kaldın · +${e.add} sn` : `${e.tip ? `Bahşiş ₺${e.tip} · ` : ''}${e.streak > 1 ? `seri ×${e.mult.toFixed(1).replace('.', ',')} · ` : ''}+${e.add} sn`, 1800);
+      } else if (e.type === 'over') {
+        const best = S.earned > (records.courierBest || 0); if (best) records.courierBest = S.earned; if (S.earned) lb.submit('courier', S.earned, player.def.id);
+        beaconPick.visible = beaconDrop.visible = passenger.visible = false;
+        showResults(best && S.done ? 'Yeni vardiya rekoru! 📦' : 'Vardiya bitti', `Teslimat <b>${S.done}</b>${S.late ? ` · geç ${S.late}` : ''}${S.spoiled ? ` · dağılan ${S.spoiled}` : ''}<br>En uzun seri: <b>${S.bestStreak}</b><br>Kazanç: <b>₺${S.earned.toLocaleString('tr-TR')}</b><br>En iyi vardiya: ₺${(records.courierBest || 0).toLocaleString('tr-TR')}`);
+      }
+    }
+  }
+  // ---------- DRIFT YARIŞMASI ----------
+  function cupUpdate(dt, impact) {
+    const C = G.cup, v = player.veh; if (!C || G.finished || G.countdown > 0) return;
+    const P = M.paths.race, pr = M.projectOnPath(P, v.x, v.z, G.sHint, 60); G.sHint = pr.s;
+    const nx = M.samplePath(P, pr.s + 45); G.target = { x: nx.x, z: nx.z };
+    for (const e of C.update(dt, { drift: v.drift, speed: v.speed, impact, air: v.air, s: v.s }, pr.s, pr.dist)) {
+      if (e.type === 'bank') { UI.toast(`DRIFT +${e.pts.toLocaleString('tr-TR')}`, 1200); }
+      else if (e.type === 'lost') { UI.toast(`💥 Zincir yandı · −${e.pts.toLocaleString('tr-TR')}`, 1400); audio.fail(); }
+      else if (e.type === 'over') {
+        const T = C.table(), pos = 1 + T.findIndex((q) => q.me), prize = [400, 250, 150, 75][pos - 1], k = 'cup' + TKEY[G.track], best = C.score > (records[k] || 0);
+        records.money += prize; if (best) records[k] = C.score; if (C.score) lb.submit('cup', C.score, player.def.id); if (pos === 1) badges.add('cupWin');
+        showResults(pos === 1 ? 'Drift şampiyonu! 🏅' : `${pos}. oldun`, `Puan <b>${C.score.toLocaleString('tr-TR')}</b><br>En iyi zincir: ${C.best.toLocaleString('tr-TR')}${C.lost ? ` · yanan zincir ${C.lost}` : ''}<br>${T.map((r, i) => `${i + 1}. ${r.me ? `<b>${r.name}</b>` : r.name} ${r.p.toLocaleString('tr-TR')}`).join(' · ')}<br>Pist rekorun: ${(records[k] || 0).toLocaleString('tr-TR')}<br>Ödül: <b>₺${prize}</b>`);
+      }
+    }
+    C.hudT = (C.hudT || 0) - dt; if (C.hudT <= 0) { C.hudT = 0.25; $('board').innerHTML = C.table().map((r, i) => `<div class="${r.me ? 'me' : ''}"><span>${i + 1}.</span><i style="background:${r.me ? player.paint : r.c}"></i>${r.name} <em>${r.p.toLocaleString('tr-TR')}</em></div>`).join(''); }
+  }
+  function showResults(title, body, delay = 900) {
+    G.finished = true; save(); audio.chime();
+    setTimeout(() => { if (state !== 'play') return; state = 'results'; $('resTitle').textContent = title; $('resBody').innerHTML = body; $('resCareerBtn').classList.add('hidden'); $('results').classList.remove('hidden'); audio.stopAll(); }, delay);
   }
 
   // ---------- YARIŞ ----------
@@ -1597,7 +1663,8 @@ export async function startGame() {
     for (const c of traffic.cars) markers.push({ x: c.x, z: c.z, color: 'rgba(255,255,255,0.5)', r: 1.6 });
     if (tramway.ok) for (let k = -1; k <= 1; k++) markers.push({ x: tramway.x + k * 11, z: tramway.z, color: '#e11d48', r: 2.2 });
     for (const r of racers) markers.push({ x: r.x, z: r.z, color: r.color, r: 3, edge: false });
-    if (G.target && (G.mode === 'race' || G.mode === 'time')) markers.push({ x: G.target.x, z: G.target.z, color: '#22d3ee', r: 4, ring: true, edge: true });
+    if (G.target && onTrack(G.mode)) markers.push({ x: G.target.x, z: G.target.z, color: '#22d3ee', r: 4, ring: true, edge: true });
+    if (G.shift && !G.finished) markers.push({ x: G.shift.target.x, z: G.shift.target.z, color: G.shift.phase === 'shop' ? '#ffc531' : '#22c55e', r: 4.5, ring: true, edge: true });
     if (G.taxi) { const t = G.taxi.phase === 'pick' ? G.taxi.pick : G.taxi.dst; markers.push({ x: t.x, z: t.z, color: G.taxi.phase === 'pick' ? '#ffc531' : '#22c55e', r: 4.5, ring: true, edge: true }); }
     if (G.mode === 'free') markers.push(...acts.markers(v));
     if (G.mode === 'free' || G.mode === 'taxi') markers.push(...city.markers());
@@ -1623,6 +1690,14 @@ export async function startGame() {
       else if (police.bust > 0.3) bot = `YAKALANIYORSUN %${Math.round(police.bust / 3 * 100)} · hareket et!`;
       else if (police.evade > 0.3) bot = `İZİ KAYBETTİRİYORSUN %${Math.round(police.evade / police.evadeNeed * 100)} · saklan`;
       else bot = `En yakın polis ${Math.round(police.dmin || 0)} m · 150 m uzaklaş`;
+    } else if (G.mode === 'kurye' && G.shift) {
+      const S = G.shift, q = S.target, dm = Math.round(Math.hypot(v.x - q.x, v.z - q.z));
+      top = `VARDİYA ${UI.fmtTime(S.left).slice(0, -3)} · ₺${S.earned.toLocaleString('tr-TR')}${S.streak > 1 ? ` · seri ${S.streak}` : ''}`;
+      if (S.phase === 'shop') { big = 'Paketi al'; bot = `${q.name} · ${dm} m · dur ve al`; }
+      else { big = S.timer >= 0 ? UI.fmtTime(S.timer) : 'GECİKTİ'; bot = `${q.name} · ${dm} m · 📦 %${Math.round(S.quality)}${S.drops.length > 1 ? ` · ${S.i + 1}/${S.drops.length}` : ''}`; }
+    } else if (G.mode === 'drift' && G.cup) {
+      const C = G.cup; top = `DRIFT YARIŞMASI · ${Math.ceil(C.left)} sn`; big = C.score.toLocaleString('tr-TR');
+      bot = C.chain > 0 ? `+${Math.round(C.chain).toLocaleString('tr-TR')} ×${(C.mult * (C.zone ? 2 : 1)).toFixed(1).replace('.', ',')}${C.zone ? ' · ÇİFT PUAN' : ''}` : C.zone ? 'VİRAJ: ÇİFT PUAN' : 'El freni + direksiyon';
     } else if (G.mode === 'taxi' && G.taxi) {
       top = G.event ? `KARİYER · ${G.taxiRides}/${G.event.ev.rides} yolcu` : `KAZANÇ ₺${records.money.toLocaleString('tr-TR')} · ${records.rides} yolcu`;
       if (G.taxi.phase === 'pick') { big = 'Yolcu bekliyor'; bot = `${Math.round(Math.hypot(v.x - G.taxi.pick.x, v.z - G.taxi.pick.z))} m · sarı ışığa git ve dur`; }
@@ -1656,7 +1731,8 @@ export async function startGame() {
   // ---------- YÖN OKU ----------
   function updateGuide() {
     let t = null;
-    if (G.mode === 'race' || G.mode === 'time') t = G.target;
+    if (onTrack(G.mode)) t = G.target;
+    else if (G.shift && !G.finished) t = G.shift.target;
     else if (G.taxi) t = G.taxi.phase === 'pick' ? G.taxi.pick : G.taxi.dst;
     guide.visible = !!t && cam.mode !== 2;
     if (!t) return;
@@ -1836,7 +1912,8 @@ export async function startGame() {
       }
       if (G.mode === 'race' || G.mode === 'time') raceUpdate(dt);
       if (G.mode === 'taxi') taxiUpdate(dt);
-      driftUpdate(dt);
+      if (G.mode === 'kurye') shiftUpdate(dt, player.veh.impact);
+      if (G.mode === 'drift') cupUpdate(dt, player.veh.impact); else driftUpdate(dt);
       if (G.mode === 'free') {
         const out = acts.update(dt, time, player.veh, Math.max(0, G.drift - (G.driftPrev || 0)));
         if (out.money) { records.money += out.money; save(); }
@@ -1853,7 +1930,7 @@ export async function startGame() {
       audio.horn(inp.horn);
       if (Math.random() < dt * 0.05) audio.gull();
       // uzaktan şehir kornaları (İstanbul trafiği)
-      if ((G.mode === 'free' || G.mode === 'taxi') && Math.random() < dt * 0.06 && audio.tone) { const f = 380 + Math.random() * 160, d = Math.random() * 0.15; audio.tone('square', f, f, 0.18, 0.018, d); if (Math.random() < 0.5) audio.tone('square', f, f, 0.12, 0.016, d + 0.25); }
+      if ((G.mode === 'free' || G.mode === 'taxi' || G.mode === 'kurye') && Math.random() < dt * 0.06 && audio.tone) { const f = 380 + Math.random() * 160, d = Math.random() * 0.15; audio.tone('square', f, f, 0.18, 0.018, d); if (Math.random() < 0.5) audio.tone('square', f, f, 0.12, 0.016, d + 0.25); }
       // Vapur düdüğü: yakındaki vapurdan ara sıra (siste daha sık)
       G.ferryT = (G.ferryT ?? 8) - dt;
       if (G.ferryT <= 0 && world.ferries) {

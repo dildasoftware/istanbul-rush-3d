@@ -12,6 +12,7 @@ export const BADGES = [
     ['ucus', '🛫', 'Uçan Araba', "Rampadan 30 m'den uzun 10 kez uç", 'jump30', 10, 500], ['teker', '🏍️', 'Tek Teker', 'Motorda 3 saniye tek teker git', 'wheelie', 3, 300, 'sn'], ['kalkis', '🟢', 'Roket Kalkış', '5 mükemmel kalkış yap', 'launch', 5, 300]]],
   ['Yarış ve görev', [
     ['yaris1', '🏁', 'İlk Zafer', 'Bir yarış kazan', 'raceWin', 1, 200], ['yaris2', '🏆', 'Şampiyon', '25 yarış kazan', 'raceWin', 25, 2000], ['pistler', '🗺️', 'Yedi Tepe Yedi Pist', '7 pistin hepsini bitir', 'tracks', 7, 1500],
+    ['paket', '📦', 'Paket Servis', '50 paket teslim et', 'packs', 50, 800], ['sicak', '🍲', 'Sıcacık Geldi', 'Arka arkaya 5 paketi hasarsız ve zamanında ver', 'flawless', 5, 600], ['kupa', '🏅', 'Lastik Yakan', 'Drift yarışmasında birinci ol', 'cupWin', 1, 700],
     ['taksi', '🚕', 'Abi Müsait Misin', '25 yolcu taşı', 'rides', 25, 600], ['kacis', '🚨', 'Yakalanmaz', 'Polisten 10 kez kaç', 'escape', 10, 800], ['radar', '📸', 'Flaş Patladı', "9 radardan 150 km/s üstünde geç", 'radar150', 9, 500]]],
   ['Keşif', [
     ['semt', '📍', 'Semt Gezgini', '25 semte uğra', 'zones', 25, 1000], ['kopru', '🌉', 'Üç Köprü', 'Üç Boğaz köprüsünden de geç', 'bridges', 3, 300], ['nazar', '🧿', 'Nazar Değmesin', '34 nazar boncuğunu topla', 'nazarAll', 34, 2500],

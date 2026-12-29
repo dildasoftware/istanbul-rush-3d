@@ -122,4 +122,4 @@ async def main():
         ok('Köprü, surlar, Altın Kapı, fenerler, orman yerinde', r['kopru'] == 3 and r['sur'] >= 4 and r['kapi'] == 1 and len(r['fener']) == 2 and r['orman'] > 1500, r)
         ok('Tarayıcı hatası yok', not ERR, ERR[:4]); await b.close()
     bad = [n for k, n in R if not k]; print(f'\n{len(R) - len(bad)}/{len(R)} geçti' + (': KALANLAR ' + '; '.join(bad) if bad else '')); sys.exit(bool(bad))
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())

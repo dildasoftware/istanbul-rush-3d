@@ -4,6 +4,8 @@ const BOARDS = {
   time: { lower: true, min: 40, max: 600 }, race: { lower: true, min: 80, max: 1200 },
   time_y: { lower: true, min: 20, max: 600 }, race_y: { lower: true, min: 60, max: 1200 },
   time_k: { lower: true, min: 20, max: 600 }, race_k: { lower: true, min: 40, max: 1200 }, time_a: { lower: true, min: 20, max: 600 }, race_a: { lower: true, min: 40, max: 1200 },
+  time_b: { lower: true, min: 20, max: 600 }, race_b: { lower: true, min: 40, max: 1200 }, time_o: { lower: true, min: 20, max: 600 }, race_o: { lower: true, min: 40, max: 1200 }, time_m: { lower: true, min: 20, max: 600 }, race_m: { lower: true, min: 40, max: 1200 },
+  cup: { lower: false, min: 1, max: 500000 }, courier: { lower: false, min: 1, max: 100000 },
   drift: { lower: false, min: 1, max: 200000 }, jump: { lower: false, min: 1, max: 200 }, escape: { lower: false, min: 5, max: 3600 },
 };
 const CARS = new Set(['gt', 'taxi', 'suv', 'classic', 'hatch', 'ev', 'dolmus', 'v12']);
