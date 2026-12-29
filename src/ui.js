@@ -6,9 +6,10 @@ const $ = (id) => document.getElementById(id);
 export { $ };
 
 export const MODES = [
+  { id: 'levels', name: 'Seviyeler', desc: '30 bölüm, 5 lig: geç, yıldız topla, seviye atla' },
   { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 34 nazar boncuğu' },
-  { id: 'race', name: 'Yarış', desc: '3 rakip · 7 farklı pist' },
+  { id: 'race', name: 'Yarış', desc: 'Kapalı yolda 5 rakibe kadar · 7 pist' },
   { id: 'duo', name: 'İki Kişilik Yarış', desc: 'Arkadaşınla aynı ekranda, bölünmüş görüntü' },
   { id: 'time', name: 'Zamana Karşı', desc: 'Tek tur, en iyi süreni kır, hayaletinle yarış' },
   { id: 'taxi', name: 'Taksi Görevi', desc: 'Yolcu al, zamanında bırak, ₺ kazan' },
@@ -37,7 +38,7 @@ export function buildMenu(defs, settings, cb) {
     const m = MODES.find((x) => x.id === settings.mode);
     if ($('mtMode')) $('mtMode').textContent = m ? m.name : '';
     const parts = [];
-    if (settings.mode !== 'career') parts.push(roadOf(settings)[1]);
+    if (settings.mode !== 'career' && settings.mode !== 'levels') parts.push(roadOf(settings)[1]);
     parts.push(lab(TIMES, settings.time), lab(WEATHERS, settings.weather));
     if ($('mtSub')) $('mtSub').textContent = parts.join(' · ');
   };
@@ -287,10 +288,18 @@ export function flash(text, sub = '', ms = 1200) {
 const bq = []; let bOn = false;
 export function badge(b, n, of) {
   bq.push([b, n, of]); if (bOn) return; bOn = true;
-  const el = $('bdPop'), next = () => { const q = bq.shift(); if (!q) { bOn = false; return; } el.innerHTML = `<b>${q[0].ic}</b><div><small>ROZET · ${q[1]}/${q[2]}</small><strong>${q[0].name}</strong><span>${q[0].desc} · +₺${q[0].pay}</span></div>`; el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); setTimeout(next, 450); }, 3000); };
+  const el = $('bdPop'), next = () => { if (!$('results').classList.contains('hidden')) { setTimeout(next, 500); return; } const q = bq.shift(); if (!q) { bOn = false; return; } el.innerHTML = `<b>${q[0].ic}</b><div><small>${q[0].top || `ROZET · ${q[1]}/${q[2]}`}</small><strong>${q[0].name}</strong><span>${q[0].desc}${q[0].pay ? ` · +₺${q[0].pay}` : ''}</span></div>`; el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); setTimeout(next, 450); }, 3000); };
   next();
 }
 export function toast(text, ms = 1600) {
   const t = $('toast'); t.textContent = text; t.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// Start ışıkları: 1-3 kırmızı yanar, 4 yeşil, 0 kapalı
+export function lights(n) { const el = $('lights'); if (!el) return; el.classList.toggle('on', n > 0); [...el.children].forEach((c, i) => (c.className = n === 4 ? 'g' : i < n ? 'r' : '')); clearTimeout(lights.t); if (n === 4) lights.t = setTimeout(() => el.classList.remove('on'), 900); }
+// Birincilikte konfeti (2B tuval, 3 saniye)
+export function confetti() {
+  const c = $('confetti'); if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const g = c.getContext('2d'), W = (c.width = innerWidth), H = (c.height = innerHeight), C = ['#e30a17', '#ffc531', '#22d3ee', '#ffffff', '#22c55e'], P = Array.from({ length: 130 }, (_, i) => ({ x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 60, vy: 130 + Math.random() * 190, r: Math.random() * 6, w: (Math.random() - 0.5) * 9, s: 5 + Math.random() * 6, c: C[i % 5] }));
+  let t0 = performance.now(), last = t0; c.style.display = 'block'; const f = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H); for (const p of P) { p.x += (p.vx + Math.sin(t / 300 + p.r) * 30) * dt; p.y += p.vy * dt; p.r += p.w * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * Math.abs(Math.cos(p.r * 1.7)) + 1); g.restore(); } if (t - t0 < 3600) requestAnimationFrame(f); else c.style.display = 'none'; }; requestAnimationFrame(f);
 }

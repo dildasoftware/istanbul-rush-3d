@@ -1,5 +1,6 @@
 // Kariyer: beş semt kulübü, her birinde iki etkinlik ve bir patron yarışı.
 // Patronu yenmek sonraki kulübü ve (bazılarında) yeni bir aracı açar.
+import { CAR_LEVEL, levelInfo } from './driver.js';
 export const CLUBS = [
   {
     id: 'kadikoy', name: 'Kadıköy', boss: 'Moda Mehmet', color: '#f59e0b', desc: 'Çaylakların kulübü. Moda sahilinde ilk adım.',
@@ -50,13 +51,13 @@ export function clubUnlocked(rec, i) {
   return !!(rec.career && rec.career[prev.events.find((e) => e.boss).id]);
 }
 export function carUnlocked(rec, def) {
-  if (!def.unlock) return true;
+  if (!def.unlock || (CAR_LEVEL[def.id] && levelInfo(rec.xp).level >= CAR_LEVEL[def.id])) return true;
   const i = CLUBS.findIndex((c) => c.id === def.unlock);
   return i >= 0 && !!(rec.career && rec.career[CLUBS[i].events.find((e) => e.boss).id]);
 }
 export function unlockText(def) {
   const c = CLUBS.find((q) => q.id === def.unlock);
-  return c ? `Kilitli · Kariyerde ${c.name} kulübünün patronu ${c.boss}’i yen` : '';
+  return c ? `Kilitli · Kariyerde ${c.name} kulübünün patronu ${c.boss}’i yen${CAR_LEVEL[def.id] ? ` ya da sürücü seviyesi ${CAR_LEVEL[def.id]} ol` : ''}` : '';
 }
 // Zaman hedefi araca göre ölçeklenir (yavaş araçla daha uzun süre)
 export const timeTarget = (ev, maxSpeed) => Math.round(ev.target * Math.pow(76 / maxSpeed, 0.7));
