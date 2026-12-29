@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GB, Batch, mtx } from './geom.js';
 import { curve, lerp, clamp } from './util.js';
 import * as T from './textures.js';
+import { wrapShader } from './livery.js';
 import { buildOpenings } from './carparts.js';
 import { lampLit } from './atmos.js';
 import { BIKE_DEFS, buildBike } from './bikes.js';
@@ -255,7 +256,7 @@ function addFlake(m) {
   return m;
 }
 export function paintMaterial(hex) {
-  const m = lampLit(addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.55, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.0 })), { k: 0.9 });
+  const m = lampLit(wrapShader(addFlake(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(hex), metalness: 0.55, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.0 }))), { k: 0.9 });
   return liveReflect(m);
 }
 export function carMaterials() { return sharedMats(); }

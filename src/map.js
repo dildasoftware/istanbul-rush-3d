@@ -339,6 +339,10 @@ function placeLandmarks() {
     { side: -1, z: -170, name: 'Bebek İskelesi' }, { side: 1, z: -170, name: 'Kandilli İskelesi' },
     { side: -1, z: -455, name: 'Sarıyer İskelesi' }, { side: 1, z: -455, name: 'Beykoz İskelesi' },
   ].map((q) => ({ ...q, x: (q.side < 0 ? shoreW(q.z) + 8 : shoreE(q.z) - 8) }));
+  // Arabalı vapur iskeleleri: sokak ile rıhtım arası boş kalır, yalnız tabela direkleri katıdır
+  landmarks.carFerry = [{ side: -1, z: 342, name: 'Sirkeci' }, { side: 1, z: 342, name: 'Harem' }];
+  for (const q of landmarks.carFerry) { const f = shoreFrame(q.side, q.z, 5); reserve(f.x, f.z, 3.6, 6, f.faceWater, false); } // bekleme şeridine ağaç, lamba, bank konmaz
+  for (const q of landmarks.carFerry) for (const s of [-1, 1]) { const f = shoreFrame(q.side, q.z, 1.4); reserve(f.x + f.tx * 4.4 * s, f.z + f.tz * 4.4 * s, 0.3, 0.3); }
   landmarks.ferryRoutes = [[0, 1], [2, 3], [4, 5], [6, 7]];
   // Tepelerdeki camiler (siluet)
   const cand = [[-920, 200, true, 'Süleymaniye'], [-890, -230, false], [-900, 470, false], [-300, -930, false], [920, -330, false], [935, 70, true, 'Mihrimah'], [890, 400, false], [300, -940, false], [-940, -470, false]];
@@ -848,7 +852,7 @@ function placeSahilLife(rnd) {
   const nearPier = (side, z, m) => landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) < m);
   const inYali = (side, z) => yaliZones.some((y) => y.side === side && z > y.z0 - 3 && z < y.z1 + 3);
   const nearOrtakoy = (side, z) => side < 0 && Math.abs(z - 4) < 26;
-  const blocked = (side, z) => Math.abs(z) > W - 20 || z > (side < 0 ? sahilEnd.w : sahilEnd.e) - 10 || nearBridge(z, 4) || nearPier(side, z, 12) || nearOrtakoy(side, z);
+  const blocked = (side, z) => Math.abs(z) > W - 20 || z > (side < 0 ? sahilEnd.w : sahilEnd.e) - 10 || nearBridge(z, 4) || nearPier(side, z, 12) || landmarks.carFerry.some((q) => q.side === side && Math.abs(z - q.z) < 10) || nearOrtakoy(side, z);
   const free = (x, z) => { const ix = toCell(x), iz = toCell(z); if (!inGrid(ix, iz)) return false; const i = iz * N + ix; return !grid.occ[i] && !isWaterXZ(x, z); };
   const PALET = ['#7a1f1f', '#e9e2d0', '#d9b98c', '#8fa9b8', '#c96f4a', '#efe6c8', '#5b6e5a'];
   // Yalılar

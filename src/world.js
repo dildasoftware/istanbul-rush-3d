@@ -383,7 +383,7 @@ export function createWorld(renderer, scene, quality) {
           if (!M.BRIDGES.some((b) => Math.abs(z - b.z) < M.DECK_HALF + 1.5)) gbC.quad(e, f2, g2, h, 0, 1, 0);
           u += L;
           const nearBridge = M.BRIDGES.some((b) => Math.abs(z - b.z) < M.DECK_HALF + 3);
-          const nearPier = M.landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) < 6);
+          const nearPier = M.landmarks.piers.some((p) => p.side === side && Math.abs(z - p.z) < 6) || M.landmarks.carFerry.some((p) => p.side === side && Math.abs(z - p.z) < 4);
           if (!nearBridge && !nearPier && Math.abs(z) < M.W && !inYaliFootprint(side, z)) posts.push([x - nx * 0.45, z - nz * 0.45]);
         }
         prev = [x, z];

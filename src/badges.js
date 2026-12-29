@@ -16,7 +16,7 @@ export const BADGES = [
     ['taksi', '🚕', 'Abi Müsait Misin', '25 yolcu taşı', 'rides', 25, 600], ['kacis', '🚨', 'Yakalanmaz', 'Polisten 10 kez kaç', 'escape', 10, 800], ['radar', '📸', 'Flaş Patladı', "9 radardan 150 km/s üstünde geç", 'radar150', 9, 500]]],
   ['Keşif', [
     ['semt', '📍', 'Semt Gezgini', '25 semte uğra', 'zones', 25, 1000], ['kopru', '🌉', 'Üç Köprü', 'Üç Boğaz köprüsünden de geç', 'bridges', 3, 300], ['nazar', '🧿', 'Nazar Değmesin', '34 nazar boncuğunu topla', 'nazarAll', 34, 2500],
-    ['garaj', '🔑', 'Koleksiyoncu', '11 aracın hepsiyle sür', 'cars', 11, 800], ['mevsim', '🌦️', 'Dört Mevsim', '7 hava durumunun hepsinde sür', 'skies', 7, 500], ['kasa', '🍊', 'Pardon Usta', '100 koni ya da kasa devir', 'smash', 100, 300]]],
+    ['vapur', '⛴️', 'İki Yaka Arası', 'Arabalı vapurla 5 kez karşıya geç', 'ferry', 5, 500], ['garaj', '🔑', 'Koleksiyoncu', '11 aracın hepsiyle sür', 'cars', 11, 800], ['mevsim', '🌦️', 'Dört Mevsim', '7 hava durumunun hepsinde sür', 'skies', 7, 500], ['kasa', '🍊', 'Pardon Usta', '100 koni ya da kasa devir', 'smash', 100, 300]]],
 ];
 const FLAT = BADGES.flatMap(([, l]) => l).map(([id, ic, name, desc, key, goal, pay, unit]) => ({ id, ic, name, desc, key, goal, pay, unit: unit || '' }));
 

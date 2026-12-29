@@ -27,6 +27,36 @@ async def drift(g, ev):
     r = await ev("""async()=>{const I=T.I,C=I.G.cup;T.put(-690,-400,0,0);await T.wait(1.6);const s=C.score;C.chain=500;C.idle=0;T.put(-762,262,Math.PI/2,60);await T.max(1.2,()=>0);const lost=C.lost;C.score=99999;C.left=.2;await T.wait(.6);await new Promise(r=>setTimeout(r,1500));const o=[s,lost,I.state,document.getElementById('resTitle').textContent,I.records.cup_o,C.table().map(q=>q.p)];I.settings.car=0;T.start('free');await T.wait(.4);o.push(I.traffic.cars.length,I.traffic.blob.visible);return o}""")
     ok('Drift: zincir bankaya geçer, çarpınca yanar', r[0] > 50 and r[1] >= 1, r[:2]); ok('Drift: sonuç, rekor, trafik geri gelir', r[2] == 'results' and 'şampiyon' in r[3] and r[4] == 99999 and r[6] > 20 and r[7], r[2:])
 
+async def plaka(g, ev):
+    r = await ev("""async()=>{const I=T.I,S=I.settings,$=(i)=>document.getElementById(i);document.getElementById('toGarage')&&0;S.car=0;if(I.state!=='menu'){I.toMenu?I.toMenu():0}await new Promise(r=>setTimeout(r,400));I.records.money=700;I.records.wraps=[];if(S.tune&&S.tune.gt)S.tune.gt.wrap='';I.showGarageCar();$('wsBtn').click();
+      const bt=()=>[...$('wsWrap').children];const dis=bt().map(b=>b.disabled);bt()[4].click();const o=[I.state,bt().length,I.records.money,I.records.wraps.slice(),I.garageCar.paint.userData.wrapU.wrId.value,S.tune.gt.wrap];bt()[0].click();o.push(I.garageCar.paint.userData.wrapU.wrId.value);bt()[4].click();o.push(I.records.money,bt()[7].disabled);
+      let n=0;I.garageCar.group.traverse(q=>{if(q.isMesh&&q.geometry.attributes.wrP)n++});o.push(n);return o}""")
+    ok('Kaplama: satın alınır, bir kez ödenir, paran yetmeyen kapalı', r[1] == 8 and r[2] == 100 and r[3] == ['cini'] and r[4] == 4 and r[5] == 'cini' and r[6] == 0 and r[7] == 100 and r[8] and r[9] > 0, r)
+    await g.fill('#wsPlate', '82 ab 12'); await g.click('#wsPlateOk'); a = await ev("()=>[T.I.settings.plate||null,document.getElementById('wsPlateMsg').className]")
+    await g.fill('#wsPlate', ''); await g.type('#wsPlate', '27 dlr 027'); await g.keyboard.press('Enter'); b = await ev("()=>[T.I.settings.plate,document.getElementById('wsPlateMsg').className,T.I.state,document.getElementById('wsPlate').value]")
+    ok('Plaka: geçersiz reddedilir, geçerli takılır, yazarken kısayol çalışmaz', a[1] == 'bad' and b == ['27 DLR 027', 'ok', 'menu', '27 DLR 027'], [a, b]); await g.screenshot(path=SHOTS + '/m_plaka.png')
+    r = await ev("""async()=>{const I=T.I;document.getElementById('wsClose').click();T.start('race',{track:'bogaz'});await T.wait(.3);let own=0;I.player.car.group.traverse(q=>{if(q.isMesh&&q.material.userData.text)own+=q.material.userData.text==='27 DLR 027'});let others=0;I.world.scene.traverse(q=>{if(q.isMesh&&!Array.isArray(q.material)&&q.material.userData&&q.material.userData.text)others++});const U=I.player.car.paint.userData.wrapU;const s=JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>localStorage[k].includes('27 DLR')))||'{}');return [own,others,U.wrId.value,!!JSON.stringify(s).includes('cini')]}""")
+    ok('Kaplama ve plaka yarışa taşınır, rakiplere geçmez, kaydedilir', r[0] >= 1 and r[0] == r[1] and r[2] == 4 and r[3], r)
+
+async def vapur(g, ev):
+    r = await ev("""async()=>{const I=T.I,S=I.settings;S.car=0;S.cam=0;I.setCam(0);I.records.money=100;T.start('free');await T.wait(.3);const F=I.carFerry,d=F.docks[0],v=T.put(d.wx+30*-d.nx,d.wz+30*-d.nz,d.h);await T.wait(.6);const a=[F.docked(0)];
+      T.put(d.wx,d.wz,d.h+2.2);for(let i=0;i<60&&!I.G.ride;i++)await T.wait(.2);a.push(!!I.G.ride,I.records.money);
+      let bad=0,ymin=9,jump=0,px=v.x,pz=v.z,py=v.y;window._rideWatch=setInterval(()=>{const q=I.player.veh;if(!Number.isFinite(q.x+q.y+q.z+q.h))bad++;ymin=Math.min(ymin,q.y)},50);window._ride=()=>[bad,ymin];
+      for(let i=0;i<20&&I.G.ride&&I.G.ride.d<9;i++)await T.wait(.15);a.push(I.G.ride.ph,v.y.toFixed(2));return a}""")
+    ok('Vapur: alanda durunca biner, ücret bir kez alınır', r[1] and r[2] == 75, r); await g.screenshot(path=SHOTS + '/m_vapur1.png')
+    r = await ev("""async()=>{const I=T.I;for(let i=0;i<60&&I.G.ride&&I.G.ride.ph!=='sail';i++)await T.wait(.3);await T.wait(1);return [I.G.ride.ph,document.getElementById('rideSkip').className]}"""); await g.screenshot(path=SHOTS + '/m_vapur2.png')
+    ok('Vapur: güverteye çıkar, geç düğmesi görünür', r == ['sail', ''], r)
+    r = await ev("""async()=>{const I=T.I;let n=0;while(I.G.ride&&I.G.ride.ph==='sail'&&I.carFerry.u<.5&&n++<200)await T.wait(.2);const o=[I.carFerry.u,I.player.veh.x,I.G.ride.ph];return o}"""); await g.screenshot(path=SHOTS + '/m_vapur3.png')
+    await ev("async()=>{document.getElementById('camBtn').click();await T.wait(.6)}"); await g.screenshot(path=SHOTS + '/m_vapur4.png')
+    ok('Vapur: Boğaz ortasına kendi hızıyla gelir', 0.4 < r[0] < 0.75 and r[2] == 'sail', r)
+    r = await ev("""async()=>{const I=T.I;let n=0;while(I.G.ride&&n++<300)await T.wait(.2);await T.wait(.3);const v=I.player.veh,w=_ride();clearInterval(_rideWatch);const d=I.carFerry.docks[1];const s0=v.x;const h=v.h;T.key('KeyW',true);await T.wait(1.6);T.up();return [I.G.ride,w,Math.hypot(s0-d.wx,v.y)<8,+(v.y).toFixed(2),+v.speed.toFixed(1),(I.records.stat||{}).ferry,document.body.className,I.player.veh.y]}""")
+    ok('Vapur: karşı yakada iner, kontrol geri gelir, hatalı konum yok', r[0] is None and r[1][0] == 0 and r[1][1] > -5 and r[2] and r[4] > 2 and r[5] == 1 and 'riding' not in r[6], r); await g.screenshot(path=SHOTS + '/m_vapur5.png')
+    r = await ev("""async()=>{const I=T.I,F=I.carFerry,d=F.docks[1];T.put(d.wx,d.wz,0);for(let i=0;i<60&&!I.G.ride;i++)await T.wait(.2);for(let i=0;i<60&&I.G.ride&&I.G.ride.ph!=='sail';i++)await T.wait(.3);await T.wait(.5);document.getElementById('rideSkip').click();await new Promise(r=>setTimeout(r,900));await T.wait(.3);const a=[I.G.ride&&I.G.ride.ph,F.u];let n=0;while(I.G.ride&&n++<100)await T.wait(.2);a.push(I.G.ride,Math.hypot(I.player.veh.x-F.docks[0].wx,I.player.veh.z-F.docks[0].wz)<4);
+      const e=F.docks[0];await T.wait(1.5);a.push(!!I.G.ride);return a}""")
+    ok('Vapur: dönüş ve geç düğmesi, inince hemen geri bindirmez', r[0] == 'leave' and r[1] == 0 and r[2] is None and r[3] and not r[4], r)
+    r = await ev("""async()=>{const I=T.I,F=I.carFerry,d=F.docks[0];T.put(d.x-d.nx*40,d.z-d.nz*40,0);await T.wait(.4);T.put(d.wx,d.wz,0);for(let i=0;i<60&&!I.G.ride;i++)await T.wait(.2);const a=[!!I.G.ride];await T.wait(.6);T.start('race',{track:'bogaz'});await T.wait(.4);a.push(I.G.ride,I.player.veh.y,document.body.className.includes('riding'));T.start('free');await T.wait(.3);T.put(330,342,0);await T.wait(.5);a.push(F.to,F.t<1||F.u===1);return a}""")
+    ok('Vapur: binerken mod değişince temiz çıkar; vapur oyuncunun yakasına gelir', r[0] and r[1] is None and r[2] == 0 and not r[3] and r[4] == 1 and r[5], r)
+
 async def run():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=F.ARGS)

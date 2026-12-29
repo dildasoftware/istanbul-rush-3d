@@ -81,7 +81,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .gobox{grid-column:3;display:flex;gap:8px;align-items:center}
 .ws-btn{padding:13px 14px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:13px;letter-spacing:.04em}
 .ws-btn:active{transform:scale(.97)}
-#workshop{justify-content:flex-end;background:linear-gradient(90deg,transparent 40%,rgba(5,6,10,.55))}
+.overlay#workshop{justify-content:flex-end;backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(90deg,transparent 40%,rgba(5,6,10,.55))}
 #workshop .panel{margin-right:calc(16px + env(safe-area-inset-right));width:min(390px,94vw);max-height:94vh;overflow:auto;text-align:left;gap:8px}
 #workshop h4{margin:6px 0 0;font-size:10px;letter-spacing:.24em;color:var(--dim);text-transform:uppercase}
 .wshead{display:flex;justify-content:space-between;align-items:baseline}
@@ -93,6 +93,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .perf button{padding:9px 10px;border-radius:10px;background:linear-gradient(180deg,#ff2b38,#b5060f);font-weight:800;font-size:12px;white-space:nowrap}
 .perf button:disabled{background:rgba(255,255,255,.1);color:var(--dim)}
 .wsrow{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dim)}
+.wrapSeg{flex-wrap:wrap}.wrapSeg button{flex:1 1 auto}.wrapSeg small{color:#ffc531}.wrapSeg button:disabled{opacity:.45}.plRow{display:flex;gap:8px}.plRow input{flex:1;min-width:0;font:800 20px Arial;letter-spacing:.08em;text-align:center;text-transform:uppercase;padding:9px;border-radius:8px;border:2px solid #111;border-left:22px solid #1d4fb8;background:#f5f5f2;color:#111;user-select:text;-webkit-user-select:text}.plRow .obtn{flex:0 0 auto;margin:0}#wsPlateMsg{min-height:14px}#wsPlateMsg.bad{color:#f87171}#wsPlateMsg.ok{color:#4ade80}
 .sw{display:flex;flex-wrap:wrap;gap:7px}
 .sw button{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.25);font-size:10px;color:#fff}
 .sw button.sel{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
@@ -347,6 +348,10 @@ body.crashing::after{content:"";position:fixed;inset:0;pointer-events:none;z-ind
 body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);transition:filter 1.6s}
 @keyframes hitv{from{opacity:0;background-color:rgba(255,255,255,.7)}to{opacity:1}}
 #deadBox{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}#deadBox.hidden{display:none}#deadBox .thBox{margin:0}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:18;transition:opacity .28s}
+#fade.on{opacity:1}
+#rideSkip{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));z-index:21;padding:13px 22px;border-radius:14px;background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.28);color:#fff;font:700 15px Inter,system-ui,sans-serif}
+body.riding #touch,body.riding #speedo{visibility:hidden}
 #deadGo{background:var(--red,#e3202e)!important}
 #draft{position:fixed;left:50%;bottom:38%;transform:translateX(-50%);opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;z-index:5}#draft.show{opacity:1}
 #draft b{display:block;font-size:12px;font-style:italic;color:#bfe9ff;text-shadow:0 1px 4px #000}#draft i{display:block;width:130px;height:4px;margin:4px auto 0;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}#draft u{display:block;height:100%;background:#7fd4ff;transform-origin:left;transform:scaleX(0)}
@@ -483,6 +488,10 @@ body.bikeSel #carBar .nb{display:none}
   <div class="wsrow"><span>Neon alt ışık</span><div class="sw" id="wsNeon"></div></div>
   <div class="wsrow"><span>Jant rengi</span><div class="sw" id="wsRim"></div></div>
   <div class="wsrow"><span>Cam filmi</span><div class="seg" id="wsTint"></div></div>
+  <h4>Kaplama ve plaka</h4>
+  <div class="wsrow"><span>Desen (bir kez al, her araçta kullan)</span><div class="seg wrapSeg" id="wsWrap"></div></div>
+  <div class="wsrow" id="wsWrapColRow"><span>Desen rengi</span><div class="sw" id="wsWrapCol"></div></div>
+  <div class="wsrow"><span>Plakan</span><div class="plRow"><input id="wsPlate" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Plaka"><button class="obtn" id="wsPlateOk">Tak</button></div><small id="wsPlateMsg" role="status"></small></div>
   <div style="color:#a6abb8;font-size:11px;line-height:1.5">Para kazan: taksi seferleri, yarış dereceleri, hız radarları, drift bölgeleri, nazar boncukları, polisten kaçış ve drift puanı.</div>
   <button class="obtn pri" id="wsClose">Tamam</button>
 </div></div>
@@ -538,6 +547,8 @@ body.bikeSel #carBar .nb{display:none}
 <div id="rotate"><div class="ph">📱</div><div class="title" style="font-size:26px">Telefonu yan çevir</div><div style="color:#a6abb8;font-size:13px">En iyi deneyim için yatay ekranda oyna.</div><button class="obtn" id="rotateOk" style="margin-top:10px">Dikey devam et</button></div>
 
 <div id="draft" aria-hidden="true"><b>RÜZGÂR ÇEKİŞİ</b><i><u id="draftBar"></u></i></div>
+<div id="fade"></div>
+<button id="rideSkip" class="hidden">Geç ▸▸</button>
 <div id="deadBox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="deadT"><div class="thBox"><b id="deadT"></b><p id="deadP"></p><div class="thRow"><button id="deadGo">Kaldığın yerden devam</button><button id="deadRetry">Baştan başla</button><button id="deadGarage">Garaja dön</button></div></div></div>
 <div id="tiltHelp" class="hidden" role="dialog" aria-modal="true" aria-labelledby="thT"><div class="thBox">
 <b id="thT">Eğerek sürmek için Chrome’da aç</b>

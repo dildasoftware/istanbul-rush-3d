@@ -7,7 +7,7 @@ import { clamp, valueNoise } from './util.js';
 const WW = (M.W * 2).toFixed(1), W1 = M.W.toFixed(1);
 const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
 export const lampU = {
-  headP: { value: new THREE.Vector4(0, 0, 0, 1) }, headI: { value: 0 }, headW: { value: 0.6 },
+  headP: { value: new THREE.Vector4(0, 0, 0, 1) }, headI: { value: 0 }, headW: { value: 0.6 }, headY: { value: 0 },
   lampMap: { value: black }, lampI: { value: 0 }, lampCol: { value: new THREE.Color(1.0, 0.6, 0.3) },
 };
 export const wetU = {
@@ -33,7 +33,7 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
     Object.assign(sh.uniforms, lampU);
     if (wet) Object.assign(sh.uniforms, wetU);
     sh.vertexShader = 'varying vec3 vLW;\n' + (wet ? 'uniform mat4 reflMat; varying vec4 vRP;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', VERT + (wet ? '\n vRP = reflMat * vec4(vLW, 1.0);' : ''));
-    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol; uniform vec4 headP; uniform float headI, headW;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform sampler2D roadDet; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0, gSoft = 0.0; vec3 gDet = vec3(0.0);\n' : '') + sh.fragmentShader;
+    let f = 'varying vec3 vLW; uniform sampler2D lampMap; uniform float lampI; uniform vec3 lampCol; uniform vec4 headP; uniform float headI, headW, headY;\n' + (wet ? 'varying vec4 vRP; uniform sampler2D reflMap; uniform sampler2D puddleMap; uniform sampler2D roadDet; uniform float reflOn; uniform float wetAmt; uniform float snowRd;\nfloat gPud = 0.0, gSoft = 0.0; vec3 gDet = vec3(0.0);\n' : '') + sh.fragmentShader;
     if (wet) {
       // yolda büyük ölçekli doğal farklılık: yama, lastik izi, eski asfalt (tekrar eden doku hissini kırar)
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
@@ -78,13 +78,13 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // oyuncunun kısa farı: iki lob, yakında geniş, bel hizasında kesilir
       if (headI > 0.001) {
-        vec2 hr = vLW.xz - headP.xy; float hf = dot(hr, headP.zw), hs = dot(hr, vec2(-headP.w, headP.z));
+        vec2 hr = vLW.xz - headP.xy; float hy = vLW.y - headY, hf = dot(hr, headP.zw), hs = dot(hr, vec2(-headP.w, headP.z));
         if (hf > 0.2 && hf < 78.0) {
           float w = hf * 0.30 + 0.55, a1 = (hs - headW) / w, a2 = (hs + headW) / w;
           float lobe = exp(-a1 * a1 * 1.9) + exp(-a2 * a2 * 1.9) + 0.9 * exp(-hs * hs / (hf * hf * 0.018 + 1.2));
           float hd = lobe * smoothstep(0.2, 10.0, hf) * smoothstep(78.0, 26.0, hf) / (1.0 + hf * hf / 420.0);
-          hd *= mix(0.10, 1.0, smoothstep(1.25, 0.55, vLW.y - hf * 0.004));
-          vec3 hn = inverseTransformDirection(normal, viewMatrix); float inc = vLW.y > 0.35 ? clamp(-dot(hn.xz, normalize(hr)), 0.0, 1.0) : 1.0;
+          hd *= mix(0.10, 1.0, smoothstep(1.25, 0.55, hy - hf * 0.004)) * smoothstep(-9.0, -0.4, hy);
+          vec3 hn = inverseTransformDirection(normal, viewMatrix); float inc = hy > 0.35 || hy < -0.4 ? clamp(-dot(hn.xz, normalize(hr)), 0.0, 1.0) : 1.0;
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.93, 0.80) * hd * headI * inc;
         }
       }`);
