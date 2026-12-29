@@ -185,3 +185,9 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - [x] Düzeltildi: çimende kaldırım kabartması, ıslak çimenin ayna gibi parlaması, köprü tabliyesinden geçen kıyı taşı şeridi, güneşe karşı kaportada aşırı parlama
 - Oyun alanı küçültülmüş ölçektedir: köprü ve kuleler gerçek boyunun yaklaşık üçte biri
 - Ölçüm (yazılımsal çizici, orta): telefon düzeninde kare süresi yaklaşık %5, bilgisayar düzeninde yaklaşık %5 arttı; bellek ve yükleme benzer. Gerçek cihazda FPS ölçülmedi.
+
+### 29.12.2026 03:32 · Kaza hassasiyeti ve rozetler
+- [x] Kaza hassasiyeti (Ayarlar): Kapalı, Hafif, Dengeli (varsayılan), Gerçekçi. Eşikler `src/crash.js` içinde, engele dik çarpma hızına göre
+- [x] Ağır kazadan sonra "Kaldığın yerden devam" (Gerçekçi seviyede yarış ve zamana karşı hariç)
+- [x] 27 rozet (`src/badges.js`): sürüş, ustalık, yarış ve görev, keşif; ₺ ödülü, ilerleme çubuğu, açılınca kart
+- Yayın için fikirler: çevrimiçi skor ve hayalet yarışı, günlük giriş ödülü, tekrar izleme ve paylaşım, pist editörü, ana ekrana kurulum (PWA), hata ve FPS raporu, gizlilik metni

@@ -195,6 +195,10 @@ body.showRec .mright{display:flex!important;position:fixed;left:50%;top:50%;righ
 .crEv{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px;cursor:pointer}
 .crEv:disabled{cursor:not-allowed}.crEv.boss{border-color:var(--cc)}.crEv.done{background:rgba(34,197,94,.12)}
 .crEv .i{font-size:18px}.crEv .t{flex:1}.crEv .t b{display:block;font-size:13px}.crEv .t small{font-size:11px;color:#a6abb8}.crEv .r{font-weight:900;color:var(--gold);font-size:13px}
+.bdH{margin:12px 0 6px;font-size:10px;letter-spacing:.24em;color:#a6abb8;text-transform:uppercase}.bdG{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.bd{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left}.bd .bdI{font-size:26px;filter:grayscale(1);opacity:.45}.bd>div{flex:1;min-width:0}.bd div b{display:block;font-size:13px}.bd span{display:block;font-size:11px;color:#b9bdc8}.bd i{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.12);margin:5px 0 3px;overflow:hidden}.bd u{display:block;height:100%;background:#22d3ee}.bd small{font-size:10px;color:#a6abb8}.bd.ok{border-color:#ffc53188;background:rgba(255,197,49,.1)}.bd.ok .bdI{filter:none;opacity:1}.bd.ok u{background:#ffc531}.bd.ok small{color:#ffc531}
+#bdPop{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-160%);z-index:40;display:flex;gap:12px;align-items:center;padding:10px 18px 10px 12px;border-radius:16px;background:rgba(12,14,20,.94);border:1px solid #ffc531;color:#fff;transition:transform .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none;max-width:92vw}#bdPop.show{transform:translate(-50%,0)}#bdPop>b{font-size:32px}#bdPop small{display:block;font-size:9px;letter-spacing:.2em;color:#ffc531}#bdPop strong{display:block;font-size:15px}#bdPop span{font-size:11px;color:#c9ccd6}
+.pre.crLv{flex-wrap:wrap}.pre.crLv span{flex:1 0 100%}.pre.crLv span small{display:block;font-weight:500;opacity:.7;margin-top:2px}.pre.crLv button{flex:1 1 0;padding:9px 4px}
 .overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(5,6,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .overlay .panel{padding:22px;min-width:min(360px,86vw);display:flex;flex-direction:column;gap:10px;text-align:center}
 .overlay h2{margin:0 0 6px;font-size:30px}
@@ -343,7 +347,7 @@ body.crashing::after{content:"";position:fixed;inset:0;pointer-events:none;z-ind
 body.dead canvas#game,body.dead canvas#c{filter:grayscale(.85) contrast(1.05);transition:filter 1.6s}
 @keyframes hitv{from{opacity:0;background-color:rgba(255,255,255,.7)}to{opacity:1}}
 #deadBox{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}#deadBox.hidden{display:none}#deadBox .thBox{margin:0}
-#deadRetry{background:var(--red,#e3202e)!important}
+#deadGo{background:var(--red,#e3202e)!important}
 #draft{position:fixed;left:50%;bottom:38%;transform:translateX(-50%);opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;z-index:5}#draft.show{opacity:1}
 #draft b{display:block;font-size:12px;font-style:italic;color:#bfe9ff;text-shadow:0 1px 4px #000}#draft i{display:block;width:130px;height:4px;margin:4px auto 0;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}#draft u{display:block;height:100%;background:#7fd4ff;transform-origin:left;transform:scaleX(0)}
 .thBox small{display:block;margin-top:10px;font-size:11px;color:rgba(255,255,255,.5)}
@@ -491,7 +495,6 @@ body.bikeSel #carBar .nb{display:none}
       <label class="tg"><input type="checkbox" data-k="pedals"><span>Kademeli gaz ve fren <small>Pedala bas, azaltmak için parmağını aşağı kaydır</small></span></label>
       <label class="tg"><input type="checkbox" data-k="manual"><span>Elle vites <small>Telefonda ▲ ▼, klavyede E ve Q, kumandada RB ve LB</small></span></label>
       <label class="tg"><input type="checkbox" data-k="slide"><span>Kaydırarak direksiyon (telefon)</span></label>
-      <label class="tg"><input type="checkbox" data-k="crash"><span>Ağır kazada düşme ve takla</span></label>
       <label class="tg"><input type="checkbox" data-k="tilt"><span>Eğerek sür <small>Telefonu sağa eğ: sağ, sola eğ: sol</small></span></label>
       <div class="pre"><span>Eğme tarzı</span><button type="button" data-tp="0">Rahat</button><button type="button" data-tp="1">Normal</button><button type="button" data-tp="2">Pro</button></div>
       <label class="tg"><input type="checkbox" data-k="horizon"><span>Eğince ufuk düz kalsın</span></label>
@@ -502,6 +505,7 @@ body.bikeSel #carBar .nb{display:none}
       <label class="sl"><span>Tuş opaklığı</span><input type="range" min="0.3" max="1" step="0.05" data-k="tbOp"></label>
     </section>
     <section><h4>SÜRÜŞ YARDIMLARI</h4>
+      <div class="pre crLv"><span>Kaza hassasiyeti <small id="crTxt"></small></span><button type="button" data-cl="0">Kapalı</button><button type="button" data-cl="1">Hafif</button><button type="button" data-cl="2">Dengeli</button><button type="button" data-cl="3">Gerçekçi</button></div>
       <label class="sl"><span>Şerit yardımı <small>Direksiyon boştayken aracı yola hizalar, 0 kapalı</small></span><input type="range" min="0" max="1" step="0.1" data-k="lane"></label>
       <label class="tg"><input type="checkbox" data-k="autoBrake"><span>Viraj freni <small>Yarışta virajdan önce kendiliğinden yavaşlar</small></span></label>
       <label class="tg"><input type="checkbox" data-k="abs"><span>ABS <small>Frenlerken direksiyon hâkimiyeti</small></span></label>
@@ -520,6 +524,8 @@ body.bikeSel #carBar .nb{display:none}
   <div class="credits">İstanbul Rush 3D · Geliştiren: <b>Dilara Bilişik</b> · Three.js ile tarayıcıda, tüm modeller, dokular ve sesler kodla üretildi · <a href="https://github.com/dildasoftware/istanbul-rush-3d" target="_blank" rel="noopener">Kaynak kodu</a></div>
 </div></div>
 <div id="lb" class="overlay hidden"><div class="panel lbPanel"></div></div>
+<div id="badges" class="overlay hidden"><div class="panel crPanel"></div></div>
+<div id="bdPop" role="status"></div>
 <div id="career" class="overlay hidden"><div class="panel crPanel"></div></div>
 <div id="results" class="overlay hidden"><div class="panel">
   <h2 class="title" id="resTitle">Bitti!</h2>
@@ -532,7 +538,7 @@ body.bikeSel #carBar .nb{display:none}
 <div id="rotate"><div class="ph">📱</div><div class="title" style="font-size:26px">Telefonu yan çevir</div><div style="color:#a6abb8;font-size:13px">En iyi deneyim için yatay ekranda oyna.</div><button class="obtn" id="rotateOk" style="margin-top:10px">Dikey devam et</button></div>
 
 <div id="draft" aria-hidden="true"><b>RÜZGÂR ÇEKİŞİ</b><i><u id="draftBar"></u></i></div>
-<div id="deadBox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="deadT"><div class="thBox"><b id="deadT"></b><p id="deadP"></p><div class="thRow"><button id="deadRetry">Tekrar dene</button><button id="deadGarage">Garaja dön</button></div></div></div>
+<div id="deadBox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="deadT"><div class="thBox"><b id="deadT"></b><p id="deadP"></p><div class="thRow"><button id="deadGo">Kaldığın yerden devam</button><button id="deadRetry">Baştan başla</button><button id="deadGarage">Garaja dön</button></div></div></div>
 <div id="tiltHelp" class="hidden" role="dialog" aria-modal="true" aria-labelledby="thT"><div class="thBox">
 <b id="thT">Eğerek sürmek için Chrome’da aç</b>
 <p id="thP"></p>

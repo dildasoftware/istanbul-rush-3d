@@ -145,7 +145,7 @@ export function showRecords(rec, extra = '') {
     <div class="row">Bakiye <b style="color:#ffc531">₺${(rec.money || 0).toLocaleString('tr-TR')}</b></div>
     <div class="row">Taksi yolcusu <b>${rec.rides || 0}</b></div>
     <div class="row">Nazar boncuğu <b>${(rec.nazar || []).length}/34</b></div>
-    <div class="row">Hız radarı <b>${Object.keys(rec.radar || {}).length}/6</b></div>
+    <div class="row">Hız radarı <b>${Object.keys(rec.radar || {}).length}/9</b></div>
     <div class="row">Polisten kaçış <b>${rec.escapes || 0}</b></div>
     <div class="row">Kariyer <b>${Object.keys(rec.career || {}).length}/15</b></div>
     <button class="obtn lbBtn" id="lbBtn">🏆 Skor tablosu</button>
@@ -279,6 +279,13 @@ export function flash(text, sub = '', ms = 1200) {
   m.classList.add('show');
   clearTimeout(flash.t);
   if (ms > 0) flash.t = setTimeout(() => { m.classList.remove('show'); s.textContent = ''; }, ms);
+}
+// Rozet açılınca üstte beliren kart; art arda açılanlar sıraya girer
+const bq = []; let bOn = false;
+export function badge(b, n, of) {
+  bq.push([b, n, of]); if (bOn) return; bOn = true;
+  const el = $('bdPop'), next = () => { const q = bq.shift(); if (!q) { bOn = false; return; } el.innerHTML = `<b>${q[0].ic}</b><div><small>ROZET · ${q[1]}/${q[2]}</small><strong>${q[0].name}</strong><span>${q[0].desc} · +₺${q[0].pay}</span></div>`; el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); setTimeout(next, 450); }, 3000); };
+  next();
 }
 export function toast(text, ms = 1600) {
   const t = $('toast'); t.textContent = text; t.classList.add('show');

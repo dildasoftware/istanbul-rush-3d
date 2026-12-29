@@ -4,7 +4,22 @@ import * as M from './map.js';
 import { clamp, damp, lerp } from './util.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
-export const CRASH = { fall: 8.5, bikeDead: 18, roll: 16, carDead: 27 }; // engele dik çarpma hızı, m/s
+// Kaza hassasiyeti: engele DİK çarpma hızı eşikleri (m/s). Sürtünme ve küçük çarpmalar yalnız hasar verir.
+// 0 kapalı · 1 hafif (hiç ölünmez) · 2 dengeli · 3 gerçekçi
+export const CRASH = [
+  { fall: Infinity, bikeDead: Infinity, roll: Infinity, carDead: Infinity, own: 0, dmg: 0.7 },
+  { fall: 21, bikeDead: Infinity, roll: 36, carDead: Infinity, own: 0.7, dmg: 0.45 },
+  { fall: 15, bikeDead: 27, roll: 26, carDead: 38, own: 0.6, dmg: 0.7 },
+  { fall: 8.5, bikeDead: 18, roll: 16, carDead: 27, own: 0, dmg: 1 },
+];
+// speed: oyuncunun çarpmadan önceki kendi hızı (dururken çarpılan araç takla atmaz). null: yalnız hasar
+export function crashKind(level, bike, impact, speed, total = false) {
+  const C = CRASH[level] || CRASH[2]; if (!level) return null;
+  const need = bike ? C.fall : C.roll, dead = bike ? C.bikeDead : C.carDead;
+  if (bike && total) return level === 1 ? 'fall' : 'dead';
+  if (impact < need || speed < need * C.own) return null;
+  return impact >= dead ? 'dead' : 'fall';
+}
 
 export function createCrash(scene, parts) {
   const holder = new THREE.Group(); scene.add(holder);
