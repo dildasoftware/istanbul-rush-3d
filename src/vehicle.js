@@ -32,7 +32,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.accLong = 0; this.accLat = 0;
     this.nitroOn = false; this.reversing = false; this.braking = false;
     this.wheelSpin = 0; this.rearSpin = 0; this.gripMul = 1;
-    this.shiftT = 0; this.gearX = 0;
+    this.shiftT = 0; this.gearX = 0; this.rough = 0;
     this.y = 0; this.vy = 0; this.air = false; this.climb = 0; this.slope = 0; this.landV = 0; this.airT = 0;
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
@@ -58,7 +58,7 @@ export class Vehicle {
     const rx = -fz, rz = fx;
     let vf = this.vx * fx + this.vz * fz;
     let vs = this.vx * rx + this.vz * rz;
-    const thr = clamp(inp.throttle, 0, 1), brk = clamp(inp.brake, 0, 1);
+    const sp0 = Math.abs(vf), thr = clamp(inp.throttle, 0, 1), brk = clamp(inp.brake, 0, 1);
     this.nitroOn = !!inp.nitro && this.nitro > 0.02 && thr > 0.1 && vf > -1;
     // Hasar: %30'dan sonra motor gücü ve son hız düşer (en fazla %45)
     const dm = (1 - 0.45 * clamp((this.damage - 0.3) / 0.7, 0, 1)) * (this.limp ? 0.4 : 1);
@@ -66,7 +66,9 @@ export class Vehicle {
     let acc = 0;
     const gx = man && this.gear > 0 ? Math.max(0, vf) / s.maxSpeed / GEARS[this.gear] : 0;
     this.gearX = gx; this.shiftT = Math.max(0, this.shiftT - dt);
-    const pull = !man ? 1 : this.shiftT > 0 ? 0 : gearPull(gx, Math.max(1, this.gear));
+    // Otomatikte vites arası çekiş kısa süre düşer; her viteste tork orta devirde dolar (elektrikli ve skuterde kesinti yok)
+    let pull = !man ? 1 : this.shiftT > 0 ? 0 : gearPull(gx, Math.max(1, this.gear));
+    if (!man && !this.def.noGear && this.gear > 0) { const lo = GEARS[this.gear - 1], k = clamp((Math.max(0, vf) / s.maxSpeed - lo) / (GEARS[this.gear] - lo), 0, 1); pull = this.shiftT > 0 ? 0.3 : 1.03 - 0.16 * k * k; }
     this.braking = false; this.reversing = false;
     if (thr > 0) {
       if (vf >= -0.5) {
@@ -80,7 +82,8 @@ export class Vehicle {
       if (vf > 0.6) { acc -= brk * s.brake; this.braking = true; }
       else if (vf > -s.maxSpeed * 0.22) { acc -= brk * s.accel * 0.55; this.reversing = true; }
     }
-    if (thr === 0 && brk === 0) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 0.9);
+    if (thr === 0 && brk === 0) acc -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, man || this.def.noGear ? 0.9 : 0.9 + 1.0 * clamp(Math.abs(vf) / 30, 0, 1)); // motor freni
+    if (this.rough > 0 && sp0 > 1) acc -= Math.sign(vf) * this.rough * (0.6 + sp0 * 0.05); // kaldırım, çimen: yuvarlanma direnci
     // motor freni: elle viteste devir yüksekken gaz kesilince ya da kesiciye girince araç yavaşlar
     if (man && vf > 2 && this.shiftT <= 0) acc -= gx > 1.01 ? Math.min(4, (gx - 1) * 30) : (1 - thr) * 2.6 * gx;
     acc -= 0.00055 * vf * Math.abs(vf);
@@ -98,10 +101,12 @@ export class Vehicle {
       if (inp.handbrake) target = 1;
       else if (slipAng > 0.22 && thr > 0.5) target = 1;
       else if (slipAng > 0.3) target = 0.7;
+      // güçlü arkadan itişte virajda tam gaz arkayı hafif kaydırır (denge kontrolü açıkken olmaz)
+      else if (!this.def.bike && s.accel > 10 && thr > 0.92 && sp < 27 && Math.abs(inp.steer) > 0.7 && !(this.assist && this.assist.esc) && this.assist) target = 0.22;
     }
     this.drift = damp(this.drift, target * s.drift, target > this.drift ? 6 : 2.2, dt);
     // Yanal tutuş
-    let grip = s.grip * this.gripMul;
+    let grip = s.grip * this.gripMul * (this.rough > 0 ? 1 - 0.16 * this.rough : 1);
     grip *= lerp(1, 0.32, this.drift);
     if (inp.handbrake) grip *= 0.55;
     if (slipAng > 0.8) grip *= 1.8; // aşırı kaymada toparla (spin önleme)
@@ -114,14 +119,16 @@ export class Vehicle {
 
     // Direksiyon
     // Hıza duyarlı direksiyon: yanal ivme sınırını aşmayacak en büyük açı
-    const aLat = s.grip * 1.65 * this.gripMul;
+    // yük aktarımı: frende ön lastiklere yük biner (araç viraja döner), gazda ön hafifler; hız arttıkça hava bastırır
+    const load = 1 + clamp(-this.accLong, -12, 16) * 0.0065, aero = 1 + 0.07 * Math.min(1, (sp / 70) ** 2);
+    const aLat = s.grip * 1.65 * this.gripMul * load * aero * (this.rough > 0 ? 1 - 0.14 * this.rough : 1);
     let maxSteer = Math.min(s.steer, Math.atan((aLat * s.wb) / Math.max(sp * sp, 1)));
     maxSteer = lerp(maxSteer, s.steer * 0.8, this.drift * 0.6); // driftte karşı direksiyon payı
     let steerIn = inp.steer;
     // Drift yardımı: kayma yönüne otomatik karşı direksiyon
     if (A.drift && this.drift > 0.1 && sp > 8) steerIn = clamp(steerIn + Math.sign(vs) * Math.min(0.5, slipAng) * 0.6 * Math.sign(vf), -1, 1);
     const agile = clamp(1.25 - (s.mass - 200) / 4200, 0.72, 1.25); // hafif araç daha çevik
-    this.steerA = damp(this.steerA, steerIn * maxSteer, 20, dt);
+    this.steerA = damp(this.steerA, steerIn * maxSteer, lerp(20, 13, Math.min(1, sp / 60)), dt); // hızlandıkça direksiyon ağırlaşır
     let yawT = -(vf / s.wb) * Math.tan(this.steerA);
     if (this.drift > 0.05) {
       // Drift: gaz ve direksiyonla açıyı yönet
@@ -173,7 +180,7 @@ export class Vehicle {
       if (this.gear < 1) this.gear = 1;
       if (man) { if (sp < 1 && thr === 0) this.gear = 1; } // durunca birinci vitese iner
       else {
-      while (this.gear < 6 && r > GEARS[this.gear]) this.gear++;
+      while (this.gear < 6 && r > GEARS[this.gear]) { this.gear++; if (thr > 0.3) this.shiftT = 0.1; }
       while (this.gear > 1 && r < GEARS[this.gear - 1] * 0.85) this.gear--;
       }
     }

@@ -197,7 +197,7 @@ export function makeFacade(seed, style = 'apt') {
         } else { // kepenk
           g.fillStyle = '#8b9094'; g.fillRect(vx, vy, vw, vh + 6); g.fillStyle = 'rgba(0,0,0,.28)'; for (let yy = vy; yy < vy + vh + 6; yy += 3) g.fillRect(vx, yy, vw, 1);
         }
-        rg.fillStyle = '#505050'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
+        rg.fillStyle = lit ? '#3a3a3a' : '#5a5a5a'; rg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
         hg.fillStyle = 'rgb(60,60,60)'; hg.fillRect(x0 + 4, y0 + 16, bw - 8, fh - 20);
         hg.fillStyle = 'rgb(200,200,200)'; hg.fillRect(x0 + 2, y0 + 6, bw - 4, 12);
         continue;

@@ -98,17 +98,17 @@ export function lampLit(m, { k = 1, wet = 0, ao = false } = {}) {
 export function windowDepth(m, steps = 7) {
   chain(m, '|par' + steps, (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      vec2 pUv = vMapUv;
+      vec2 pUv = vMapUv, pG = vec2(0.0); float pOk = 0.0;
       { float dist = length(vViewPosition);
-        if (dist < 85.0) {
+        if (dist < 112.0) {
           vec3 pp = -vViewPosition, d1 = dFdx(pp), d2 = dFdy(pp), nn = normalize(cross(d1, d2)), vd = normalize(vViewPosition);
           if (dot(nn, vd) < 0.0) nn = -nn;
           vec2 u1 = dFdx(vMapUv), u2 = dFdy(vMapUv); vec3 a = cross(d2, nn), b = cross(nn, d1); float det = dot(d1, a);
           float vn = max(dot(vd, nn), 0.42); vec3 del = -(vd - nn * dot(vd, nn)) / vn;
           vec2 g = vec2(dot(a * u1.x + b * u2.x, del), dot(a * u1.y + b * u2.y, del)) / (abs(det) < 1e-9 ? 1e-9 : det);
           float mx = 0.20 * smoothstep(85.0, 45.0, dist), st = mx / ${steps.toFixed(1)}, dp = 0.0, ph = 0.0;
-          if (dot(g, g) < 0.05) for (int i = 0; i < ${steps}; i++) { float h = clamp((0.36 - texture2D(roughnessMap, vMapUv + g * dp, 1.5).r) * 0.85, 0.0, 0.20); if (dp >= h) { float o0 = ph - dp + st, o1 = dp - h; dp -= st * clamp(o1 / max(o0 + o1, 1e-4), 0.0, 1.0); break; } ph = h; dp += st; }
-          pUv = vMapUv + g * dp * step(dot(g, g), 0.05);
+          if (mx > 0.0 && dot(g, g) < 0.05) for (int i = 0; i < ${steps}; i++) { float h = clamp((0.36 - texture2D(roughnessMap, vMapUv + g * dp, 1.5).r) * 0.85, 0.0, 0.20); if (dp >= h) { float o0 = ph - dp + st, o1 = dp - h; dp -= st * clamp(o1 / max(o0 + o1, 1e-4), 0.0, 1.0); break; } ph = h; dp += st; }
+          pG = g; pOk = step(dot(g, g), 0.5); pUv = vMapUv + g * dp * step(dot(g, g), 0.05) * (fract(vMapUv.y) < 0.0625 ? 0.0 : 1.0);
         } }
       #define vMapUv pUv
       #define vEmissiveMapUv pUv

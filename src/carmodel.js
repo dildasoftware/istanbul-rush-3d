@@ -231,7 +231,8 @@ function sharedMats() {
   shared.taxiBody = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 0.3, roughness: 0.4 });
   shared.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
   liveReflect(shared.glass, { base: 0.5, coat: 1.1 }); cabinGlass(shared.glass);
-  for (const k of ['tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
+  shared.wing = new THREE.MeshPhysicalMaterial({ map: carbonTex(), color: 0xffffff, roughness: 0.42, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.12, side: THREE.DoubleSide, envMapIntensity: 0.8 });
+  for (const k of ['wing', 'tire', 'black', 'plastic', 'chrome', 'plate', 'checker', 'policeBlue']) lampLit(shared[k], { k: 0.8 });
   return shared;
 }
 // Metalik boya pulu: nesne uzayında sabit, bakış açısına göre parlayan küçük benekler (UV gerektirmez)
@@ -307,6 +308,12 @@ function loft(stations, M, ringAt, endRound = 0.06) {
 
 // ---------------- araç kurucu ----------------
 // opts: { detail: 'high'|'low', paint: '#hex' }
+// Karbon fiber dokusu
+function carbonTex() {
+  if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const o = (x + y) % 4 < 2, q = g.createLinearGradient(x * 8, y * 8, x * 8 + (o ? 8 : 0), y * 8 + (o ? 0 : 8)); q.addColorStop(0, '#17181a'); q.addColorStop(0.5, '#2e3033'); q.addColorStop(1, '#141517'); g.fillStyle = q; g.fillRect(x * 8, y * 8, 8, 8); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
 export function buildCar(def, opts = {}) {
   const S = sharedMats();
   if (def.bike) return buildBike(def, { ...opts, rider: opts.openings ? false : opts.rider }, S, paintMaterial);
@@ -697,11 +704,14 @@ export function buildCar(def, opts = {}) {
   const rearDeckY = (z) => { const h = hit(0, 4, z, 0, -1, 0); return h ? h.p.y : topY((L / 2 - z) / L); };
   if (X.includes('spoiler')) {
     const z = -L / 2 + 0.28, y = rearDeckY(z);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.035, 0.3), S.black);
-    wing.position.set(0, y + 0.2, z); wing.rotation.x = -0.08; visual.add(wing);
+    // kanat: gerçek profil kesiti, uçlara doğru alçalan orta, kuğu boynu ayaklar, yuvarlatılmış uç plakaları
+    const nW = high ? 22 : 6, nC = high ? 14 : 6, pos = [], idx = [], wy = (x) => y + 0.215 + 0.018 * Math.cos(x / 0.82 * Math.PI) - 0.004;
+    for (let i = 0; i <= nW; i++) { const x = lerp(-0.81, 0.81, i / nW); for (let j = 0; j <= nC; j++) { const a = j / nC * Math.PI * 2, t = (1 + Math.cos(a)) / 2, th = 0.030 * (1.48 * Math.sqrt(t) - 0.63 * t - 1.76 * t * t + 1.42 * t ** 3 - 0.51 * t ** 4), cam = -0.030 * Math.sin(Math.PI * t) , zz = 0.15 - t * 0.30, yy = cam + Math.sign(Math.sin(a) || 1) * th - (0.5 - t) * 0.032; pos.push(x, wy(x) + yy, z + zz); } }
+    for (let i = 0; i < nW; i++) for (let j = 0; j < nC; j++) { const a = i * (nC + 1) + j, b2 = a + nC + 1; idx.push(a, a + 1, b2, b2, a + 1, b2 + 1); }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((v, i) => i % 3 === 0 ? [pos[i] * 5, pos[i + 2] * 5] : []), 2)); wg.setIndex(idx); wg.computeVertexNormals(); const wing = new THREE.Mesh(wg, S.wing); visual.add(wing);
     for (const sx of [-1, 1]) {
-      const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.12), S.black); st2.position.set(sx * 0.55, y + 0.1, z + 0.02); visual.add(st2);
-      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.34), S.black); ep.position.set(sx * 0.81, y + 0.22, z); visual.add(ep);
+      const sh = new THREE.Shape(); sh.moveTo(-0.05, -0.02); sh.lineTo(0.05, -0.02); sh.quadraticCurveTo(0.02, 0.1, 0.0, 0.2); sh.quadraticCurveTo(-0.02, 0.26, -0.07, 0.25); sh.lineTo(-0.09, 0.235); sh.quadraticCurveTo(-0.045, 0.2, -0.05, 0.1); sh.lineTo(-0.05, -0.02); const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: false, curveSegments: high ? 6 : 2 }); sg.rotateY(-Math.PI / 2); const st2 = new THREE.Mesh(sg, S.wing); st2.position.set(sx * 0.46 + 0.007, y + 0.01, z + 0.02); visual.add(st2);
+      const es = new THREE.Shape(); es.moveTo(-0.17, -0.055); es.lineTo(0.12, -0.075); es.quadraticCurveTo(0.17, -0.07, 0.165, -0.02); es.lineTo(0.13, 0.045); es.quadraticCurveTo(0.11, 0.065, 0.07, 0.065); es.lineTo(-0.15, 0.05); es.quadraticCurveTo(-0.18, 0.045, -0.17, 0.01); es.lineTo(-0.17, -0.055); const eg = new THREE.ExtrudeGeometry(es, { depth: 0.012, bevelEnabled: false, curveSegments: high ? 5 : 2 }); eg.rotateY(-Math.PI / 2); const ep = new THREE.Mesh(eg, S.wing); ep.position.set(sx * 0.812 + 0.006, y + 0.2, z); visual.add(ep);
     }
   }
   if (X.includes('roofSpoiler')) {
@@ -716,7 +726,11 @@ export function buildCar(def, opts = {}) {
     const sp = new THREE.Mesh(new THREE.BoxGeometry(HW * 1.5, 0.03, 0.3), S.black); sp.position.set(0, 0.18, z - 0.3); visual.add(sp);
     strip(S.black, 'front', lin(-0.75, 0.75, high ? 10 : 3), [0.24, 0.32], 0.004);
   }
-  if (X.includes('diffuser')) strip(S.black, 'rear', lin(-0.7, 0.7, high ? 8 : 3), [0.2, 0.34], 0.004);
+  if (X.includes('diffuser')) {
+    strip(S.black, 'rear', lin(-0.7, 0.7, high ? 8 : 3), [0.2, 0.34], 0.004);
+    // difüzör kanatları ve plaka çevresindeki koyu yuva
+    if (high) for (const x of [-0.42, -0.21, 0, 0.21, 0.42]) { const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0.3, -0.03); fs.lineTo(0.3, 0.0); fs.lineTo(0, 0.15); fs.lineTo(0, 0); const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.012, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); const f = new THREE.Mesh(fg, S.wing); f.position.set(x + 0.006, 0.16, -L / 2 + 0.015); visual.add(f); }
+  }
   if (X.includes('taxi')) {
     const z = zOf((C.a + C.ws + C.b - C.rw) / 2);
     const h = hit(0, 4, z, 0, -1, 0, rayCab);

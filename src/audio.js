@@ -16,22 +16,10 @@ export class GameAudio {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    // Motor
-    this.o1 = ctx.createOscillator(); this.o1.type = 'sawtooth';
-    this.o2 = ctx.createOscillator(); this.o2.type = 'square';
-    this.o3 = ctx.createOscillator(); this.o3.type = 'sawtooth';
-    const mix = ctx.createGain(); mix.gain.value = 0.33;
-    const g2 = ctx.createGain(); g2.gain.value = 0.5;
-    const g3 = ctx.createGain(); g3.gain.value = 0.35;
-    this.o1.connect(mix); this.o2.connect(g2); g2.connect(mix); this.o3.connect(g3); g3.connect(mix);
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(256);
-    for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.2); }
-    shaper.curve = curve;
-    this.eFilter = ctx.createBiquadFilter(); this.eFilter.type = 'lowpass'; this.eFilter.Q.value = 2.5;
-    this.eGain = ctx.createGain(); this.eGain.gain.value = 0;
-    mix.connect(shaper); shaper.connect(this.eFilter); this.eFilter.connect(this.eGain); this.eGain.connect(this.master);
-    for (const o of [this.o1, this.o2, this.o3]) o.start();
+    // Motor: oyuncu ve en yakın rakip için birer ses
+    this.eng = this.engineVoice(this.master); this.riv = this.engineVoice(this.master, true);
+    // Lastik çığlığı: gürültünün altında iki hafif bozuk ton
+    { const g = this.sqG = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = 0; f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 3.2; this.sq = [712, 1003].map((h) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = h; o.connect(f); o.start(); return o; }); f.connect(g); g.connect(this.master); }
     // Lastik sesi
     this.tire = this.loopNoise('bandpass', 1100, 1.6);
     // Rüzgar
@@ -42,6 +30,44 @@ export class GameAudio {
     this.amb = this.loopNoise('lowpass', 260, 0.5);
     this.amb.g.gain.value = 0.05;
   }
+  // Dört zamanlı motor bir çevrimde her silindiri bir kez ateşler: temel frekans devir/120, silindir sayısının katları baskındır.
+  // Aradaki zayıf harmonikler (düzensiz ateşleme) motorun karakterini verir; gazda parlak, boşta boğuk iki dalga birbirine geçer.
+  engineVoice(out, far = false) {
+    const ctx = this.ctx, g = ctx.createGain(), lp = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), sh = ctx.createWaveShaper(), on = ctx.createGain(), off = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    const c = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; c[i] = Math.tanh(x * 1.9 + 0.12) - Math.tanh(0.12); } sh.curve = c;
+    lp.type = 'lowpass'; lp.Q.value = 0.9; body.type = 'peaking'; body.frequency.value = 170; body.Q.value = 1.1; body.gain.value = 7; g.gain.value = 0; on.gain.value = 0; off.gain.value = 0.5;
+    const a = ctx.createOscillator(), b = ctx.createOscillator(); a.connect(on); b.connect(off); on.connect(sh); off.connect(sh);
+    // emme ve egzoz soluğu: ateşlemeyle titreşen gürültü
+    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(), nl = ctx.createGain(), fo = ctx.createOscillator(); n.buffer = this.noise; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.6; ng.gain.value = 0; nl.gain.value = 0; fo.connect(nl); nl.connect(ng.gain); n.connect(nf); nf.connect(ng); ng.connect(lp);
+    // turbo ıslığı ya da elektrik motoru uğultusu
+    const w = ctx.createOscillator(), wg = ctx.createGain(); w.type = 'sine'; wg.gain.value = 0; w.connect(wg); wg.connect(g);
+    sh.connect(body); body.connect(lp); lp.connect(g); g.connect(pan); pan.connect(out); for (const o of [a, b, n, fo, w]) o.start();
+    return { a, b, on, off, lp, body, g, nf, ng, nl, fo, w, wg, pan, far, kind: null };
+  }
+  engineKind(d) { // [silindir, düzensizlik, gövde Hz, turbo]
+    if (!d) return [4, 0.25, 170, 0]; if (d.noGear && !d.bike) return [0, 0, 300, 0];
+    if (d.bike) return { sport: [4, 0.12, 320, 0], naked: [3, 0.3, 260, 0], scooter: [1, 0.2, 240, 0] }[d.bike.type] || [2, 0.7, 120, 0];
+    return { gt: [8, 0.55, 130, 0], v12: [12, 0.12, 210, 0], suv: [6, 0.35, 140, 0], pasa: [6, 0.2, 150, 1], hatch: [4, 0.3, 190, 1], tosbaga: [4, 0.6, 230, 0], taxi: [4, 0.3, 150, 0], dolmus: [4, 0.55, 110, 1] }[d.id] || [4, 0.35, 165, 0];
+  }
+  engineSet(E, d, rpm, load, vol, spd, t, limit = false) {
+    const id = d ? d.id : '-'; if (E.kind !== id) {
+      E.kind = id; const K = E.K = this.engineKind(d), cy = Math.max(1, K[0]), N = 72, mk = (bright) => { const re = new Float32Array(N), im = new Float32Array(N); for (let h = 1; h < N; h++) { const m = h % cy === 0, k = h / cy, half = h % (cy / 2) === 0 ? 0.55 : 0.2; const amp = (m ? 1 : K[1] * half) / Math.pow(Math.max(0.6, k), bright); const ph = h * 2.399 + (m ? 0 : 1.3); re[h] = amp * Math.cos(ph); im[h] = amp * Math.sin(ph); } return this.ctx.createPeriodicWave(re, im); };
+      E.a.setPeriodicWave(mk(0.78)); E.b.setPeriodicWave(mk(1.55)); E.body.frequency.value = K[2];
+    }
+    const K = E.K, ev = K[0] === 0, f = Math.max(7, rpm / 120), ff = f * Math.max(1, K[0]), T = 0.025, S = (p, v, k = T) => p.setTargetAtTime(v, t, k);
+    S(E.a.frequency, f); S(E.b.frequency, f * 1.0015); S(E.fo.frequency, ff);
+    const cut = limit ? 0.25 : 1; S(E.on.gain, ev ? 0 : (0.16 + load * 0.5) * cut); S(E.off.gain, ev ? 0 : 0.42 - load * 0.22);
+    S(E.lp.frequency, (E.far ? 700 : 900) + load * (E.far ? 1500 : 3600) + rpm * 0.32, 0.04); S(E.nf.frequency, 500 + rpm * 0.16, 0.05); S(E.ng.gain, ev ? 0 : 0.05 + load * 0.16, 0.05); S(E.nl.gain, ev ? 0 : 0.04 + load * 0.12, 0.05);
+    if (ev) { S(E.w.frequency, 90 + spd * 34); S(E.wg.gain, 0.05 + load * 0.16, 0.06); } else { S(E.w.frequency, 2600 + rpm * 0.75, 0.12); S(E.wg.gain, K[3] ? load * load * 0.035 * Math.min(1, rpm / 4500) : 0, 0.15); }
+    S(E.g.gain, vol, 0.05);
+  }
+  // En yakın rakip: uzaklıkla kısılır, sağ-sol yerleşir, yaklaşırken tizleşir (Doppler)
+  rival(d, rpm, dist, side, closing) {
+    if (!this.ctx || !this.riv) return; const t = this.ctx.currentTime, k = d ? Math.max(0, 1 - dist / 55) : 0; if (!d || k <= 0) { this.riv.g.gain.setTargetAtTime(0, t, 0.15); return; }
+    this.engineSet(this.riv, d, rpm * (1 + Math.max(-0.12, Math.min(0.12, closing / 340))), 0.8, 0.3 * k * k, 0, t); if (this.riv.pan.pan) this.riv.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, side / 7)), t, 0.08);
+  }
+  // Gaz kesilince egzozda patlamalar
+  crackle(n = 3) { for (let i = 0; i < n; i++) setTimeout(() => { this.burst('bandpass', 240 + Math.random() * 260, 0.07, 0.2 + Math.random() * 0.22, 0.9); this.burst('highpass', 1800, 0.025, 0.09, 0.7); }, 40 + i * 75 + Math.random() * 50); }
   loopNoise(type, freq, q) {
     const ctx = this.ctx;
     const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
@@ -58,20 +84,17 @@ export class GameAudio {
     if (!this.ctx) return;
     this.siren(0);
     const t = this.ctx.currentTime;
-    this.eGain.gain.setTargetAtTime(0, t, 0.1);
+    for (const E of [this.eng, this.riv]) if (E) E.g.gain.setTargetAtTime(0, t, 0.1); if (this.sqG) this.sqG.gain.setTargetAtTime(0, t, 0.1);
     for (const n of [this.tire, this.wind, this.rain, this.tramHum]) if (n) n.g.gain.setTargetAtTime(0, t, 0.1);
   }
   update(v, thr, weather, active) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     if (!active) { this.stopAll(); return; }
-    const bk = v.def && v.def.bike, f = v.rpm / 30 * (!bk ? 1 : bk.type === 'sport' ? 1.75 : bk.type === 'naked' ? 1.5 : bk.type === 'scooter' ? 0.95 : 0.72); // ateşleme frekansı: motorlarda türüne göre tiz ya da pes
-    this.o1.frequency.setTargetAtTime(f, t, 0.03);
-    this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
-    this.o3.frequency.setTargetAtTime(f * 1.007, t, 0.03);
-    this.eFilter.frequency.setTargetAtTime(380 + thr * 2200 + v.rpm * 0.28 + (v.nitroOn ? 900 : 0), t, 0.05);
-    this.eGain.gain.setTargetAtTime(0.14 + thr * 0.16 + (v.nitroOn ? 0.06 : 0), t, 0.05);
-    this.tire.g.gain.setTargetAtTime(Math.min(0.42, v.skid * 0.45) * (weather === 'snow' ? 0.4 : 1), t, 0.05);
+    const d = v.def, sp0 = Math.abs(v.vf || 0), cutT = (v.shiftT || 0) > 0 && thr > 0.3; this.engineSet(this.eng, d, v.rpm, cutT ? 0.15 : thr, 0.32 + thr * 0.36 + (v.nitroOn ? 0.08 : 0), sp0, t, v.gearX > 1.0 && v.manual);
+    if ((this.lastThr || 0) > 0.7 && thr < 0.2 && v.rpm > 5000 && d && ['gt', 'v12', 'hatch', 'poyraz', 'karayel', 'efe'].includes(d.id)) this.crackle(2 + Math.floor(Math.random() * 3)); this.lastThr = Math.max(thr, (this.lastThr || 0) - 0.08);
+    { const q = Math.max(0, Math.min(1, (v.skid - 0.25) * 1.5)) * (weather === 'snow' ? 0 : weather === 'rain' || weather === 'storm' ? 0.35 : 1) * Math.min(1, sp0 / 9 + (v.rearSpin || 0)); this.sqG.gain.setTargetAtTime(q * 0.13, t, 0.05); this.sq.forEach((o, i) => o.frequency.setTargetAtTime([712, 1003][i] * (0.86 + v.skid * 0.16 + Math.sin(t * 23 + i) * 0.012 + sp0 * 0.0016), t, 0.04)); }
+    this.tire.g.gain.setTargetAtTime(Math.min(0.24, v.skid * 0.26) * (weather === 'snow' ? 0.4 : 1), t, 0.05);
     this.tire.f.frequency.setTargetAtTime(900 + v.skid * 500, t, 0.1);
     const sp = Math.abs(v.vf) / 70;
     const gust = weather === 'lodos' && this.windG != null ? this.windG : 0;
@@ -105,6 +128,7 @@ export class GameAudio {
     this.burst('bandpass', 2400, 0.12, 0.35 * v, 2);
     this.tone('square', 140, 60, 0.18, 0.12 * v);
   }
+  rumble(k) { if (this.ctx) this.burst('lowpass', 95 + Math.random() * 50, 0.09, 0.3 * k, 0.9); }
   blowoff() { this.burst('highpass', 3200, 0.22, 0.12, 0.7); }
   nitroStart() { this.burst('bandpass', 700, 0.6, 0.35, 0.6); }
   doorOpen() { this.burst('bandpass', 2400, 0.05, 0.3, 3); this.burst('lowpass', 420, 0.16, 0.22, 0.8); }

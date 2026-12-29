@@ -14,6 +14,7 @@ import { mulberry32, valueNoise, clamp, lerp } from './util.js';
 import { mtx, Batch, GB, compact } from './geom.js';
 import { buildNewlands, buildStayTower, stayZ } from './newlands.js';
 import { updateHaze } from './haze.js';
+import { shopInterior, shopU } from './shopfront.js';
 import { buildIstanbul, inYaliFootprint, makeShopAtlas } from './istanbul.js';
 export { mtx };
 
@@ -159,7 +160,7 @@ export function createWorld(renderer, scene, quality) {
   mats.green = new THREE.MeshStandardMaterial({ color: 0x2f6b4e, roughness: 0.6 });
   mats.rock = new THREE.MeshStandardMaterial({ color: 0x6b645b, roughness: 1, flatShading: true });
   world.mats = mats;
-  if (!low) for (const k of ['facA', 'facB', 'facOld', 'facC', 'facD']) windowDepth(mats[k], hi ? 10 : 6);
+  if (!low) for (const k of ['facA', 'facB', 'facOld', 'facC', 'facD']) shopInterior(windowDepth(mats[k], hi ? 10 : 6));
   // sokak lambası ışığını alan yüzeyler
   buildLampMap();
   lampLit(mats.ground, { wet: 0.8 }); lampLit(mats.road, { wet: 1 }); lampLit(mats.mark, { k: 0.8, wet: 0.6 });
@@ -210,7 +211,7 @@ export function createWorld(renderer, scene, quality) {
   world.reflect = createReflection(renderer, scene, quality);
   const PRESETS = {
     sunset: { elev: 4.5, azim: 252, turb: 6, ray: 3.0, mie: 0.0035, mieG: 0.78, sunCol: 0xffb67e, sunI: 4.2, hemiSky: 0xf2c4c4, hemiG: 0x4a3e40, hemiI: 0.95, fog: 0xd3a793, fogN: 140, fogF: 1450, exposure: 0.74, env: 1.05 },
-    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffeed6, sunI: 4.1, hemiSky: 0xd9e4f2, hemiG: 0x5c5444, hemiI: 0.72, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.36, env: 0.42 },
+    day: { elev: 38, azim: 225, turb: 4, ray: 1.4, mie: 0.004, mieG: 0.8, sunCol: 0xffe9cc, sunI: 5.4, hemiSky: 0xe4e6e8, hemiG: 0x75695a, hemiI: 0.86, fog: 0xa9bccc, fogN: 260, fogF: 1900, exposure: 0.37, env: 0.36 },
     night: { elev: -7, azim: 250, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.7, sunCol: 0x9fb4ff, sunI: 0.7, hemiSky: 0x6a6490, hemiG: 0x2a2018, hemiI: 0.62, fog: 0x2a2232, fogN: 90, fogF: 950, exposure: 0.92, env: 0.5 },
   };
   let lastEnvElev = -999, lastEnvKey = '';
@@ -287,6 +288,7 @@ export function createWorld(renderer, scene, quality) {
     // sokak lambaları: gece tam, karanlık havada kısık
     { const k = (weather === 'storm' ? 0.45 : wet || snow || over ? 0.65 : 1); // araç içi ışığı
       cabinU.cabL.value.setRGB(...(mode === 'sunset' ? [2.0, 1.5, 1.2] : [2.9, 3.0, 3.1]).map((v, i) => (v * (1 - n) + [0.3, 0.24, 0.2][i] * n) * k)); cabinU.cabSky.value.setRGB(...(mode === 'sunset' ? [0.55, 0.36, 0.28] : [0.62, 0.72, 0.8]).map((v, i) => (v * (1 - n) + [0.05, 0.036, 0.034][i] * n) * k)); }
+    shopU.shopL.value = lerp(mode === 'sunset' ? 0.75 : 1.15, 0.62, n);
     world.warmAmt = mode === 'sunset' ? 1 : 0;
     sea.setLook(n, mode === 'sunset' ? 1 : 0, weather);
     const lampOn = Math.max(n, (wet || snow || fogW) && mode !== 'day' ? 0.55 : storm ? 0.4 : 0);
