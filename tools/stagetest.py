@@ -9,7 +9,7 @@ async def run():
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=F.ARGS)
         g = await (await b.new_context(viewport={'width': 960, 'height': 540})).new_page(); ev = g.evaluate
         g.on('pageerror', lambda e: ERR.append(str(e)[:300])); g.on('console', lambda m: ERR.append(m.text[:300]) if m.type == 'error' and 'net::' not in m.text else None)
-        await g.goto(F.URL); await g.wait_for_function('window.__irush && __irush.state==="menu"', timeout=120000)
+        await g.goto(F.URL); await g.wait_for_function('window.__irush && __irush.warm.done.rt', timeout=120000)
         r = await ev("()=>[__irush.settings.mode,document.getElementById('lvChip').innerText.replace(/\\n/g,' ')]"); ok('İlk açılışta Seviyeler modu ve seviye rozeti', r[0] == 'levels' and '1' in r[1], r)
         await g.click('#goBtn'); await g.wait_for_timeout(500); await g.screenshot(path=SH + '/s_map.png')
         r = await ev("()=>{const b=[...document.querySelectorAll('.lvG button')];return [b.length,b.filter(x=>!x.disabled).length,document.querySelector('#lvGo').textContent]}"); ok('Bölüm haritası: 30 bölüm, 1 açık', r[0] == 30 and r[1] == 1, r)

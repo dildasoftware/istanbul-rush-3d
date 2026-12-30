@@ -89,13 +89,26 @@ const mud = (R, w, a0, a1, th = 0.006, drop = 0.035) => { // teker çevresini sa
   const h = g.clone(); const ix = h.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } h.computeVertexNormals(); return mergeGeometries([g, h]);
 };
 // Yüzeye yapışık parça: dört köşeyi (ön/yan izdüşüm) gövdeye ışınla oturtur
+// Işınlar hep x ya da z eksenine paralel: üçgenler o eksene izdüşürülür, genel ışın testinden çok daha hızlı
+function skinRay(mesh, d, quad) {
+  const ax = Math.abs(d.x) > 0.5 ? 0 : 2, bx = ax ? 0 : 2, sg = ax ? d.z : d.x, g = mesh.geometry, pa = g.attributes.position, ix = g.index, M = mesh.matrixWorld, n = pa.count, W = new Float64Array(n * 3), t = V(), two = mesh.material.side === THREE.DoubleSide, back = mesh.material.side === THREE.BackSide, T = [];
+  for (let i = 0; i < n; i++) { t.fromBufferAttribute(pa, i).applyMatrix4(M); W[i * 3] = t.x; W[i * 3 + 1] = t.y; W[i * 3 + 2] = t.z; }
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const q of quad) { const p = q.getComponent(bx); u0 = Math.min(u0, p); u1 = Math.max(u1, p); v0 = Math.min(v0, q.y); v1 = Math.max(v1, q.y); }
+  const m = ix ? ix.count : n; for (let k = 0; k < m; k += 3) {
+    const a = (ix ? ix.getX(k) : k) * 3, b = (ix ? ix.getX(k + 1) : k + 1) * 3, c = (ix ? ix.getX(k + 2) : k + 2) * 3, au = W[a + bx], av = W[a + 1], bu = W[b + bx], bv = W[b + 1], cu = W[c + bx], cv = W[c + 1];
+    if (Math.max(au, bu, cu) < u0 || Math.min(au, bu, cu) > u1 || Math.max(av, bv, cv) < v0 || Math.min(av, bv, cv) > v1) continue; const D = (bu - au) * (cv - av) - (cu - au) * (bv - av); if (D === 0) continue;
+    const nz = (ax ? 1 : -1) * D * sg; if (!two && (back ? nz < 0 : nz > 0)) continue; T.push([a, b, c, au, av, bu, bv, cu, cv, D]);
+  }
+  const e1 = V(), e2 = V(); return (p) => { const pu = p.getComponent(bx), pv = p.y, o = p.getComponent(ax) - 2 * sg; let best = 1e9, bt = null;
+    for (const q of T) { const w1 = ((pu - q[3]) * (q[8] - q[4]) - (q[7] - q[3]) * (pv - q[4])) / q[9], w2 = ((q[5] - q[3]) * (pv - q[4]) - (pu - q[3]) * (q[6] - q[4])) / q[9]; if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue; const h = W[q[0] + ax] * (1 - w1 - w2) + W[q[1] + ax] * w1 + W[q[2] + ax] * w2, r = (h - o) * sg; if (r >= 0 && r < best) { best = r; bt = q; } }
+    if (!bt) return null; const [a, b, c] = bt; e1.set(W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2]); e2.set(W[c] - W[a], W[c + 1] - W[a + 1], W[c + 2] - W[a + 2]); const N = e1.clone().cross(e2).normalize(), pt = p.clone(); pt.setComponent(ax, o + best * sg); return { point: pt, normal: N }; };
+}
 function onSkin(mesh, dir, quad, nu, nv, off) {
-  const rc = new THREE.Raycaster(), P = [], N = [], I = [], d = V(...dir), org = d.clone().multiplyScalar(-2); mesh.updateMatrixWorld();
-  const [A, B, C, D] = quad.map((q) => V(...q)); let ok = true;
+  const P = [], N = [], I = [], d = V(...dir); mesh.updateMatrixWorld();
+  const [A, B, C, D] = quad.map((q) => V(...q)), ray = skinRay(mesh, d, [A, B, C, D]); let ok = true;
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-    const u = i / nu, v = j / nv, p = A.clone().lerp(B, u).lerp(D.clone().lerp(C, u), v); rc.set(p.clone().add(org), d);
-    const h = rc.intersectObject(mesh, false)[0]; if (!h) { ok = false; P.push(p.x, p.y, p.z); N.push(-d.x, -d.y, -d.z); continue; }
-    const n = h.face.normal.clone(); if (n.dot(d) > 0) n.negate(); P.push(h.point.x + n.x * off, h.point.y + n.y * off, h.point.z + n.z * off); N.push(n.x, n.y, n.z);
+    const u = i / nu, v = j / nv, p = A.clone().lerp(B, u).lerp(D.clone().lerp(C, u), v); const h = ray(p); if (!h) { ok = false; P.push(p.x, p.y, p.z); N.push(-d.x, -d.y, -d.z); continue; }
+    const n = h.normal; if (n.dot(d) > 0) n.negate(); P.push(h.point.x + n.x * off, h.point.y + n.y * off, h.point.z + n.z * off); N.push(n.x, n.y, n.z);
   }
   void ok; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j; I.push(a, a + 1, a + nv + 1, a + 1, a + nv + 2, a + nv + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(P.flatMap((_, k) => (k % 3 ? [] : [Math.floor(k / 3 / (nv + 1)) / nu, (k / 3 % (nv + 1)) / nv])), 2)); g.setIndex(I);

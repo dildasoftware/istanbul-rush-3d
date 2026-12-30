@@ -214,3 +214,10 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - [x] Düzeltildi: geri sayımda rakipler geri gidip oyuncuyu itiyordu; mola ekranındaki "Yeniden başla" kariyer etkinliğini kaybediyordu; rozet kartı sonuç ekranını kapatıyordu
 - Ölçüm (yazılımsal çizici, orta): kare süresi önceki sürümle aynı (telefon düzeninde %1-6 daha hızlı, bilgisayarda -%5 ile +%8). Gerçek cihazda FPS ve sesin kulağa gelişi denenmedi.
 - Testler: `tools/leveltest.mjs`, `tools/stagetest.py`
+
+### 30.12.2026 12:58 — Hızlı açılış ve menü düzeltmeleri
+- Menü yalnız garajın gölgelendiricilerini bekler (145 → 50 program); şehir menü açıkken arka planda derlenir.
+- Canlı yansıma aracın ışıklarını da gizlediği için şehir iki kez derleniyordu; düzeltildi (yarışta 253 → 133 program).
+- Kare hızı düşünce parlama ve gölge kısılırken yeniden derleme yok, yarış ortasında donma kaynağı kalktı.
+- Ayarlar'da "Açılış" satırı: menünün ve şehrin kaç saniyede hazır olduğu.
+- Dar pencerede araç kartı taşmıyor; kilitli düğme gri, mod değişince yazısı güncelleniyor.

@@ -26,7 +26,7 @@ async def main():
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=ARGS)
         c = await b.new_context(viewport={'width': 640, 'height': 360}); g = await c.new_page()
         g.on('pageerror', lambda e: ERR.append(str(e)[:300])); g.on('console', lambda m: ERR.append(m.text[:300]) if m.type == 'error' and 'net::' not in m.text else None)
-        await g.goto(URL); await g.wait_for_function('window.__irush && __irush.state==="menu"', timeout=120000); await g.evaluate(HELP)
+        await g.goto(URL); await g.wait_for_function('window.__irush && __irush.warm.done.rt', timeout=120000); await g.evaluate(HELP)
         ev = g.evaluate
         async def shot(): return Image.open(io.BytesIO(await g.screenshot())).convert('RGB')
         def diff(a, b2, box=None):

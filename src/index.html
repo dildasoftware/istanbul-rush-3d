@@ -341,6 +341,14 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
   .mright{display:none}.smallOnly{display:block}
   .mbottom{left:auto;right:18px;transform:none;width:min(720px,calc(100vw - min(300px,34vw) - 54px))}
 }
+/* dar yan pencere (uygulama içi panel, bölünmüş ekran): araç kartı sığsın, düğmeler taşmasın */
+@media (orientation:landscape) and (max-width:1300px) and (min-height:521px){
+  .mbottom{grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px;gap:8px 10px}
+  .carinfo{min-width:0}.stats{grid-column:1/4;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0}.stats>*{min-width:0}
+  .paints{grid-column:1/4;justify-content:center;flex-wrap:wrap}
+  .gobox{grid-column:1/4;width:100%}.gobox .ws-btn{flex:0 0 auto}.gobox .go{flex:1;min-width:0;padding:12px 10px;font-size:20px}
+}
+.go.locked{background:rgba(255,255,255,.12);box-shadow:none;color:var(--dim)}
 #tut{pointer-events:auto}
 /* çok alçak yan ekran (uygulama içi pencere, küçük telefon): hiçbir şey üst üste binmesin */
 @media (orientation:landscape) and (max-height:360px){
@@ -576,6 +584,7 @@ body.bikeSel #carBar .nb{display:none}
       <label class="tg"><input type="checkbox" data-k="blur"><span>Hareket bulanıklığı <small>Hız arttıkça çevre akar, araç net kalır</small></span></label>
       <label class="tg"><input type="checkbox" data-k="fps"><span>FPS göster</span></label>
       <button class="obtn" id="tutAgain">Rehberi tekrar göster</button>
+      <small id="bootInfo" style="color:var(--dim);font-size:11px"></small>
     </section>
   </div>
   <button class="obtn pri" id="setClose">Tamam</button>
