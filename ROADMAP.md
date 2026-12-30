@@ -221,3 +221,11 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - Kare hızı düşünce parlama ve gölge kısılırken yeniden derleme yok, yarış ortasında donma kaynağı kalktı.
 - Ayarlar'da "Açılış" satırı: menünün ve şehrin kaç saniyede hazır olduğu.
 - Dar pencerede araç kartı taşmıyor; kilitli düğme gri, mod değişince yazısı güncelleniyor.
+
+### 30.12.2026 15:13 — Hata taraması
+- Sekme/uygulama arka plana gidince oyun mola veriyor, kaydediyor ve ses susuyor.
+- Esc önce üstteki pencereyi kapatıyor (ayarlar açıkken yarış arkadan başlamıyor).
+- Yan telefonda mola penceresi taşmıyor; ipucu yazısı ve start ışıkları başka öğelerin altında kalmıyor.
+- Drift başlarken önceki yarışın sıralaması görünmüyor.
+- Bozuk/eski kayıtla açılıyor; ekran kartı bağlantısı koparsa "Oyunu yeniden aç" penceresi çıkıyor.
+- Test: `tools/robusttest.py` (17 kontrol)

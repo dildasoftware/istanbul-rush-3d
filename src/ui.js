@@ -297,7 +297,7 @@ export function toast(text, ms = 1600) {
 }
 
 // Start ışıkları: 1-3 kırmızı yanar, 4 yeşil, 0 kapalı
-export function lights(n) { const el = $('lights'); if (!el) return; el.classList.toggle('on', n > 0); [...el.children].forEach((c, i) => (c.className = n === 4 ? 'g' : i < n ? 'r' : '')); clearTimeout(lights.t); if (n === 4) lights.t = setTimeout(() => el.classList.remove('on'), 900); }
+export function lights(n) { const el = $('lights'); if (!el) return; el.classList.toggle('on', n > 0); document.body.classList.toggle('lit', n > 0); [...el.children].forEach((c, i) => (c.className = n === 4 ? 'g' : i < n ? 'r' : '')); clearTimeout(lights.t); if (n === 4) lights.t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('lit'); }, 900); }
 // Birincilikte konfeti (2B tuval, 3 saniye)
 export function confetti() {
   const c = $('confetti'); if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const g = c.getContext('2d'), W = (c.width = innerWidth), H = (c.height = innerHeight), C = ['#e30a17', '#ffc531', '#22d3ee', '#ffffff', '#22c55e'], P = Array.from({ length: 130 }, (_, i) => ({ x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 60, vy: 130 + Math.random() * 190, r: Math.random() * 6, w: (Math.random() - 0.5) * 9, s: 5 + Math.random() * 6, c: C[i % 5] }));

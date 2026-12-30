@@ -115,11 +115,19 @@ export async function startGame() {
   const settings = Object.assign({ mode: 'levels', track: 'bogaz', time: 'sunset', weather: 'clear', quality: !savedSettings && weakPhone ? 'low' : 'medium', car: 0, paints: {}, tune: {} }, savedSettings || {});
   const G0 = { hour: 17.4, envOverride: false };
   const tmode = () => (settings.time === 'cycle' || G0.envOverride ? world?.timeMode || 'sunset' : settings.time);
-  if (!settings.tune) settings.tune = {};
+  // bozuk ya da çok eski kayıt oyunu kilitlemesin: tanınmayan değerler varsayılana döner
+  { const ok = { mode: UI.MODES.map((m) => m.id), track: ['bogaz', 'kopru', 'yarimada', 'anadolu', 'buyuk', 'orman', 'marmara'], route: M.ROUTES.map((r) => r.id), time: ['sunset', 'day', 'night', 'cycle'], weather: ['clear', 'cloudy', 'rain', 'storm', 'fog', 'lodos', 'snow'], quality: ['low', 'medium', 'high'] }, def = { mode: 'levels', track: 'bogaz', time: 'sunset', weather: 'clear', quality: 'medium', route: M.ROUTES[0].id };
+    for (const k in ok) if (settings[k] != null && !ok[k].includes(settings[k])) settings[k] = def[k];
+    if (!CAR_DEFS[settings.car]) settings.car = 0;
+    for (const k of ['paints', 'tune']) if (!settings[k] || typeof settings[k] !== 'object') settings[k] = {}; }
   settings.ctl = Object.assign({ autoGas: false, slide: false, crashLv: settings.ctl && settings.ctl.crash === false ? 0 : 2, tilt: false, tiltSens: 1, tiltCurve: 1.1, horizon: true, lane: matchMedia('(pointer: coarse)').matches ? 0.5 : 0, autoBrake: false, manual: false, pedals: true, sens: 1, tbSize: 1, tbOp: 1, abs: true, esc: false, driftAssist: false, vol: 0.8, shake: true, blur: true, fps: false, rules: false, raceTraffic: false, haptic: true }, settings.ctl || {});
   const getTune = (id) => Object.assign({ motor: 0, turbo: 0, tire: 0, brake: 0, neon: null, rim: null, tint: 1, wrap: '', wrapCol: '#f4f4f0' }, settings.tune[id] || {});
   if (!store.get('perfV2', false)) { if (settings.quality === 'high') settings.quality = 'medium'; store.set('perfV2', true); }
   const records = Object.assign({ race: null, time: null, money: 0, rides: 0 }, store.get('records', {}));
+  if (!Number.isFinite(records.money)) records.money = 0;
+  if (!Array.isArray(records.nazar)) records.nazar = [];
+  for (const k of ['career', 'badges', 'stat', 'sets', 'stages']) if (records[k] != null && (typeof records[k] !== 'object' || Array.isArray(records[k]))) delete records[k];
+  for (const k of ['race', 'time', 'xp']) if (records[k] != null && !Number.isFinite(records[k])) records[k] = null;
   const save = () => { store.set('settings', settings); store.set('records', records); };
   const lb = createLeaderboard(records, settings, () => save());
   const badges = createBadges(records, () => save(), (b, n, of) => {
@@ -634,6 +642,23 @@ export async function startGame() {
   input.on('gearUp', () => shiftGear(1)); input.on('gearDown', () => shiftGear(-1));
   for (const [id, d] of [['gUp', 1], ['gDown', -1]]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); shiftGear(d); });
   input.on('camera', () => cycleCam());
+  // Esc önce üstteki pencereyi kapatır; mola ekranının üstünde ayarlar açıkken oyun arkadan başlamasın
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    const top = [['tiltHelp', 'thClose'], ['photoOut', 'photoClose'], ['lb', 'lbClose'], ['badges', 'bdClose'], ['settingsOv', 'setClose'], ['workshop', 'wsClose'], ['career', 'careerClose'], ['levels', 'lvClose'], ['duoStart', 'duoCancel']]
+      .find(([o, c]) => $(o) && !$(o).classList.contains('hidden') && $(c));
+    if (!top || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && e.code === 'KeyP') return;
+    e.stopImmediatePropagation(); e.preventDefault(); $(top[1]).click();
+  }, true);
+  // Sekme ya da uygulama arka plana gidince: kaydet, mola ver, sesi sustur
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { save(); if (state === 'play') togglePause(true); audio.sleep(); } else audio.wake();
+  });
+  addEventListener('pagehide', save);
+  addEventListener('pointerdown', () => audio.wake(), { passive: true });
+  // Ekran kartı bağlantısı koparsa siyah ekranda bırakma
+  canvas.addEventListener('webglcontextlost', () => { save(); if (state === 'play') togglePause(true); audio.sleep(); $('crashLost').classList.remove('hidden'); });
+  $('clReload').onclick = () => location.reload();
   input.on('pause', () => { if (state === 'photo') exitPhoto(); else if (state === 'play' || state === 'paused') togglePause(); });
   input.on('reset', () => { if (state === 'play') respawn(); });
   input.on('mute', () => $('muteBtn').click());
@@ -889,10 +914,10 @@ export async function startGame() {
           const gl = gi % 2 ? 2.6 : -2.6; rc.place(4 + Math.floor((gi + 1) / 2) * 11 + (gi % 2 ? -4 : 0), gl); rc.lateral = [-1.8, 1.8, 0, -0.9, 0.9][gi];
           racers.push(rc);
         }
-        $('board').classList.remove('hidden'); G.elimT = LV.ELIM_T; G.out = []; G.posShown = null; G.posT = 0; G.grid = racers.length + 1;
+        $('board').innerHTML = ''; $('board').classList.remove('hidden'); G.elimT = LV.ELIM_T; G.out = []; G.posShown = null; G.posT = 0; G.grid = racers.length + 1;
       }
       if (mode === 'time') { ghost.startRecording(def, def.paints[pi]); ghost.show(); }
-      if (mode === 'drift') { G.cup = createCup(P, RIVALS.slice(0, 3)); if (stage) for (const r of G.cup.rivals) r.final = Math.round(r.final * stage.skill / 10) * 10; $('board').classList.remove('hidden'); }
+      if (mode === 'drift') { G.cup = createCup(P, RIVALS.slice(0, 3)); if (stage) for (const r of G.cup.rivals) r.final = Math.round(r.final * stage.skill / 10) * 10; $('board').innerHTML = ''; $('board').classList.remove('hidden'); }
       G.countdown = mode === 'duo' ? 3.6 : 6.0; G.fin = false; // ilk 2,4 saniye tanıtım kamerası
       input.enabled = false;
       if (mode === 'duo') duoBegin(P);

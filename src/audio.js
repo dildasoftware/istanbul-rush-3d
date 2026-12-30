@@ -3,8 +3,11 @@
 export class GameAudio {
   constructor() { this.ctx = null; this.muted = false; this.lastGear = 1; }
   setVolume(v) { this.volume = v; if (this.master && !this.muted) this.master.gain.setTargetAtTime(0.7 * v, this.ctx.currentTime, 0.05); }
+  // uygulama arka plana gidince ses sussun, dönünce devam etsin (iPhone 'interrupted' durumu da kapsanır)
+  sleep() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
+  wake() { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { this.wake(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = this.ctx = new AC();
