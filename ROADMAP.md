@@ -201,3 +201,16 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - Ölçüm (yazılımsal çizici, orta): kare süresi önceki sürümle aynı (fark %5 içinde), bellek 283 → 311 MB, dosya 1,53 MB. Gerçek cihazda FPS ölçülmedi.
 - [x] 31 rozet; `server/worker.js` yeni tabloları tanır; `tools/modetest.mjs` ve `tools/modefeat.py` testleri
 - [x] Düzeltildi: farlar yol seviyesinin altındaki açık renkli yüzeyleri aşırı aydınlatıyordu; atölyede araç bulanık görünüyordu; aynı anda iki görünüm ayarı değişince ilki kayboluyordu
+
+### 30.12.2026 03:22 · Seviyeler, sürüş hissi, görüntü
+- [x] Seviyeler (`src/levels.js`): 5 lig, 30 bölüm, 6 yarış türü, 3 yıldız; üst üste kaybedince rakipler en çok %6 yavaşlar
+- [x] Sürücü seviyesi (`src/driver.js`): TP, 50 seviye, ₺ / kaplama / araç ödülü. Eski oyuncunun ilerlemesi TP'ye çevrilir, açık hiçbir şey kilitlenmez
+- [x] Yarış akışı: başlangıçta tanıtım kamerası, start ışıkları, 5 rakip ve arkadan başlama, sıra değişimi, son tur, bitişte çember kamera, konfeti, TP dökümlü sonuç ekranı
+- [x] Yarışlar trafiğe kapalı, kırmızı ışık cezası varsayılan olarak kapalı (ikisi de Ayarlar'dan açılır)
+- [x] Fizik: yük aktarımı, hız arttıkça ağırlaşan direksiyon ve yere basma, vites geçişinde güç kesintisi, motor freni, güçlü araçlarda gazla arka kayması, kaldırımda tutuş kaybı
+- [x] His: ivmeyle uzaklaşıp yaklaşan ve viraja bakan kamera, hafif yatış, kaldırım sarsıntısı, telefon ve kumanda titreşimi
+- [x] Motor sesi yeniden yazıldı: silindir sayısına göre ateşleme sesi (V8, V12, boksör, tek silindir, elektrikli), turbo, gaz kesince patlama, yandaki rakibin sesi (sağ-sol, Doppler)
+- [x] Görüntü: vitrinlerin arkasında gerçek derinlikli 8 dükkân türü (`src/shopfront.js`), temas gölgesi ve güneş huzmeleri (`src/ao.js`, bilgisayarda), gün ışığı dengesi, karbon kanat ve difüzör
+- [x] Düzeltildi: geri sayımda rakipler geri gidip oyuncuyu itiyordu; mola ekranındaki "Yeniden başla" kariyer etkinliğini kaybediyordu; rozet kartı sonuç ekranını kapatıyordu
+- Ölçüm (yazılımsal çizici, orta): kare süresi önceki sürümle aynı (telefon düzeninde %1-6 daha hızlı, bilgisayarda -%5 ile +%8). Gerçek cihazda FPS ve sesin kulağa gelişi denenmedi.
+- Testler: `tools/leveltest.mjs`, `tools/stagetest.py`

@@ -28,6 +28,7 @@ async def drift(g, ev):
     ok('Drift: zincir bankaya geçer, çarpınca yanar', r[0] > 50 and r[1] >= 1, r[:2]); ok('Drift: sonuç, rekor, trafik geri gelir', r[2] == 'results' and 'şampiyon' in r[3] and r[4] == 99999 and r[6] > 20 and r[7], r[2:])
 
 async def plaka(g, ev):
+    await g.set_viewport_size({'width': 640, 'height': 440})
     r = await ev("""async()=>{const I=T.I,S=I.settings,$=(i)=>document.getElementById(i);S.car=0;if(I.state!=='menu')I.toGarage();await new Promise(r=>setTimeout(r,400));I.records.money=700;I.records.wraps=[];if(S.tune&&S.tune.gt)S.tune.gt.wrap='';I.showGarageCar();$('wsBtn').click();
       const bt=()=>[...$('wsWrap').children];const dis=bt().map(b=>b.disabled);bt()[4].click();const o=[I.state,bt().length,I.records.money,I.records.wraps.slice(),I.garageCar.paint.userData.wrapU.wrId.value,S.tune.gt.wrap];bt()[0].click();o.push(I.garageCar.paint.userData.wrapU.wrId.value);bt()[4].click();o.push(I.records.money,bt()[7].disabled);
       let n=0;I.garageCar.group.traverse(q=>{if(q.isMesh&&q.geometry.attributes.wrP)n++});o.push(n);return o}""")
@@ -39,6 +40,7 @@ async def plaka(g, ev):
     ok('Kaplama ve plaka yarışa taşınır, rakiplere geçmez, kaydedilir', r[0] >= 1 and r[0] == r[1] and r[2] == 4 and r[3], r)
 
 async def vapur(g, ev):
+    await g.set_viewport_size({'width': 640, 'height': 360})
     r = await ev("""async()=>{const I=T.I,S=I.settings;S.car=0;S.cam=0;I.setCam(0);I.records.money=100;T.start('free');await T.wait(.3);const F=I.carFerry,d=F.docks[0],v=T.put(d.wx+30*-d.nx,d.wz+30*-d.nz,d.h);await T.wait(.6);const a=[F.docked(0)];
       T.put(d.wx,d.wz,d.h+2.2);for(let i=0;i<60&&!I.G.ride;i++)await T.wait(.2);a.push(!!I.G.ride,I.records.money);
       let bad=0,ymin=9,jump=0,px=v.x,pz=v.z,py=v.y;window._rideWatch=setInterval(()=>{const q=I.player.veh;if(!Number.isFinite(q.x+q.y+q.z+q.h))bad++;ymin=Math.min(ymin,q.y)},50);window._ride=()=>[bad,ymin];

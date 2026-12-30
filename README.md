@@ -14,13 +14,17 @@
 
 ![Arabalı vapur, iki kişilik yarış, kurye ve kaplama](docs/yeni-ozellikler-4.jpg)
 
+![Gün batımı huzmeleri, dükkân içleri, seviye haritası ve yarış başlangıcı](docs/yeni-ozellikler-5.jpg)
+
 ## Neler var?
 
 ### Oyun
-- **9 mod:**
+- **Seviyeler:** 5 lig, 30 bölüm. Yarış, eleme (20 saniyede bir sonuncu gider), düello, süre, drift ve trafikte yarış. Bölümü geçince sıradaki açılır, her bölümde 3 yıldız var.
+- **Sürücü seviyesi:** Her modda TP kazanıp 50 seviyeye kadar çıkıyorsun; ₺, kaplama ve araç ödülleri var.
+- **10 mod:**
   - Kariyer: semt kulüpleri ve patron yarışları
   - Serbest Sürüş: hız radarları, drift bölgeleri, rampalar, 34 gizli nazar boncuğu ve Sirkeci–Harem arabalı vapuru
-  - Yarış: 3 rakiple yedi pist: Boğaz Turu, İki Köprü, Tarihi Yarımada, Anadolu Yakası, Büyük Boğaz Turu, Belgrad Ormanı ve Marmara Sahili. Menüde pist seçimi ve önizlemesi var.
+  - Yarış: trafiğe kapalı yolda 5 rakibe kadar (telefonda 4), yedi pist: Boğaz Turu, İki Köprü, Tarihi Yarımada, Anadolu Yakası, Büyük Boğaz Turu, Belgrad Ormanı ve Marmara Sahili. Menüde pist seçimi ve önizlemesi var.
   - Zamana Karşı: iki pistte de tek tur; her pistin kendi hayalet arabası ve rekoru var
   - Taksi Görevi: yolcu alıp zamanında bırakıyorsun, ₺ kazanıyorsun
   - Kurye Vardiyası: motorla lokantadan paket alıp süresinde teslim ediyorsun; çarpınca paket ezilir, temiz teslimat serisi kazancı artırır
