@@ -1546,7 +1546,7 @@ export async function startGame() {
     if (crash.camera(camera, dt)) return;
     // Yarış başında aracın çevresinde tanıtım turu, bitişte yavaş çember: yayın kamerası gibi
     if (!G.duo && !cam.override && player && onTrack(G.mode) && (G.countdown > 3.4 || (G.fin && G.finished))) {
-      const v = player.veh, intro = G.countdown > 3.4, k = intro ? clamp((G.countdown - 3.4) / 2.6, 0, 1) : 0; if (!intro) cam.finT = (cam.finT || 0) + dt; else cam.finT = 0;
+      guide.visible = false; const v = player.veh, intro = G.countdown > 3.4, k = intro ? clamp((G.countdown - 3.4) / 2.6, 0, 1) : 0; if (!intro) cam.finT = (cam.finT || 0) + dt; else cam.finT = 0;
       const a = v.h + Math.PI + (intro ? k * k * 2.5 : 0.5 + cam.finT * 0.42), r = intro ? lerp(6.4, 5.2, k) : 7.2, y = intro ? lerp(2.15, 0.8, k) : 1.5; let rr = r; for (; rr > 3.4; rr -= 0.6) if (M.sdfAt(v.x + Math.sin(a) * rr, v.z + Math.cos(a) * rr) > 0.5) break;
       cam.pos.set(v.x + Math.sin(a) * rr, v.y + y, v.z + Math.cos(a) * rr); cam.h = v.h; cam.look.set(v.x + Math.sin(v.h) * 3 * (1 - k), v.y + lerp(1.1, 0.75, k), v.z + Math.cos(v.h) * 3 * (1 - k)); if (!intro) cam.look.set(v.x, v.y + 0.7, v.z);
       camera.position.copy(cam.pos); camera.lookAt(cam.look); camera.near = 0.3; camera.fov = camera.aspect < 1 ? 74 : intro ? lerp(57, 44, k) : 50; camera.updateProjectionMatrix(); return;
@@ -2222,7 +2222,7 @@ export async function startGame() {
     bolt.t -= dt; bolt.f = Math.max(0, bolt.f - dt * 3.6);
     if (bolt.t <= 0) { bolt.t = 5 + Math.random() * 11; bolt.f = 1; const d = Math.random(); if (audio.ctx) setTimeout(() => audio.thunder(d), 300 + d * 2200); }
   }
-  const SHAFT = [new THREE.Color(0.34, 0.17, 0.07), new THREE.Color(0.075, 0.066, 0.05)];
+  const SHAFT = [new THREE.Color(0.34, 0.17, 0.07), new THREE.Color(0.05, 0.044, 0.034)];
   function render(sc, cm) {
     // garajda sokak lambası ve ıslaklık yok
     lampU.lampI.value = sc === garage ? 0 : world.lampOn || 0;
@@ -2237,7 +2237,7 @@ export async function startGame() {
       renderPass.scene = sc; renderPass.camera = cm;
       if (cockpitPass) cockpitPass.enabled = useCockpit;
       if (aoPass) { aoPass.enabled = !perf.aoOff && !(player && player.def.bike && cam.mode === 2 && sc === scene); aoPass.camera = cm; aoPass.b.uniforms.amt.value = sc === garage ? 0.8 : tmode() === 'night' ? 0.75 : 0.92; const tm = tmode(), sunny = sc === scene && (world.weather === 'clear' || world.weather === 'cloudy' && 0) && tm !== 'night'; if (sunny) cm.updateMatrixWorld(); aoPass.setSun(world.lightDir, tm === 'sunset' ? SHAFT[0] : SHAFT[1], sunny ? 1 : 0); }
-      bloom.strength = sc === garage ? 0.06 : tmode() === 'night' ? 0.62 : tmode() === 'day' ? 0.07 : 0.22;
+      bloom.strength = sc === garage ? 0.06 : tmode() === 'night' ? 0.62 : tmode() === 'day' ? 0.006 : 0.2; // gündüz gökyüzü çok parlak: yüksek değer görüntüyü soldurur
       bloom.threshold = sc === garage ? 1.6 : tmode() === 'night' ? 0.85 : 1.25;
       if (grade) {
         const v = player && sc !== garage ? player.veh : null;

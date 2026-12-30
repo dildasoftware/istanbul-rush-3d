@@ -36,7 +36,7 @@ export class AoPass extends Pass {
   }
   setSize(w, h) { const a = Math.max(1, Math.round(w / 2)), b = Math.max(1, Math.round(h / 2)); this.rt.setSize(a, b); this.a.uniforms.px.value.set(1 / w, 1 / h); this.b.uniforms.px.value.set(1 / a, 1 / b); }
   // dir: ışığın yönü, color: huzme rengi, k: şiddet (0 kapalı)
-  setSun(dir, color, k) { this.k = k; if (k <= 0) return; const v = this.sun.copy(dir).transformDirection(this.camera.matrixWorldInverse); if (v.z > -0.05) { this.k = 0; return; } const e = this.camera.projectionMatrix.elements, x = (e[0] * v.x + e[8] * v.z) / -v.z, y = (e[5] * v.y + e[9] * v.z) / -v.z; this.a.uniforms.sunP.value.set(x * 0.5 + 0.5, y * 0.5 + 0.5, k * Math.max(0, 1 - Math.max(Math.abs(x), Math.abs(y)) / 1.9) * Math.min(1, -v.z * 3)); this.b.uniforms.sc.value.copy(color); }
+  setSun(dir, color, k) { this.k = k; if (k <= 0) return; const v = this.sun.copy(dir).transformDirection(this.camera.matrixWorldInverse); if (v.z > -0.05) { this.k = 0; return; } const e = this.camera.projectionMatrix.elements, x = (e[0] * v.x + e[8] * v.z) / -v.z, y = (e[5] * v.y + e[9] * v.z) / -v.z; this.a.uniforms.sunP.value.set(x * 0.5 + 0.5, y * 0.5 + 0.5, k * Math.max(0, 1 - Math.max(Math.abs(x), Math.abs(y)) / 1.5) * Math.min(1, -v.z * 3)); this.b.uniforms.sc.value.copy(color); }
   render(renderer, writeBuffer, readBuffer) {
     const c = this.camera, e = c.projectionMatrix.elements, A = this.a.uniforms, B = this.b.uniforms;
     A.tD.value = readBuffer.depthTexture; A.P.value.set(1 / e[0], 1 / e[5], e[8], e[9]); A.nf.value.set(c.near, c.far); if (this.k <= 0) A.sunP.value.z = 0;
