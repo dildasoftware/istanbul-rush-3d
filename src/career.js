@@ -1,6 +1,5 @@
 // Kariyer: beş semt kulübü, her birinde iki etkinlik ve bir patron yarışı.
 // Patronu yenmek sonraki kulübü ve (bazılarında) yeni bir aracı açar.
-import { CAR_LEVEL, levelInfo } from './driver.js';
 export const CLUBS = [
   {
     id: 'kadikoy', name: 'Kadıköy', boss: 'Moda Mehmet', color: '#f59e0b', desc: 'Çaylakların kulübü. Moda sahilinde ilk adım.',
@@ -11,7 +10,7 @@ export const CLUBS = [
     ],
   },
   {
-    id: 'uskudar', name: 'Üsküdar', boss: 'Kuzguncuk Kaan', color: '#22c55e', desc: 'Kız Kulesi’nin gölgesinde, yağmurda bile gaz kesmezler.', unlockCar: 'ev',
+    id: 'uskudar', name: 'Üsküdar', boss: 'Kuzguncuk Kaan', color: '#22c55e', desc: 'Kız Kulesi’nin gölgesinde, yağmurda bile gaz kesmezler.', bonus: 1000,
     events: [
       { id: 'u1', type: 'race', title: 'Kız Kulesi Lodosu', desc: '2 tur · lodos · ilk ikiye gir', laps: 2, skill: 0.95, needPos: 2, weather: 'lodos', reward: 400 },
       { id: 'u2', type: 'police', title: 'Çengelköy Kaçışı', desc: 'Polisi atlat, yakalanma', reward: 450 },
@@ -19,7 +18,7 @@ export const CLUBS = [
     ],
   },
   {
-    id: 'besiktas', name: 'Beşiktaş', boss: 'Kartal Selin', color: '#e5e7eb', desc: 'Gece sahil yolunun hakimleri. Sis onları durdurmaz.', unlockCar: 'dolmus',
+    id: 'besiktas', name: 'Beşiktaş', boss: 'Kartal Selin', color: '#e5e7eb', desc: 'Gece sahil yolunun hakimleri. Sis onları durdurmaz.', bonus: 1500,
     events: [
       { id: 'b1', type: 'time', title: 'Gece Turu', desc: 'Gece, hedef sürenin altında bir tur', target: 98, time: 'night', reward: 500 },
       { id: 'b2', type: 'race', title: 'Ortaköy Sisi', desc: '2 tur · sis · ilk ikiye gir', laps: 2, skill: 1.0, needPos: 2, weather: 'fog', reward: 600 },
@@ -27,7 +26,7 @@ export const CLUBS = [
     ],
   },
   {
-    id: 'fatih', name: 'Fatih', boss: 'Sultan Ahmet', color: '#ef4444', desc: 'Tarihi yarımadanın efsaneleri. Polis bile onlara yetişemez.', unlockCar: 'v12',
+    id: 'fatih', name: 'Fatih', boss: 'Sultan Ahmet', color: '#ef4444', desc: 'Tarihi yarımadanın efsaneleri. Polis bile onlara yetişemez.', bonus: 2500,
     events: [
       { id: 'f1', type: 'time', title: 'Sultanahmet Turu', desc: 'Tarihi Yarımada · hedef sürenin altında bir tur', target: 46, track: 'yarimada', reward: 700 },
       { id: 'f2', type: 'police', title: 'Kapalıçarşı Kaçışı', desc: '2 yıldızla başla, polisi atlat', heat: 2, reward: 800 },
@@ -45,20 +44,7 @@ export const CLUBS = [
 ];
 
 export const findEvent = (id) => { for (const c of CLUBS) for (const e of c.events) if (e.id === id) return { club: c, ev: e }; return null; };
-export function clubUnlocked(rec, i) {
-  if (i === 0) return true;
-  const prev = CLUBS[i - 1];
-  return !!(rec.career && rec.career[prev.events.find((e) => e.boss).id]);
-}
-export function carUnlocked(rec, def) {
-  if (!def.unlock || (CAR_LEVEL[def.id] && levelInfo(rec.xp).level >= CAR_LEVEL[def.id])) return true;
-  const i = CLUBS.findIndex((c) => c.id === def.unlock);
-  return i >= 0 && !!(rec.career && rec.career[CLUBS[i].events.find((e) => e.boss).id]);
-}
-export function unlockText(def) {
-  const c = CLUBS.find((q) => q.id === def.unlock);
-  return c ? `Kilitli · Kariyerde ${c.name} kulübünün patronu ${c.boss}’i yen${CAR_LEVEL[def.id] ? ` ya da sürücü seviyesi ${CAR_LEVEL[def.id]} ol` : ''}` : '';
-}
+// Kural: hiçbir araç, kulüp ya da bölüm kilitli değildir. Puan, yıldız, seviye ve ₺ yalnız ödüldür.
 // Zaman hedefi araca göre ölçeklenir (yavaş araçla daha uzun süre)
 export const timeTarget = (ev, maxSpeed) => Math.round(ev.target * Math.pow(76 / maxSpeed, 0.7));
 
@@ -66,14 +52,13 @@ export function renderCareer(el, rec, maxSpeed, onPick) {
   const done = rec.career || {};
   const total = CLUBS.reduce((a, c) => a + c.events.length, 0), got = Object.keys(done).length;
   let html = `<div class="crHead"><h2 class="title">Kariyer</h2><div class="crProg">${got}/${total} etkinlik · ${CLUBS.filter((c) => done[c.events.find((e) => e.boss).id]).length}/5 kulüp</div></div><div class="crList">`;
-  CLUBS.forEach((c, i) => {
-    const open = clubUnlocked(rec, i);
-    html += `<div class="crClub ${open ? '' : 'locked'}" style="--cc:${c.color}"><div class="crTop"><b>${c.name} Kulübü</b><span>${open ? c.desc : '🔒 Önceki kulübün patronunu yen'}</span>${c.unlockCar ? `<em>Ödül araç: ${({ ev: 'Rüzgar EV', dolmus: 'Sarı Dolmuş', v12: 'Sultan V12' })[c.unlockCar]}</em>` : ''}</div><div class="crEvents">`;
+  CLUBS.forEach((c) => {
+    html += `<div class="crClub" style="--cc:${c.color}"><div class="crTop"><b>${c.name} Kulübü</b><span>${c.desc}</span>${c.bonus ? `<em>Patron primi: ₺${c.bonus}</em>` : ''}</div><div class="crEvents">`;
     for (const e of c.events) {
       const ok = !!done[e.id];
       const extra = e.type === 'time' ? ` · hedef ${Math.floor(timeTarget(e, maxSpeed) / 60)}:${String(timeTarget(e, maxSpeed) % 60).padStart(2, '0')}` : '';
       const icon = { race: '🏁', time: '⏱️', taxi: '🚕', police: '🚨' }[e.type];
-      html += `<button class="crEv ${ok ? 'done' : ''} ${e.boss ? 'boss' : ''}" data-id="${e.id}" ${open ? '' : 'disabled'}><span class="i">${ok ? '✅' : icon}</span><span class="t"><b>${e.title}</b><small>${e.desc}${extra}</small></span><span class="r">₺${e.reward}</span></button>`;
+      html += `<button class="crEv ${ok ? 'done' : ''} ${e.boss ? 'boss' : ''}" data-id="${e.id}"><span class="i">${ok ? '✅' : icon}</span><span class="t"><b>${e.title}</b><small>${e.desc}${extra}</small></span><span class="r">₺${e.reward}</span></button>`;
     }
     html += '</div></div>';
   });

@@ -229,3 +229,9 @@ Referans: Wikimedia Commons fotoğraflarına bakılarak oran, renk ve malzeme ye
 - Drift başlarken önceki yarışın sıralaması görünmüyor.
 - Bozuk/eski kayıtla açılıyor; ekran kartı bağlantısı koparsa "Oyunu yeniden aç" penceresi çıkıyor.
 - Test: `tools/robusttest.py` (17 kontrol)
+
+### 30.12.2026 16:27 — Kilit yok, garajda serbest inceleme
+- Kural: hiçbir araç, bölüm ya da kulüp kilitli değil. TP, yıldız, seviye, ₺ ve patron primi yalnız ödül.
+- Garajda çevirme: sürükleme, ⟲ ⟳ düğmeleri, ok tuşları / A-D, dokunmatik yüzeyde iki parmak. Dokunduktan sonra araç kendi kendine dönmez.
+- Düzeltildi: dik telefonda İncele'de kamera duvarın arkasına düşüyor, araç görünmüyordu.
+- Test: `tools/garagetest.py` (20 kontrol)

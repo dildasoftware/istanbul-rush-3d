@@ -3,8 +3,6 @@ export const MAX_LEVEL = 50;
 export const need = (l) => 150 + 50 * l; // l → l+1 için gereken TP
 export const RANKS = [[1, 'Acemi'], [5, 'Mahalle Yarışçısı'], [10, 'Semt Yıldızı'], [16, 'Şehir Ustası'], [24, 'Boğaz Kurdu'], [34, 'İstanbul Efsanesi'], [50, 'Boğazın Hâkimi']];
 export const rankOf = (l) => RANKS.filter((r) => r[0] <= l).pop()[1];
-// Kilitli araçlar kariyer dışında sürücü seviyesiyle de açılır
-export const CAR_LEVEL = { ev: 8, dolmus: 12, v12: 18 };
 export const WRAP_LEVEL = { 3: 'serit', 6: 'yan', 10: 'dama', 14: 'dalga', 20: 'kamuflaj', 26: 'gecis', 30: 'cini' };
 export function levelInfo(xp) {
   let l = 1, x = Math.max(0, Math.floor(xp || 0)); while (l < MAX_LEVEL && x >= need(l)) { x -= need(l); l++; }
@@ -27,7 +25,7 @@ export function createDriver(records, onLevel) {
       for (let l = a + 1; l <= b; l++) {
         const got = [`₺${levelPay(l)}`]; records.money += levelPay(l); const w = WRAP_LEVEL[l]; records.wraps ||= [];
         const gift = w && !records.wraps.includes(w) ? w : null; if (gift) records.wraps.push(gift);
-        onLevel(l, got, gift, Object.keys(CAR_LEVEL).filter((c) => CAR_LEVEL[c] === l));
+        onLevel(l, got, gift);
       }
     },
     event(key, v = 1) { const e = EVENTS[key]; if (e) D.add(e[0] * v, e[1]); },

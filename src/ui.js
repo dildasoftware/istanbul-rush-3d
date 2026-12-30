@@ -7,7 +7,7 @@ export { $ };
 
 export const MODES = [
   { id: 'levels', name: 'Seviyeler', desc: '30 bölüm, 5 lig: geç, yıldız topla, seviye atla' },
-  { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · araç aç' },
+  { id: 'career', name: 'Kariyer', desc: '5 semt kulübü · patronları yen · prim kazan' },
   { id: 'free', name: 'Serbest Sürüş', desc: 'Radarlar, drift bölgeleri, 34 nazar boncuğu' },
   { id: 'race', name: 'Yarış', desc: 'Kapalı yolda 5 rakibe kadar · 7 pist' },
   { id: 'duo', name: 'İki Kişilik Yarış', desc: 'Arkadaşınla aynı ekranda, bölünmüş görüntü' },

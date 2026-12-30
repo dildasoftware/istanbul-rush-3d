@@ -99,7 +99,7 @@ export const CAR_DEFS = [
   },
   {
     id: 'ev', noGear: true, name: 'Rüzgar EV', tag: 'Elektrikli', desc: 'Sessiz ama ani. Elektrik motoru ilk metreden tam tork verir. Kariyerde Üsküdar kulübünü yen.',
-    L: 4.6, Wd: 1.92, wheelR: 0.35, wheelW: 0.26, axF: 0.18, axR: 0.8, unlock: 'uskudar',
+    L: 4.6, Wd: 1.92, wheelR: 0.35, wheelW: 0.26, axF: 0.18, axR: 0.8,
     paints: ['#e8eef2', '#2a9d8f', '#0b3d91', '#ff6b35', '#1b1d22', '#c0c7cf'],
     body: {
       top: [[0, 0.6], [0.03, 0.72], [0.08, 0.8], [0.2, 0.87], [0.3, 0.9], [0.4, 0.93], [0.75, 0.96], [0.9, 0.95], [0.97, 0.9], [1, 0.8]],
@@ -116,7 +116,7 @@ export const CAR_DEFS = [
   },
   {
     id: 'dolmus', name: 'Sarı Dolmuş', tag: 'Efsane', desc: 'İstanbul’un efsane sarı dolmuşu. Ağır, uzun ama bir o kadar eğlenceli. Kariyerde Beşiktaş kulübünü yen.',
-    L: 5.4, Wd: 2.0, wheelR: 0.36, wheelW: 0.26, axF: 0.15, axR: 0.82, unlock: 'besiktas', doorR: 0.42,
+    L: 5.4, Wd: 2.0, wheelR: 0.36, wheelW: 0.26, axF: 0.15, axR: 0.82, doorR: 0.42,
     paints: ['#f5c400', '#f4f4f0', '#2b6e4f', '#1d3557', '#c8102e', '#f5c400'],
     body: {
       top: [[0, 0.74], [0.03, 0.86], [0.08, 0.98], [0.13, 1.06], [0.2, 1.08], [0.9, 1.1], [0.97, 1.08], [1, 1.0]],
@@ -133,7 +133,7 @@ export const CAR_DEFS = [
   },
   {
     id: 'v12', name: 'Sultan V12', tag: 'Hiper otomobil', desc: 'Boğaz’ın en hızlısı. 12 silindir, karbon gövde. Kariyerde Fatih kulübünü yen.',
-    L: 4.75, Wd: 2.06, wheelR: 0.36, wheelW: 0.31, axF: 0.19, axR: 0.8, unlock: 'fatih',
+    L: 4.75, Wd: 2.06, wheelR: 0.36, wheelW: 0.31, axF: 0.19, axR: 0.8,
     paints: ['#0d0d0f', '#d4a017', '#7a0019', '#e5e5e5', '#123c69', '#ff5f00'],
     body: {
       top: [[0, 0.46], [0.03, 0.56], [0.1, 0.68], [0.18, 0.8], [0.25, 0.82], [0.35, 0.78], [0.5, 0.8], [0.7, 0.88], [0.86, 0.9], [0.95, 0.86], [1, 0.74]],

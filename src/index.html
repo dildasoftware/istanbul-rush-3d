@@ -215,7 +215,7 @@ body.intro #speedo,body.intro #minimap,body.intro #board,body.intro #modebox,bod
 .crProg{color:var(--gold);font-weight:800;font-size:13px}
 .crList{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:12px}
 .crClub{border:1px solid var(--line);border-left:4px solid var(--cc);border-radius:14px;padding:10px;background:rgba(255,255,255,.04)}
-.crClub.locked{opacity:.5}
+
 .crTop b{display:block;font-size:16px;font-style:italic}.crTop span{display:block;font-size:12px;color:#a6abb8;margin:2px 0 4px}.crTop em{font-size:11px;color:var(--gold);font-style:normal;font-weight:800}
 .crEvents{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .crEv{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px;cursor:pointer}
@@ -361,7 +361,6 @@ body.tilting #tLeft,body.tilting #tRight{display:none}
   .paints{grid-column:1/4;justify-content:center;flex-wrap:wrap}
   .gobox{grid-column:1/4;width:100%}.gobox .ws-btn{flex:0 0 auto}.gobox .go{flex:1;min-width:0;padding:12px 10px;font-size:20px}
 }
-.go.locked{background:rgba(255,255,255,.12);box-shadow:none;color:var(--dim)}
 #tut{pointer-events:auto}
 /* çok alçak yan ekran (uygulama içi pencere, küçük telefon): hiçbir şey üst üste binmesin */
 @media (orientation:landscape) and (max-height:360px){
@@ -455,13 +454,15 @@ body.slide #tLeft::after{content:"◀ kaydır ▶";position:absolute;bottom:4px;
 #carBar button{min-height:42px;padding:0 15px;border-radius:21px;background:rgba(20,22,28,.72);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:800;font-size:13px;white-space:nowrap;touch-action:manipulation}
 #carBar button.on{background:var(--gold);border-color:var(--gold);color:#111}
 #carBar button.hidden{display:none}
+#carBar .cbT{padding:0;width:44px;font-size:21px;line-height:1;touch-action:none}#carBar .cbT:active{background:var(--red)}
+body:not(.playing) #c{cursor:grab}#c.grab{cursor:grabbing!important}
 #carBar small{display:none;flex-basis:100%;text-align:center;color:rgba(255,255,255,.72);font-size:12px;order:-1}
 body.inspect #menu>*:not(#carBar){display:none}
 body.inspect #carBar{left:50%;bottom:calc(20px + env(safe-area-inset-bottom))}
 body.inspect #carBar small{display:block}
 body.bikeSel #carBar .nb{display:none}
 .cbn{display:none;flex-basis:100%;align-items:center;justify-content:center;gap:14px;order:-2}body.inspect .cbn{display:flex}.cbn b{min-width:150px;text-align:center;font-style:italic;font-size:19px;font-weight:900}
-@media (max-width:380px){#carBar{gap:6px}#carBar button{padding:0 11px;font-size:12px}}
+@media (max-width:480px){#carBar{gap:5px}#carBar button{padding:0 9px;font-size:12px}#carBar .cbT{width:40px;padding:0;font-size:20px}}@media (max-width:380px){#carBar{gap:4px}#carBar button{padding:0 6px;font-size:11.5px}#carBar .cbT{width:36px}}
 @media (orientation:landscape) and (max-height:520px){
   body:not(.inspect) #carBar{left:auto;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:none;flex-direction:row}
   #carBar button{min-height:38px;padding:0 12px;font-size:12px}
@@ -497,7 +498,7 @@ body.bikeSel #carBar .nb{display:none}
     <button class="go modesDone" id="modesDone">Tamam</button>
   </div>
   <div class="mright panel" id="records"></div>
-  <div id="carBar" role="toolbar" aria-label="Aracı incele"><div class="cbn"><button id="cbPrev" aria-label="Önceki araç">◀</button><b id="cbName"></b><button id="cbNext" aria-label="Sonraki araç">▶</button></div><button id="cbDoor">Kapılar</button><button id="cbHood">Kaput</button><button id="cbTrunk">Bagaj</button><button id="cbView">⤢ İncele</button><small>Sürükle: çevir<span class="nb"> · Dokun: aç, kapat</span> · İki parmak: yakınlaş</small></div>
+  <div id="carBar" role="toolbar" aria-label="Aracı incele"><div class="cbn"><button id="cbPrev" aria-label="Önceki araç">◀</button><b id="cbName"></b><button id="cbNext" aria-label="Sonraki araç">▶</button></div><button id="cbL" class="cbT" aria-label="Sola çevir" title="Sola çevir (basılı tut)">⟲</button><button id="cbDoor">Kapılar</button><button id="cbHood">Kaput</button><button id="cbTrunk">Bagaj</button><button id="cbView">⤢ İncele</button><button id="cbR" class="cbT" aria-label="Sağa çevir" title="Sağa çevir (basılı tut)">⟳</button><small>Sürükle: çevir<span class="nb"> · Dokun: aç, kapat</span> · <span id="cbZoom">İki parmak: yakınlaş</span></small></div>
   <div class="mbottom panel">
     <button class="modeToggle" id="modeToggle"><span id="mtMode">Serbest Sürüş</span><small id="mtSub"></small><i>▾</i></button>
     <button class="arrow" id="prevCar">◀</button>

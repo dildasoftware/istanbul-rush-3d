@@ -45,8 +45,7 @@ export const modeOf = (st) => st.kind === 'time' ? 'time' : st.kind === 'drift' 
 export const rivalsOf = (st, max) => st.kind === 'duel' ? 1 : st.kind === 'elim' ? 4 : max;
 export const stars = (rec, n) => (rec.stages && rec.stages[n]) || 0;
 export const totalStars = (rec) => Object.values(rec.stages || {}).reduce((a, b) => a + b, 0);
-export const open = (rec, n) => n === 1 || stars(rec, n - 1) > 0;
-export const nextStage = (rec) => STAGES.find((s) => open(rec, s.n) && !stars(rec, s.n)) || STAGES[STAGES.length - 1];
+export const nextStage = (rec) => STAGES.find((s) => !stars(rec, s.n)) || STAGES[STAGES.length - 1];
 export const stagePay = (st, s, before) => (before ? 0 : 200 + st.n * 40) + Math.max(0, s - before) * (60 + st.n * 10) + (s && s <= before ? 60 : 0);
 // Üst üste kaybedilen bölümde rakipler biraz yavaşlar (en çok %6)
 export const ease = (rec, n) => Math.min(0.06, Math.max(0, ((rec.fails && rec.fails[n]) || 0) - 1) * 0.02);
@@ -61,7 +60,7 @@ export function renderStages(el, rec, info, maxSpeed, onGo) {
   const draw = () => {
     const g = goalText(sel, maxSpeed), s = stars(rec, sel.n), k = KINDS[sel.kind], wx = { rain: '🌧️ Yağmur', storm: '⛈️ Fırtına', snow: '❄️ Kar', fog: '🌫️ Sis', lodos: '🌬️ Lodos' }[sel.weather], tm = { night: '🌙 Gece', sunset: '🌇 Gün batımı' }[sel.time] || '☀️ Gündüz', y = box.querySelector('.lvList')?.scrollTop;
     box.innerHTML = `<div class="lvHead"><div class="lvNo">${info.level}</div><div class="lvP"><b>${info.rank}</b><span><u style="width:${Math.round(info.frac * 100)}%"></u></span><small>${info.level >= 50 ? 'En yüksek seviye' : `Seviye ${info.level + 1} için ${Math.ceil(info.need - info.into)} TP`}</small></div><div class="lvT">★ ${totalStars(rec)}<small>/${STAGES.length * 3}</small></div><button id="lvClose" aria-label="Kapat">✕</button></div>
-      <div class="lvBody"><div class="lvList">${LEAGUES.map((L) => `<h4 style="--c:${L.color}">${L.name}</h4><div class="lvG" style="--c:${L.color}">${L.stages.map((q) => { const o = open(rec, q.n); return `<button data-n="${q.n}" class="${q === sel ? 'sel' : ''} ${stars(rec, q.n) ? 'done' : ''} ${q.boss ? 'boss' : ''}" ${o ? '' : 'disabled'} aria-label="Bölüm ${q.n}: ${q.title}"><em>${q.n}</em><span>${o ? KINDS[q.kind][0] : '🔒'}</span>${ST(stars(rec, q.n))}</button>`; }).join('')}</div>`).join('')}</div>
+      <div class="lvBody"><div class="lvList">${LEAGUES.map((L) => `<h4 style="--c:${L.color}">${L.name}</h4><div class="lvG" style="--c:${L.color}">${L.stages.map((q) => `<button data-n="${q.n}" class="${q === sel ? 'sel' : ''} ${stars(rec, q.n) ? 'done' : ''} ${q.boss ? 'boss' : ''}" aria-label="Bölüm ${q.n}: ${q.title}"><em>${q.n}</em><span>${KINDS[q.kind][0]}</span>${ST(stars(rec, q.n))}</button>`).join('')}</div>`).join('')}</div>
       <div class="lvD"><small>${LEAGUES[sel.league].name} · Bölüm ${sel.n}</small><h2 class="title">${sel.title}</h2><p>${k[0]} ${k[1]} · ${TNAME[sel.track]}${sel.kind === 'elim' ? ` · ${ELIM_T} sn'de bir eleme` : sel.kind === 'drift' ? ' · 90 sn' : ` · ${sel.laps} tur`}</p><p>${tm}${wx ? ' · ' + wx : ''}</p><ul>${g.map((t, i) => `<li class="${i < s ? 'on' : ''}"><b>${'★'.repeat(i + 1)}</b>${t}</li>`).join('')}</ul><button class="obtn pri" id="lvGo">${s ? 'Tekrar yarış' : 'Yarış'}${s ? '' : ` · ₺${stagePay(sel, 1, 0)}`}</button></div></div>`;
     box.querySelectorAll('.lvG button').forEach((b) => (b.onclick = () => { sel = STAGES[+b.dataset.n - 1]; draw(); }));
     box.querySelector('#lvGo').onclick = () => onGo(sel); box.querySelector('#lvClose').onclick = () => el.classList.add('hidden');
